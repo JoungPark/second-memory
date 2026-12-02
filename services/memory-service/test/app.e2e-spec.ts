@@ -6,7 +6,14 @@ import { configureHttp } from '../src/app-http';
 import { AppModule } from '../src/app.module';
 import { EmbeddingService, EmbeddingUnavailableError } from '../src/embedding/embedding.service';
 import { OutboxRelayService } from '../src/queue/outbox-relay.service';
-import { createTestAccount, disconnectDatabase, prisma, resetDatabase, testIdentityClient } from './test-database';
+import {
+  createExternalTestAccount,
+  createTestAccount,
+  disconnectDatabase,
+  prisma,
+  resetDatabase,
+  testIdentityClient,
+} from './test-database';
 
 afterAll(disconnectDatabase);
 
@@ -164,16 +171,17 @@ describe('MemoryService inline storage mode (e2e)', () => {
     expect(embedding).toHaveLength(1);
   });
 
-  it('keeps capture idempotent and isolates entries by account', async () => {
-    const owner = await createTestAccount('owner');
+  it('keeps tagged capture idempotent and isolates accounts owned outside PostgreSQL', async () => {
+    const owner = createExternalTestAccount('owner');
     const otherAccounts = [
       { token: 'other-tenant', ...(await createTestAccount('other-tenant')) },
-      { token: 'same-tenant', ...(await createTestAccount('same-tenant', owner.tenantId)) },
+      { token: 'same-tenant', ...createExternalTestAccount('same-tenant', owner.tenantId) },
     ];
     const payload = {
       entryType: 'note',
       content: 'One capture',
       idempotencyKey: 'retry-test',
+      tags: ['external-owner'],
     };
     const capture = () =>
       request(app.getHttpServer()).post('/v1/memories').set('Authorization', 'Bearer owner').send(payload).expect(201);
@@ -182,6 +190,11 @@ describe('MemoryService inline storage mode (e2e)', () => {
     const retry = await capture();
     expect(retry.body).toEqual(first.body);
     expect(await prisma.entry.count()).toBe(1);
+    const listing = await request(app.getHttpServer())
+      .get('/v1/memories')
+      .set('Authorization', 'Bearer owner')
+      .expect(200);
+    expect(listing.body.items).toEqual([expect.objectContaining({ id: first.body.id, tags: payload.tags })]);
     for (const { token } of otherAccounts) {
       await request(app.getHttpServer())
         .get('/v1/memories')

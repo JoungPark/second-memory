@@ -2,7 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { ResolveIdentityResponse } from '@second-memory/shared-types';
 import * as admin from 'firebase-admin';
-import { UsersService } from './postgres/users.service';
+import { UsersService } from './users.service';
 
 @Injectable()
 export class FirebaseAuthService {

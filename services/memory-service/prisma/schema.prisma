@@ -13,8 +13,6 @@ model Tenant {
   name      String?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   users     User[]
-  entries   Entry[]
-  tags      Tag[]
 
   @@map("tenants")
 }
@@ -26,7 +24,6 @@ model User {
   firebaseUid String   @unique @map("firebase_uid")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   tenant      Tenant   @relation(fields: [tenantId], references: [id])
-  entries     Entry[]
 
   @@index([tenantId])
   @@map("users")
@@ -42,8 +39,6 @@ model Entry {
   createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   idempotencyKey   String?    @map("idempotency_key")
   sourceReferences String[]   @default([]) @map("source_references")
-  tenant           Tenant     @relation(fields: [tenantId], references: [id])
-  user             User       @relation(fields: [userId], references: [id])
   entryTags        EntryTag[]
   embedding        EntryEmbedding?
 
@@ -57,7 +52,6 @@ model Tag {
   id        String     @id @default(uuid()) @db.Uuid
   tenantId  String     @map("tenant_id") @db.Uuid
   name      String
-  tenant    Tenant     @relation(fields: [tenantId], references: [id])
   entryTags EntryTag[]
 
   @@unique([tenantId, name])

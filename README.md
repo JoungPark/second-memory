@@ -61,7 +61,7 @@ See the [AWS CDK deployment README](infra/aws/README.md) for deployment instruct
 
 ## Local Development
 
-Start infrastructure, then run the services you need:
+Start PostgreSQL and [set up DynamoDB Local for User Service](services/user-service/README.md). Then run the services you need.
 
 ```bash
 # Run from the repository root. Start each dev service in its own terminal.

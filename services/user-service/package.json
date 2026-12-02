@@ -11,6 +11,7 @@
     "build": "prisma generate && nest build",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
+    "identity:backfill": "node dist/identity/backfill/cli.js",
     "start": "node dist/main.js",
     "start:prod": "node dist/main.js",
     "lint": "eslint \"{src,test}/**/*.ts\"",
@@ -19,6 +20,7 @@
     "test:watch": "jest --watch"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1182.0",
     "@aws-sdk/client-ssm": "3.1171.0",
     "@nestjs/common": "^11.1.6",
     "@nestjs/config": "^4.0.2",

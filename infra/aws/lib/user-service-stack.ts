@@ -1,6 +1,6 @@
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
-import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
+import { Grant, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { WebFunction, WebFunctionAuthType, WebFunctionCode, WebFunctionRuntime } from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
@@ -20,8 +20,9 @@ export class UserServiceStack extends Stack {
 
   constructor(scope: Construct, id: string, props: UserServiceStackProps) {
     super(scope, id, props);
-    const identities = new Table(this, 'Identities', {
-      partitionKey: { name: 'firebaseUid', type: AttributeType.STRING },
+    const userData = new Table(this, 'UserData', {
+      partitionKey: { name: 'pk', type: AttributeType.STRING },
+      sortKey: { name: 'sk', type: AttributeType.STRING },
       billingMode: BillingMode.PAY_PER_REQUEST,
       removalPolicy: RemovalPolicy.RETAIN,
       pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
@@ -40,8 +41,20 @@ export class UserServiceStack extends Stack {
       environment: {
         DATABASE_URL_PARAMETER_NAME: props.databaseUrlParameterName,
         FIREBASE_PROJECT_ID: props.firebaseProjectId,
+        USER_DATA_TABLE_NAME: userData.tableName,
       },
     });
+    Grant.addToPrincipal({
+      grantee: service,
+      actions: ['dynamodb:GetItem'],
+      resourceArns: [userData.tableArn],
+    }).applyBefore(service.resourceRevision);
+    Grant.addToPrincipal({
+      grantee: service,
+      actions: ['dynamodb:PutItem', 'dynamodb:ConditionCheckItem'],
+      resourceArns: [userData.tableArn],
+      conditions: { StringEquals: { 'dynamodb:EnclosingOperation': 'TransactWriteItems' } },
+    }).applyBefore(service.resourceRevision);
     service.addToRolePolicy(
       new PolicyStatement({
         actions: ['ssm:GetParameters'],
@@ -63,6 +76,6 @@ export class UserServiceStack extends Stack {
     new CfnOutput(this, 'UserServiceUrl', { value: this.internalUrl });
     new CfnOutput(this, 'UserServiceEndpointArn', { value: this.internalEndpointArn });
     new CfnOutput(this, 'UserServiceRevision', { value: service.revisionId });
-    new CfnOutput(this, 'IdentityTableName', { value: identities.tableName });
+    new CfnOutput(this, 'UserDataTableName', { value: userData.tableName });
   }
 }
