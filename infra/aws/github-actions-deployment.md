@@ -32,7 +32,7 @@ Under **Settings → Secrets and variables → Actions**, add the following repo
 
 Add the contents of the production database CA PEM file as the multiline repository secret `DATABASE_CA_PEM`. The workflow restores it before building Memory. The database URL and provider API keys stay in the SSM SecureStrings identified by the three parameter names.
 
-The migration step reuses the database URL from SSM and uses the same CA to verify PostgreSQL TLS. Before the first run, confirm the GitHub runner can reach PostgreSQL and the login in the URL can apply the pending schema changes.
+The migration step uses the Memory Service Docker build image, which already contains Prisma and its engines. It reuses the database URL from SSM and mounts the same CA to verify PostgreSQL TLS. Before the first run, confirm the GitHub runner can reach PostgreSQL and the login in the URL can apply the pending schema changes.
 
 ## Monitor deployments
 

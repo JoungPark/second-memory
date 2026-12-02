@@ -45,21 +45,45 @@ async function maskCredentials(values) {
 }
 
 async function migrate() {
+  const image = process.argv[2];
+  if (!image) throw new Error('Pass the locally built Memory Service migration image');
+
   const caPath = resolve(import.meta.dirname, 'database-ca.pem');
   if (!statSync(caPath, { throwIfNoEntry: false })?.isFile()) {
     throw new Error('Restore infra/aws/database-ca.pem before running database migrations');
   }
 
+  const containerCaPath = '/run/second-memory/database-ca.pem';
   const rawUrl = readDatabaseParameter();
-  const url = verifiedDatabaseUrl(rawUrl, caPath);
+  const url = verifiedDatabaseUrl(rawUrl, containerCaPath);
   const databaseUrl = url.toString();
   await maskCredentials([rawUrl, databaseUrl, url.password, decodeURIComponent(url.password)]);
 
-  const result = spawnSync('pnpm', ['--filter', '@second-memory/memory-service', 'db:migrate:deploy'], {
-    cwd: resolve(import.meta.dirname, '../..'),
-    env: { ...process.env, DATABASE_URL: databaseUrl },
-    stdio: 'inherit',
-  });
+  const result = spawnSync(
+    'docker',
+    [
+      'run',
+      '--rm',
+      '--pull=never',
+      '--workdir',
+      '/workspace',
+      '--entrypoint',
+      'pnpm',
+      '--mount',
+      `type=bind,source=${caPath},target=${containerCaPath},readonly`,
+      '--env',
+      'DATABASE_URL',
+      image,
+      '--config.verify-deps-before-run=false',
+      '--filter',
+      '@second-memory/memory-service',
+      'db:migrate:deploy',
+    ],
+    {
+      env: { ...process.env, DATABASE_URL: databaseUrl },
+      stdio: 'inherit',
+    },
+  );
   if (result.error) throw new Error('Unable to start the Memory Service migration command');
   process.exitCode = result.status ?? 1;
 }
