@@ -9,7 +9,7 @@ type FirebaseLookup = Pick<AccountRecord, 'firebaseUid' | 'userId'>;
 
 export const firebaseKey = (uid: string): IdentityKey => ({ pk: { S: `FIREBASE#${uid}` }, sk: { S: 'IDENTITY' } });
 export const userKey = (id: string): IdentityKey => ({ pk: { S: `USER#${id}` }, sk: { S: 'PROFILE' } });
-export const tenantKey = (id: string): IdentityKey => ({ pk: { S: `TENANT#${id}` }, sk: { S: 'PROFILE' } });
+const tenantKey = (id: string): IdentityKey => ({ pk: { S: `TENANT#${id}` }, sk: { S: 'PROFILE' } });
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
@@ -43,10 +43,7 @@ function createdAt(value: string): string {
   return value;
 }
 
-export type DecodedIdentityItem =
-  | { kind: 'lookup'; value: FirebaseLookup }
-  | { kind: 'user'; value: UserProfile }
-  | { kind: 'tenant'; value: TenantRecord };
+export type DecodedIdentityItem = { kind: 'lookup'; value: FirebaseLookup } | { kind: 'user'; value: UserProfile };
 
 export function decodeIdentityItem(item: Item): DecodedIdentityItem {
   const pk = requiredString(item, 'pk');
@@ -68,20 +65,10 @@ export function decodeIdentityItem(item: Item): DecodedIdentityItem {
       },
     };
   }
-  if (pk.startsWith('TENANT#') && sk === 'PROFILE') {
-    return {
-      kind: 'tenant',
-      value: {
-        tenantId: uuid(pk.slice('TENANT#'.length)),
-        name: optionalString(item, 'name'),
-        createdAt: createdAt(requiredString(item, 'createdAt')),
-      },
-    };
-  }
   return invalidItem();
 }
 
-export function tenantItem(tenant: TenantRecord): IdentityItem {
+function tenantItem(tenant: TenantRecord): IdentityItem {
   return {
     ...tenantKey(uuid(tenant.tenantId)),
     createdAt: { S: createdAt(tenant.createdAt) },
@@ -101,11 +88,4 @@ export function identityItems({ account, tenant }: IdentityRecord): IdentityItem
     },
     tenantItem(tenant),
   ];
-}
-
-export function itemFields(item: IdentityItem): string[] {
-  const fields = Object.keys(item);
-  if (item.pk.S.startsWith('USER#') && !item.email) fields.push('email');
-  if (item.pk.S.startsWith('TENANT#') && !item.name) fields.push('name');
-  return fields;
 }

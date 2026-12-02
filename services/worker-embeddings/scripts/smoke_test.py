@@ -19,17 +19,6 @@ def create_test_entry(connection: psycopg.Connection) -> str:
 
     with connection.cursor() as cursor:
         cursor.execute(
-            "INSERT INTO tenants (id, name) VALUES (%s, %s)",
-            (tenant_id, "smoke-test"),
-        )
-        cursor.execute(
-            """
-            INSERT INTO users (id, tenant_id, firebase_uid)
-            VALUES (%s, %s, %s)
-            """,
-            (user_id, tenant_id, f"smoke-{user_id}"),
-        )
-        cursor.execute(
             """
             INSERT INTO entries (
               id, tenant_id, user_id, entry_type, content, occurred_at

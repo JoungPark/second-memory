@@ -17,13 +17,4 @@
 !services/user-service/tsconfig*.json
 !services/user-service/src/
 !services/user-service/src/**
-!services/user-service/prisma/
-!services/user-service/prisma/schema.prisma
-services/user-service/prisma/generated/
-!infra/
-infra/**
-!infra/aws/
-infra/aws/**
-!infra/aws/copy-database-ca.mjs
-!infra/aws/database-ca.pem
 **/.env*

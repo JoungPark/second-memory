@@ -55,9 +55,7 @@ const app = new App();
 const user = new UserServiceStack(app, 'SecondMemoryUserService', {
   env,
   artifactPath: resolve(process.env.USER_ARTIFACT_PATH?.trim() || 'dist/assets/user-service.zip'),
-  databaseUrlParameterName,
   firebaseProjectId: required('FIREBASE_PROJECT_ID'),
-  ssmParameterKmsKeyArn: process.env.SSM_PARAMETER_KMS_KEY_ARN?.trim(),
   alarmTopicArn,
 });
 

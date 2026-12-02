@@ -14,7 +14,7 @@ Both providers require an HTTPS base URL without credentials, a query, or a frag
 
 | CDK setting                         | Parameter value            | Read at startup by    |
 | ----------------------------------- | -------------------------- | --------------------- |
-| `DATABASE_URL_PARAMETER_NAME`       | PostgreSQL connection URL  | Both Memory functions and User |
+| `DATABASE_URL_PARAMETER_NAME`       | PostgreSQL connection URL  | Both Memory functions |
 | `EMBEDDING_API_KEY_PARAMETER_NAME`  | Embedding provider API key | Both Memory functions |
 | `ASK_OPENAI_API_KEY_PARAMETER_NAME` | Chat provider API key      | Ask                   |
 
@@ -38,7 +38,7 @@ For AWS deployment on pushes to `main`, see the [GitHub Actions deployment guide
 
 ## Deploy all services
 
-If PostgreSQL uses a private CA, place the certificate at `infra/aws/database-ca.pem` before building Memory and User Service. From the repository root, build the Linux Arm64 ZIPs into `infra/aws/dist/assets` and compile the CDK app. The TypeScript build and ZIP builds are independent. Recompile the CDK app after stack changes because the CLI runs `dist/bin/second-memory.js`.
+If PostgreSQL uses a private CA, place the certificate at `infra/aws/database-ca.pem` before building Memory. From the repository root, build the Linux Arm64 ZIPs into `infra/aws/dist/assets` and compile the CDK app. Recompile the CDK app after stack changes because the CLI runs `dist/bin/second-memory.js`.
 
 ```powershell
 pnpm --filter @second-memory/aws build:zips

@@ -21,13 +21,13 @@ Second Memory is a pnpm workspace managed by Turborepo. Run workspace commands f
 
 - Run `pnpm install` to install dependencies and `pnpm dev` to start the TypeScript apps and services. Use `pnpm --filter @second-memory/<workspace> dev` to start an individual workspace that exposes a `dev` script.
 - Run `pnpm check` for lint and unit tests, `pnpm build` for workspace builds, and `pnpm format:check` to verify formatting. For scoped checks, use `pnpm --filter @second-memory/<workspace> lint` or `test` where the workspace defines that script.
-- Run `pnpm build:packages` when consumers need updated shared package output. Run `db:generate` in the Memory or User Service workspace to regenerate its Prisma client. Edit source files and the Prisma schema directly. Treat `node_modules` and generated build output as disposable.
+- Run `pnpm build:packages` when consumers need updated shared package output. Run `db:generate` in the Memory Service workspace to regenerate its Prisma client. Edit source files and the Prisma schema directly. Treat `node_modules` and generated build output as disposable.
 - Start local PostgreSQL with `docker compose -f infra/docker/docker-compose.yml up -d postgres`. Use `pnpm --filter @second-memory/memory-service db:migrate` for local schema changes. Run `pnpm --filter @second-memory/memory-service test:e2e` to apply migrations and test against disposable PostgreSQL.
 
 ## Cross-workspace changes
 
 - For API contract changes, check the service DTOs, shared types, client SDK, and both clients for affected consumers.
-- Keep the canonical Prisma schema and migrations under `services/memory-service/prisma`. User Service's temporary Prisma schema generates a client for the legacy identity tables. Check embedding dimensions across the database and embedding producers when changing models. The current schema expects 1536 dimensions and the optional local worker produces 384.
+- Keep the canonical Prisma schema and migrations under `services/memory-service/prisma`. Check embedding dimensions across the database and embedding producers when changing models. The current schema expects 1536 dimensions and the optional local worker produces 384.
 - Use workspace `.env.example` files to document configuration and keep local credentials out of Git.
-- Keep cross-service access behind the service API. User Service uses a temporary PostgreSQL adapter for the legacy identity tables until the DynamoDB migration.
+- Keep cross-service access behind the service API. User Service stores identities in DynamoDB.
 - Put shared API contracts in `packages/shared-types`.

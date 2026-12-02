@@ -6,14 +6,7 @@ import { configureHttp } from '../src/app-http';
 import { AppModule } from '../src/app.module';
 import { EmbeddingService, EmbeddingUnavailableError } from '../src/embedding/embedding.service';
 import { OutboxRelayService } from '../src/queue/outbox-relay.service';
-import {
-  createExternalTestAccount,
-  createTestAccount,
-  disconnectDatabase,
-  prisma,
-  resetDatabase,
-  testIdentityClient,
-} from './test-database';
+import { createTestAccount, disconnectDatabase, prisma, resetDatabase, testIdentityClient } from './test-database';
 
 afterAll(disconnectDatabase);
 
@@ -52,7 +45,7 @@ describe('MemoryService (e2e)', () => {
   });
 
   it('POST /v1/memories creates a memory when auth headers are present', async () => {
-    await createTestAccount('firebase-user-1');
+    createTestAccount('firebase-user-1');
     const response = await request(app.getHttpServer())
       .post('/v1/memories')
       .set('Authorization', 'Bearer firebase-user-1')
@@ -84,7 +77,7 @@ describe('MemoryService (e2e)', () => {
 
   it('captures and lists memories under the existing account IDs', async () => {
     const token = 'firebase-existing-account';
-    const owner = await createTestAccount(token);
+    const owner = createTestAccount(token);
     const previouslyCaptured = await prisma.entry.create({
       data: {
         ...owner,
@@ -148,7 +141,7 @@ describe('MemoryService inline storage mode (e2e)', () => {
   });
 
   it('stores embeddings directly without writing outbox events', async () => {
-    await createTestAccount('firebase-user-inline');
+    createTestAccount('firebase-user-inline');
     const response = await request(app.getHttpServer())
       .post('/v1/memories')
       .set('Authorization', 'Bearer firebase-user-inline')
@@ -171,11 +164,11 @@ describe('MemoryService inline storage mode (e2e)', () => {
     expect(embedding).toHaveLength(1);
   });
 
-  it('keeps tagged capture idempotent and isolates accounts owned outside PostgreSQL', async () => {
-    const owner = createExternalTestAccount('owner');
+  it('keeps tagged capture idempotent and isolates accounts within and across tenants', async () => {
+    const owner = createTestAccount('owner');
     const otherAccounts = [
-      { token: 'other-tenant', ...(await createTestAccount('other-tenant')) },
-      { token: 'same-tenant', ...createExternalTestAccount('same-tenant', owner.tenantId) },
+      { token: 'other-tenant', ...createTestAccount('other-tenant') },
+      { token: 'same-tenant', ...createTestAccount('same-tenant', owner.tenantId) },
     ];
     const payload = {
       entryType: 'note',
@@ -232,7 +225,7 @@ describe('MemoryService inline storage mode (e2e)', () => {
   });
 
   it('returns 503 without writing an entry when embeddings are unavailable', async () => {
-    await createTestAccount('firebase-user-timeout');
+    createTestAccount('firebase-user-timeout');
     jest
       .mocked(app.get(EmbeddingService).embedText)
       .mockRejectedValueOnce(new EmbeddingUnavailableError('Provider timed out'));

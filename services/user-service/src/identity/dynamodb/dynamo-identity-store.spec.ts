@@ -59,26 +59,10 @@ describe('DynamoIdentityStore', () => {
     }
   });
 
-  it('checks an existing tenant in the transaction without overwriting it', async () => {
+  it('rejects a lookup whose profile is missing', async () => {
     const { store, send } = fixture();
-    const items = identityItems(record);
-    send.mockResolvedValueOnce({}).mockResolvedValueOnce({}).mockResolvedValueOnce({ Item: items[2] });
-    send.mockResolvedValueOnce({});
-    await expect(store.ensureItems(items)).resolves.toBe('copied');
-    const transaction = send.mock.calls[3][0];
-    expect(transaction.input.TransactItems[2]).toHaveProperty('ConditionCheck.Key', {
-      pk: items[2].pk,
-      sk: items[2].sk,
-    });
-  });
-
-  it('rejects a present null attribute where PostgreSQL null should have produced an absent field', async () => {
-    const { store, send } = fixture();
-    const [lookup, profile, tenant] = identityItems(record);
-    send.mockResolvedValueOnce({ Item: lookup });
-    send.mockResolvedValueOnce({ Item: { ...profile, email: { NULL: true } } });
-    send.mockResolvedValueOnce({ Item: tenant });
-    await expect(store.ensureItems([lookup, profile, tenant])).rejects.toThrow('Identity records conflict');
-    expect(send).toHaveBeenCalledTimes(3);
+    const [lookup] = identityItems(record);
+    send.mockResolvedValueOnce({ Item: lookup }).mockResolvedValueOnce({});
+    await expect(store.findByFirebaseUid(record.account.firebaseUid)).rejects.toThrow('Identity records conflict');
   });
 });

@@ -96,7 +96,7 @@ pnpm --filter @second-memory/worker-embeddings dev
 
 ## Memory Service Database Setup
 
-Memory Service owns the PostgreSQL schema and migrations under `services/memory-service/prisma`. User Service uses the same PostgreSQL database for legacy identities during the cutover. Set `DATABASE_URL` in both service environments.
+Memory Service owns the PostgreSQL schema and migrations under `services/memory-service/prisma`. Set `DATABASE_URL` in the Memory Service environment. User Service stores identities in DynamoDB.
 
 ```bash
 docker compose -f infra/docker/docker-compose.yml up -d postgres
