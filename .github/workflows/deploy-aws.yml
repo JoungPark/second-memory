@@ -46,10 +46,10 @@ jobs:
           : "${DATABASE_CA_PEM:?Set the DATABASE_CA_PEM repository secret}"
           printf '%s\n' "$DATABASE_CA_PEM" > infra/aws/database-ca.pem
 
-      - name: Install CDK workspace
+      - name: Install CDK and Memory Service workspaces
         run: |
           npm install --global "$(node -p 'require("./package.json").packageManager')"
-          pnpm --filter @second-memory/aws install --frozen-lockfile
+          pnpm --filter @second-memory/aws --filter @second-memory/memory-service... install --frozen-lockfile
 
       - name: Build service ZIPs and compile CDK
         run: |
@@ -64,7 +64,11 @@ jobs:
           allowed-account-ids: ${{ vars.AWS_ACCOUNT }}
           role-session-name: github-${{ github.run_id }}
 
-      - name: Diff and deploy all stacks
-        run: |
-          pnpm --filter @second-memory/aws cdk diff --method=template
-          pnpm --filter @second-memory/aws cdk deploy --all --require-approval never
+      - name: Diff all stacks
+        run: pnpm --filter @second-memory/aws cdk diff --method=template
+
+      - name: Apply Prisma migrations
+        run: node infra/aws/migrate-memory-database.mjs
+
+      - name: Deploy all stacks
+        run: pnpm --filter @second-memory/aws cdk deploy --all --require-approval never

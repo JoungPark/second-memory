@@ -1,6 +1,6 @@
 # Deploy to AWS with GitHub Actions
 
-Every push to `main` queues an AWS deployment of that commit, including web-only and documentation changes. GitHub Actions builds three Arm64 ZIPs, diffs all stacks, and deploys them. Vercel handles the web app and mobile releases stay manual. Apply any required database migrations before merging the backend change. [Deployment workflow](../../.github/workflows/deploy-aws.yml)
+Every push to `main` queues an AWS deployment of that commit, including web-only and documentation changes. GitHub Actions builds three Arm64 ZIPs, diffs all stacks, applies pending Memory Service Prisma migrations, and deploys the stacks. A migration failure stops deployment. Vercel handles the web app and mobile releases stay manual. [Deployment workflow](../../.github/workflows/deploy-aws.yml)
 
 ## One-time AWS setup
 
@@ -13,6 +13,8 @@ Every push to `main` queues an AWS deployment of that commit, including web-only
    arn:aws:iam::<account-id>:role/cdk-hnb659fds-lookup-role-<account-id>-ap-southeast-2
    arn:aws:iam::<account-id>:role/cdk-hnb659fds-deploy-role-<account-id>-ap-southeast-2
    ```
+
+4. Grant the GitHub Actions role `ssm:GetParameter` on the exact parameter ARN for `DATABASE_URL_PARAMETER_NAME`. If the parameter uses a customer-managed KMS key, grant `kms:Decrypt` on that key and scope it with `kms:EncryptionContext:PARAMETER_ARN` set to the same parameter ARN. Allow the role to decrypt under the key policy. [SecureString permissions](https://docs.aws.amazon.com/systems-manager/latest/userguide/secure-string-parameter-kms-encryption.html)
 
 See GitHub's guide for the provider setup, IAM trust conditions, and supported subject formats. [Configuring OpenID Connect in Amazon Web Services](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
 
@@ -29,6 +31,8 @@ Under **Settings → Secrets and variables → Actions**, add the following repo
 | Optional   | `ALARM_TOPIC_ARN`, `SSM_PARAMETER_KMS_KEY_ARN`, `ASK_SSM_PARAMETER_KMS_KEY_ARN` |
 
 Add the contents of the production database CA PEM file as the multiline repository secret `DATABASE_CA_PEM`. The workflow restores it before building Memory. The database URL and provider API keys stay in the SSM SecureStrings identified by the three parameter names.
+
+The migration step reuses the database URL from SSM and uses the same CA to verify PostgreSQL TLS. Before the first run, confirm the GitHub runner can reach PostgreSQL and the login in the URL can apply the pending schema changes.
 
 ## Monitor deployments
 
