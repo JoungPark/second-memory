@@ -32,7 +32,7 @@ Swagger UI is available at `/docs` in the local and public Lambda Web profiles. 
 
 - Use **Authorize** with a Firebase ID token to call `/v1/memories`.
 - The public Lambda Web docs cover `/health` and `/v1/memories`. The standalone development profile also exposes the internal routes for trusted callers using `x-tenant-id` and `x-user-id` headers.
-- The [Phase 2 plan](../../docs/architecture/aws-migration-plan.md#2-deploy-and-verify-lambda-ask) calls for a separate private OpenAPI document for the IAM-authenticated AWS internal routes.
+- The AWS internal routes are described in the [internal Memory verification guide](../../infra/aws/README.md#verify-internal-memory).
 
 ## API
 

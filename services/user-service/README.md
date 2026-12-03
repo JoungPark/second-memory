@@ -23,7 +23,7 @@ Set `USER_TEST_DYNAMODB_ENDPOINT` to a disposable DynamoDB Local endpoint and ru
 
 ## AWS deployment
 
-The stack outputs `UserDataTableName`, `UserServiceUrl`, `UserServiceEndpointArn`, and `UserServiceRevision`. See the [cutover plan](../../docs/architecture/user-service-dynamodb-cutover-plan.md#3-remove-postgresql-identity-storage) for the PostgreSQL retirement sequence.
+The stack outputs `UserDataTableName`, `UserServiceUrl`, `UserServiceEndpointArn`, and `UserServiceRevision`.
 
 Verify with an operator principal granted `lambda:InvokeWebFunctionEndpoint` on the exact endpoint ARN. Sign requests for service `lambda` in the deployed Region, including `X-Amz-Content-SHA256`. Resolve an existing test account and compare the IDs with those recorded before deployment. Verify unsigned access returns 403 and a signed request with an invalid Firebase token returns 401. Keep tokens and credentials out of logs and shell history.
 

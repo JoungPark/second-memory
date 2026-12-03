@@ -1,6 +1,6 @@
 # Ask Service
 
-NestJS RAG/chat orchestration service for Second Memory (Milestone B).
+NestJS RAG/chat orchestration service for Second Memory.
 
 ## Responsibilities
 
@@ -11,7 +11,7 @@ NestJS RAG/chat orchestration service for Second Memory (Milestone B).
 
 ## Prerequisites
 
-- User Service running on loopback port `3003` with Firebase and PostgreSQL configured
+- User Service running on loopback port `3003`
 - Memory Service running on port `3001`
 - OpenAI-compatible LLM endpoint (OpenAI, Groq, Ollama, etc.)
 

@@ -14,7 +14,7 @@ This repository is a pnpm + Turborepo monorepo aligned with the V1 architecture 
 | `apps/mobile` | Done | Expo mobile client — same flows as web |
 | `services/memory-service` | Done | NestJS memory API — capture, list, vector search (keyword fallback), outbox → BullMQ |
 | `services/worker-embeddings` | Optional | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`) |
-| `services/ask-service` | Milestone B | NestJS RAG/chat orchestration — `/v1/ask/messages` |
+| `services/ask-service` | Done | NestJS RAG/chat orchestration, sessions, and conversation summaries |
 | `services/user-service` | Done | Resolves Firebase ID tokens to internal user and tenant IDs |
 | `packages/*` | Partial | Shared types, nest-auth, client SDK, UI hooks |
 
@@ -39,12 +39,12 @@ packages/
 	client-sdk/          # Typed client helpers
 
 infra/
-	aws/                 # CDK deployment for memory-service on Lambda Web Functions
+	aws/                 # CDK stacks for Memory, Ask, and User Service on Lambda Web Functions
 	docker/
 		docker-compose.yml # Redis + PostgreSQL (+ optional worker)
 ```
 
-See the [AWS CDK deployment README](infra/aws/README.md) for deployment instructions.
+See the [AWS architecture](docs/architecture/aws-architecture.md) for service boundaries and the [deployment guide](infra/aws/README.md) for operational instructions.
 
 ## Tooling
 
@@ -139,7 +139,3 @@ Set `EMBEDDING_STORAGE_MODE` on memory-service to control how entry vectors are 
 
 Use `inline` for local dev and deployments without Redis. Use `worker` only when you need async indexing and have updated the Python worker to produce 1536-dim vectors.
 
-## Next Steps
-
-1. Implement Milestone C: `POST /v1/ask/end` and client-sdk wiring.
-2. Add shared ESLint and tsconfig presets in `packages/shared-config`.

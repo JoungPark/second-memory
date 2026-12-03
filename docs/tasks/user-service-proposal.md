@@ -2,11 +2,11 @@
 
 **Status** Proposed future work
 
-Second Memory needs a way to admit users gradually and limit the model credits they can spend when the app is published. Add a `user-service` that combines identity, account access, and usage limits. This work can be planned independently of the [AWS migration](aws-migration-plan.md).
+Second Memory needs a way to admit users gradually and limit the model credits they can spend when the app is published. Add a `user-service` that combines identity, account access, and usage limits. This work can be planned independently of the [AWS migration](archive/aws-migration-plan.md).
 
 Memory and Ask use shared NestJS auth code to resolve Firebase ID tokens through User Service. A valid Firebase sign-in can create a user and tenant during a normal API request. [Firebase identity resolver](../../services/user-service/src/identity/firebase-auth.service.ts)
 
-The [User Service rollout plan](user-service-rollout-plan.md) covers the identity and storage work that prepares for account access and usage controls.
+The [User Service rollout plan](archive/user-service-rollout-plan.md) covers the identity and storage work that prepares for account access and usage controls.
 
 ## Service and database ownership
 

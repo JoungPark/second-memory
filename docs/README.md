@@ -1,6 +1,6 @@
-# Product and Architecture Docs
+# Product, Architecture, and Tasks
 
-This folder contains product and architecture documents for the platform.
+This folder contains product and architecture documents and project tasks.
 
 ## Documents
 
@@ -13,9 +13,13 @@ This folder contains product and architecture documents for the platform.
 7. [Architecture: V1 System Architecture](architecture/v1-system-architecture.md)
 8. [Architecture: V1 Implementation Decisions](architecture/v1-implementation-decisions.md)
 9. [Architecture: V1 Monorepo Structure](architecture/v1-monorepo-structure.md)
-10. [Architecture: AWS Migration Plan](architecture/aws-migration-plan.md)
-11. [Architecture: AWS Migration Decisions](architecture/aws-migration-decisions.md)
-12. [Architecture: User Service Proposal](architecture/user-service-proposal.md)
+10. [AWS Architecture](architecture/aws-architecture.md)
+
+## Tasks
+
+- [E001 — Limit AI usage in the public demo](tasks/E001-public-demo-usage-limits.md)
+- [User Service Proposal](tasks/user-service-proposal.md)
+- [Task archive](tasks/archive/)
 
 ## How to Use
 

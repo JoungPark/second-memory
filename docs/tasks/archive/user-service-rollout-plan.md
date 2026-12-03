@@ -1,6 +1,6 @@
 # User Service rollout plan
 
-This rollout establishes the identity service and storage needed for the account access and usage controls in the [User Service proposal](user-service-proposal.md).
+This rollout establishes the identity service and storage needed for the account access and usage controls in the [User Service proposal](../user-service-proposal.md).
 
 Roll out User Service in four stages. Push each stage directly to `main` and verify it before pushing the next. The existing GitHub Actions workflow handles all AWS deployments. Preserve each account's Firebase UID, user ID, and tenant ID so users can keep access to their memories and Ask sessions.
 

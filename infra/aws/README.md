@@ -1,6 +1,6 @@
 # AWS deployment and operations
 
-One CDK app deploys three stacks. `SecondMemoryMemoryService` runs the public Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` resolves identities for public Memory and Ask through an IAM-protected endpoint. `SecondMemoryAskService` runs public Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. For client cutover and retirement, see the [AWS migration plan](../../docs/architecture/aws-migration-plan.md).
+One CDK app deploys three stacks. `SecondMemoryMemoryService` runs the public Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` resolves identities for public Memory and Ask through an IAM-protected endpoint. `SecondMemoryAskService` runs public Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
 
 ## Workspace setup
 
@@ -80,7 +80,7 @@ Send `GET /health` to `MemoryServiceUrl` and check for HTTP 200 with `status: "o
 
 Test capture and listing at `/v1/memories` with a Firebase bearer token from a dedicated test account. [Memory end-to-end test instructions](../../services/memory-service/README.md#e2e-tests)
 
-Before the Stage 3 rollout, confirm Stage 2 is serving and check for callers of the old internal Memory resolver. Record the test account's user and tenant IDs, retain its known memory and the serving ZIPs, and review the CDK diff for endpoint or table replacements. After rollout, confirm the same IDs through User Service, capture and list through public Memory, and recall through Ask. Repeat listing and recall with a second test account to verify isolation. Monitor public Memory and User Service 5xx rates and latency.
+Before deploying changes to identity resolution, record a test account's user and tenant IDs and a known memory. After deployment, confirm the same IDs through User Service, then verify capture and listing through public Memory and recall through Ask. Repeat listing and recall with a second test account to verify isolation. Monitor public Memory and User Service 5xx rates and latency.
 
 Open `/docs` on `MemoryServiceUrl` for Swagger UI or fetch `/docs-json` for the public OpenAPI document. Use **Authorize** with a Firebase ID token to try the memory routes.
 
@@ -136,7 +136,5 @@ Archive each verified ZIP and its CDK inputs. To roll back, set the correspondin
 | User            | `USER_ARTIFACT_PATH`            |
 
 Restore compatible inputs. For a Memory rollback, use a ZIP with the CA that matches the database endpoint and keep the other function pointed at its serving ZIP. For Ask, use a ZIP compatible with the deployed DynamoDB session table. Review the diff for endpoint replacement before deploying, then verify the restored revision serves the same URL and passes its smoke checks.
-
-To roll back Stage 3, restore the Stage 2 code and configuration through the existing `main` deployment workflow. The database schema and identity rows remain compatible with Stage 2.
 
 Running environments keep the credentials they loaded at startup. To rotate a credential, store the new value at a new SSM parameter path and update the corresponding setting in `infra/aws/.env`. Deploy fresh revisions for the functions that use it, then verify connectivity with the appropriate smoke checks.

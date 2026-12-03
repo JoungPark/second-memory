@@ -4,7 +4,7 @@ Move the public Memory and Ask APIs from Render to AWS while existing clients co
 
 ## 1. Verify public and internal Memory
 
-The Memory stack runs two Lambda Web Functions from the same Memory ZIP by default. Public Memory exposes health, Firebase-authenticated capture and listing, and public Swagger docs. Internal Memory exposes three IAM-protected POST routes for Firebase identity resolution, scoped search, and idempotent summary writes. Its identity module can move to User Service when that work proceeds. [Memory operations](../../infra/aws/README.md#memory-service) · [User Service proposal](user-service-proposal.md)
+The Memory stack runs two Lambda Web Functions from the same Memory ZIP by default. Public Memory exposes health, Firebase-authenticated capture and listing, and public Swagger docs. Internal Memory exposes three IAM-protected POST routes for Firebase identity resolution, scoped search, and idempotent summary writes. Its identity module can move to User Service when that work proceeds. [Memory operations](../../infra/aws/README.md#memory-service) · [User Service proposal](../user-service-proposal.md)
 
 Complete these checks before switching Memory clients or relying on the internal API from Ask.
 
