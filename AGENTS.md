@@ -4,7 +4,6 @@
 
 - Evaluate the user's proposal independently. Point out any concrete problems and explain relevant alternatives when they exist.
 - Prefer small, focused files with a single responsibility. Split a file when it contains code that changes for different reasons.
-- Make Markdown documents easy to scan. Keep paragraphs short and focused on one idea. Use descriptive headings and lists for related points or steps.
 - Keep every `README.md` accurate and up to date with the current status of what it documents. Update the affected READMEs when changes make them stale.
 - When adding or updating a dependency, tool, or GitHub Action, check its official releases and prefer the latest stable version compatible with the project.
 
