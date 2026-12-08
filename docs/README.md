@@ -17,8 +17,7 @@ This folder contains product and architecture documents and project tasks.
 
 ## Tasks
 
-- [E001 — Limit AI usage in the public demo](tasks/E001-public-demo-usage-limits.md)
-- [User Service Proposal](tasks/user-service-proposal.md)
+- [Task workflow and file conventions](tasks/README.md)
 - [Task archive](tasks/archive/)
 
 ## How to Use
