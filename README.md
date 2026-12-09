@@ -15,7 +15,7 @@ This repository is a pnpm + Turborepo monorepo aligned with the V1 architecture 
 | `services/memory-service` | Done | NestJS memory API — capture, list, vector search (keyword fallback), outbox → BullMQ |
 | `services/worker-embeddings` | Optional | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`) |
 | `services/ask-service` | Done | NestJS RAG/chat orchestration, sessions, and conversation summaries |
-| `services/user-service` | Done | Resolves Firebase ID tokens to internal user and tenant IDs |
+| `services/user-service` | Done | Resolves Firebase identity and manages daily credit balances |
 | `packages/*` | Partial | Shared types, nest-auth, client SDK, UI hooks |
 
 ## Repository Layout
@@ -96,7 +96,7 @@ pnpm --filter @second-memory/worker-embeddings dev
 
 ## Memory Service Database Setup
 
-Memory Service owns the PostgreSQL schema and migrations under `services/memory-service/prisma`. Set `DATABASE_URL` in the Memory Service environment. User Service stores identities in DynamoDB.
+Memory Service owns the PostgreSQL schema and migrations under `services/memory-service/prisma`. Set `DATABASE_URL` in the Memory Service environment. User Service stores identities and credit balances in DynamoDB.
 
 ```bash
 docker compose -f infra/docker/docker-compose.yml up -d postgres

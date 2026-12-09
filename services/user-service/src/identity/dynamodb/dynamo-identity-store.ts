@@ -7,7 +7,7 @@ import {
   isRetryableCancellation,
   waitForContention,
   writeTransaction,
-} from './identity-transactions';
+} from '../../database/dynamo-transactions';
 
 export class DynamoIdentityStore {
   constructor(

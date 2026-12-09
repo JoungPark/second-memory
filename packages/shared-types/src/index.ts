@@ -1,3 +1,5 @@
+export * from './credits';
+
 export type MemoryId = string;
 
 export type EntryType = 'note' | 'self_talk' | 'conversation_summary';

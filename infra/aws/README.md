@@ -1,6 +1,8 @@
 # AWS deployment and operations
 
-One CDK app deploys three stacks. `SecondMemoryMemoryService` runs the public Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` resolves identities for public Memory and Ask through an IAM-protected endpoint. `SecondMemoryAskService` runs public Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
+One CDK app deploys three stacks. `SecondMemoryMemoryService` runs the public Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` exposes a Firebase-authenticated balance read and IAM-protected identity, charge, and refund routes. `SecondMemoryAskService` runs public Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
+
+The User Service stack outputs `PublicUserServiceUrl` for `GET /v1/credits`. Set `NOTE_DAILY_CREDIT_LIMIT` and `ASK_DAILY_CREDIT_LIMIT` to configure both User Service functions. The default settings are 100 and 10. [User Service setup](../../services/user-service/README.md)
 
 ## Workspace setup
 

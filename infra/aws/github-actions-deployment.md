@@ -28,6 +28,7 @@ Under **Settings → Secrets and variables → Actions**, add the following repo
 | Shared     | `CORS_ORIGINS`, `FIREBASE_PROJECT_ID`, `DATABASE_URL_PARAMETER_NAME`            |
 | Memory     | `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, `EMBEDDING_API_KEY_PARAMETER_NAME`     |
 | Ask        | `ASK_OPENAI_BASE_URL`, `ASK_OPENAI_MODEL`, `ASK_OPENAI_API_KEY_PARAMETER_NAME`  |
+| Credits    | `NOTE_DAILY_CREDIT_LIMIT` (default 100), `ASK_DAILY_CREDIT_LIMIT` (default 10)  |
 | Optional   | `ALARM_TOPIC_ARN`, `SSM_PARAMETER_KMS_KEY_ARN`, `ASK_SSM_PARAMETER_KMS_KEY_ARN` |
 
 Add the contents of the production database CA PEM file as the multiline repository secret `DATABASE_CA_PEM`. The workflow restores it before building Memory. The database URL and provider API keys stay in the SSM SecureStrings identified by the three parameter names.

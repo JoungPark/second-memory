@@ -56,6 +56,9 @@ const user = new UserServiceStack(app, 'SecondMemoryUserService', {
   env,
   artifactPath: resolve(process.env.USER_ARTIFACT_PATH?.trim() || 'dist/assets/user-service.zip'),
   firebaseProjectId: required('FIREBASE_PROJECT_ID'),
+  corsOrigins,
+  noteDailyCreditLimit: process.env.NOTE_DAILY_CREDIT_LIMIT?.trim() || '100',
+  askDailyCreditLimit: process.env.ASK_DAILY_CREDIT_LIMIT?.trim() || '10',
   alarmTopicArn,
 });
 

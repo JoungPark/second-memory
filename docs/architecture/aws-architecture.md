@@ -1,16 +1,17 @@
 # AWS Architecture
 
-Second Memory runs its NestJS backends on four Node.js 24 Lambda Web Functions managed by three CDK stacks. The Next.js web app runs on Vercel and the Expo mobile app ships independently. Both clients sign in through Firebase and call the public Memory and Ask APIs. [CDK app](../../infra/aws/bin/second-memory.ts) · [Deployment guide](../../infra/aws/github-actions-deployment.md)
+The three CDK stacks define five Node.js 24 Lambda Web Functions for the NestJS backends. The Next.js web app runs on Vercel and the Expo mobile app ships independently. Both clients sign in through Firebase and call the public Memory and Ask APIs. [CDK app](../../infra/aws/bin/second-memory.ts) · [Deployment guide](../../infra/aws/github-actions-deployment.md)
 
 ```mermaid
 flowchart LR
     Clients[Web and mobile clients] -->|Sign in| Firebase[Firebase Auth]
     Clients -->|Firebase ID token| PublicMemory[Public Memory]
     Clients -->|Firebase ID token| Ask[Ask]
-    PublicMemory -->|Resolve identity| User[User Service]
+    PublicMemory -->|Resolve identity| User[Internal User Service]
     Ask -->|Resolve identity| User
     Ask -->|Search and save summaries| InternalMemory[Internal Memory]
-    User --> Identities[(DynamoDB identities)]
+    User --> UserData[(DynamoDB UserData)]
+    PublicUser[Public User Service] --> UserData
     Ask --> Sessions[(DynamoDB sessions)]
     PublicMemory --> Postgres[(PostgreSQL and pgvector)]
     InternalMemory --> Postgres
@@ -21,12 +22,13 @@ flowchart LR
 
 ## Endpoints and authentication
 
-| CDK stack                   | Endpoint        | Access                | Application routes                                                    |
-| --------------------------- | --------------- | --------------------- | --------------------------------------------------------------------- |
-| `SecondMemoryMemoryService` | Public Memory   | Firebase bearer token | `GET` and `POST /v1/memories`                                         |
-| `SecondMemoryMemoryService` | Internal Memory | AWS IAM               | `POST /internal/v1/memories/search` and `POST /internal/v1/memories`  |
-| `SecondMemoryAskService`    | Public Ask      | Firebase bearer token | `POST /v1/ask/messages`, `POST /v1/ask/end`, and `POST /v1/ask/close` |
-| `SecondMemoryUserService`   | User Service    | AWS IAM               | `POST /internal/v1/auth/resolve`                                      |
+| CDK stack                   | Endpoint              | Access                | Application routes                                                                                           |
+| --------------------------- | --------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `SecondMemoryMemoryService` | Public Memory         | Firebase bearer token | `GET` and `POST /v1/memories`                                                                                |
+| `SecondMemoryMemoryService` | Internal Memory       | AWS IAM               | `POST /internal/v1/memories/search` and `POST /internal/v1/memories`                                         |
+| `SecondMemoryAskService`    | Public Ask            | Firebase bearer token | `POST /v1/ask/messages`, `POST /v1/ask/end`, and `POST /v1/ask/close`                                        |
+| `SecondMemoryUserService`   | Public User Service   | Firebase bearer token | `GET /v1/credits`                                                                                            |
+| `SecondMemoryUserService`   | Internal User Service | AWS IAM               | `POST /internal/v1/auth/resolve`, `POST /internal/v1/credits/charge`, and `POST /internal/v1/credits/refund` |
 
 The public NestJS APIs handle bearer authentication and allow configured HTTPS browser origins through CORS. Public Memory and Ask send the Firebase token to User Service in a request signed with their Lambda execution role. User Service verifies the token and returns the stable `userId` and `tenantId` for that Firebase account. [Shared authentication code](../../packages/nest-auth/src/) · [User Service API](../../services/user-service/README.md)
 
@@ -36,7 +38,7 @@ Ask sends those resolved IDs in signed `x-user-id` and `x-tenant-id` headers whe
 
 - **Memory Service** owns entries, embeddings, and the Prisma schema and migrations. Both Memory functions use the same PostgreSQL database, which is provisioned separately from the CDK app and accessed over verified TLS. Memory calls the configured embedding provider inline and uses pgvector to search 1536-dimensional embeddings. Search can fall back to keywords. Memory scopes queries by user and tenant. [Memory Service](../../services/memory-service/README.md) · [Prisma schema](../../services/memory-service/prisma/schema.prisma)
 - **Ask Service** owns conversation state in its DynamoDB session table. It verifies session ownership and enforces a sliding expiry across Lambda execution environments. For an answer, Ask retrieves scoped memories and calls the configured OpenAI-compatible chat provider. Ending a session saves a summary through Internal Memory using the session ID as the idempotency key. [Ask Service](../../services/ask-service/README.md) · [Session store](../../services/ask-service/src/sessions/dynamodb-session-store.ts)
-- **User Service** owns the Firebase-to-internal identity mapping in its DynamoDB table. On the first successful resolution for an account, it creates the identity records in a transaction. The stack retains the table and enables point-in-time recovery. [User Service stack](../../infra/aws/lib/user-service-stack.ts)
+- **User Service** owns the Firebase-to-internal identity mapping, daily credit balances, and charge records in `UserData`. Both functions share that table. The internal function can charge and refund credits. The stack retains the table and enables point-in-time recovery. [User Service stack](../../infra/aws/lib/user-service-stack.ts)
 
 ## Packaging and runtime configuration
 
