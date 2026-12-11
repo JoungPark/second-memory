@@ -66,7 +66,7 @@ export function AskScreen() {
     }
 
     setText('');
-    await sendMessage(trimmed);
+    if ((await sendMessage(trimmed)) === 'insufficient_credits') setText(text);
   }
 
   return (
@@ -152,7 +152,7 @@ export function AskScreen() {
             </button>
           </div>
         ) : null}
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
+        {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
       </div>
     </div>
   );

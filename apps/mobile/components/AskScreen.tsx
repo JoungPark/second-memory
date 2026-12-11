@@ -87,7 +87,7 @@ export function AskScreen() {
     }
 
     setText('');
-    await sendMessage(trimmed);
+    if ((await sendMessage(trimmed)) === 'insufficient_credits') setText(text);
   }
 
   return (
@@ -205,7 +205,7 @@ export function AskScreen() {
             </Pressable>
           </View>
         ) : null}
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
       </View>
     </KeyboardAwareScreen>
   );

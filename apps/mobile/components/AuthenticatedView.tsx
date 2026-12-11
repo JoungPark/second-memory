@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AskScreen } from '@/components/AskScreen';
+import { CreditsHeader } from '@/components/CreditsHeader';
 import { ModeSwitch } from '@/components/ModeSwitch';
 import { SelfTalkScreen } from '@/components/SelfTalkScreen';
 import { SettingsScreen } from '@/components/settings/SettingsScreen';
@@ -38,16 +39,19 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
   return (
     <SafeAreaView style={styles.container}>
       <Text style={styles.title}>Second Memory</Text>
-      <View style={styles.header}>
-        <Text style={styles.userName}>{displayName}</Text>
-        <View style={styles.headerActions}>
-          <Pressable style={styles.headerButton} onPress={() => setScreen('settings')}>
-            <Text style={styles.headerButtonText}>Settings</Text>
-          </Pressable>
-          <Pressable style={styles.headerButton} onPress={() => void handleSignOut()}>
-            <Text style={styles.headerButtonText}>Sign out</Text>
-          </Pressable>
+      <View style={styles.account}>
+        <View style={styles.header}>
+          <Text style={styles.userName}>{displayName}</Text>
+          <View style={styles.headerActions}>
+            <Pressable style={styles.headerButton} onPress={() => setScreen('settings')}>
+              <Text style={styles.headerButtonText}>Settings</Text>
+            </Pressable>
+            <Pressable style={styles.headerButton} onPress={() => void handleSignOut()}>
+              <Text style={styles.headerButtonText}>Sign out</Text>
+            </Pressable>
+          </View>
         </View>
+        <CreditsHeader />
       </View>
 
       <ModeSwitch mode={mode} onModeChange={setMode} />
@@ -69,6 +73,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: 8,
     textAlign: 'center',
+  },
+  account: {
+    gap: 8,
   },
   header: {
     flexDirection: 'row',

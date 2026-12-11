@@ -87,6 +87,8 @@ Or run everything in parallel from the repo root (TypeScript apps only):
 pnpm dev
 ```
 
+The web and mobile headers show Note and Ask credits from User Service. Configure the app URLs in their environment files for a shared or deployed backend. [Web setup](apps/web/README.md) · [Mobile setup](apps/mobile/README.md)
+
 ### Optional: embedding worker (async BullMQ mode)
 
 Only needed when `EMBEDDING_STORAGE_MODE=worker`. Not included in `pnpm dev`.

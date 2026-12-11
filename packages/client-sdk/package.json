@@ -11,7 +11,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "eslint src",
-    "test": "echo \"TODO: test client-sdk\""
+    "test": "node --test"
   },
   "dependencies": {
     "@second-memory/shared-types": "workspace:*"

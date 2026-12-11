@@ -136,6 +136,7 @@ This project is already linked to EAS (`extra.eas.projectId` in `app.config.ts`)
    ```bash
    pnpm exec eas env:create --environment production --name EXPO_PUBLIC_MEMORY_API_URL --value https://your-memory-api.example.com
    pnpm exec eas env:create --environment production --name EXPO_PUBLIC_ASK_API_URL --value https://your-ask-api.example.com
+   pnpm exec eas env:create --environment production --name EXPO_PUBLIC_USER_API_URL --value https://your-public-user-api.example.com
    # Repeat for all EXPO_PUBLIC_* vars listed in .env.example
    ```
 
@@ -239,8 +240,11 @@ All public config uses the `EXPO_PUBLIC_` prefix (see `.env.example`):
 | `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME`   | Reversed iOS URL scheme for Google Sign-In   |
 | `EXPO_PUBLIC_MEMORY_API_URL`          | Memory service base URL                      |
 | `EXPO_PUBLIC_ASK_API_URL`             | Ask service base URL                         |
+| `EXPO_PUBLIC_USER_API_URL`            | Public User Service base URL for daily credit balances |
 
 For EAS cloud builds, set these via `eas env:create` (see [EAS Build](#eas-build-cloud)). For local dev, use `apps/mobile/.env`.
+
+`EXPO_PUBLIC_USER_API_URL` defaults to `http://localhost:3003`. The Android emulator uses `10.0.2.2` to reach the host. For preview and production builds, use the `PublicUserServiceUrl` stack output. The signed-in header shows both balances and the next reset in your local time. [User Service setup](../../services/user-service/README.md)
 
 Do not commit `.env` or Firebase service files with real credentials.
 

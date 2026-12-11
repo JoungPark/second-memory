@@ -20,6 +20,9 @@
       "dependsOn": ["^test"],
       "outputs": ["coverage/**"]
     },
+    "@second-memory/client-sdk#test": {
+      "dependsOn": ["build", "^test"]
+    },
     "start": {
       "dependsOn": ["^start"]
     },

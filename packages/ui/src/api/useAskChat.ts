@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import type { ChatMessage } from '../AppMode';
 import { useAskApi } from './AskApiProvider';
+import { useCreditAction } from './useCreditAction';
 
 export type AskChatPhase = 'chat' | 'summary';
 
@@ -16,6 +17,7 @@ function createMessageId(): string {
 
 export function useAskChat() {
   const askApi = useAskApi();
+  const { clearCreditError, creditError, finishCreditAction } = useCreditAction();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionId, setSessionId] = useState<string | undefined>();
   const [phase, setPhase] = useState<AskChatPhase>('chat');
@@ -30,10 +32,11 @@ export function useAskChat() {
     setPhase('chat');
     setSummaryText(null);
     setError(null);
-  }, []);
+    clearCreditError();
+  }, [clearCreditError]);
 
   const sendMessage = useCallback(
-    async (text: string) => {
+    async (text: string): Promise<'insufficient_credits' | void> => {
       const trimmed = text.trim();
       if (!trimmed || submitting || saving || phase !== 'chat') {
         return;
@@ -48,12 +51,14 @@ export function useAskChat() {
       setMessages((current) => [...current, userMessage]);
       setSubmitting(true);
       setError(null);
+      clearCreditError();
 
       try {
         const response = await askApi.sendMessage({
           sessionId,
           message: trimmed,
         });
+        finishCreditAction();
 
         setSessionId(response.sessionId);
 
@@ -67,6 +72,10 @@ export function useAskChat() {
 
         setMessages((current) => [...current, assistantMessage]);
       } catch (sendError) {
+        if (finishCreditAction(sendError)) {
+          setMessages((current) => current.filter((message) => message.id !== userMessage.id));
+          return 'insufficient_credits';
+        }
         setError(
           sendError instanceof Error ? sendError.message : 'Failed to send message',
         );
@@ -74,7 +83,7 @@ export function useAskChat() {
         setSubmitting(false);
       }
     },
-    [askApi, phase, saving, sessionId, submitting],
+    [askApi, clearCreditError, finishCreditAction, phase, saving, sessionId, submitting],
   );
 
   const saveSession = useCallback(async () => {
@@ -84,20 +93,22 @@ export function useAskChat() {
 
     setSaving(true);
     setError(null);
+    clearCreditError();
 
     try {
       const response = await askApi.endSession({ sessionId });
+      finishCreditAction();
       setSummaryText(response.summaryText);
       setPhase('summary');
       setSessionId(undefined);
     } catch (saveError) {
-      setError(
-        saveError instanceof Error ? saveError.message : 'Failed to save conversation',
-      );
+      if (!finishCreditAction(saveError)) {
+        setError(saveError instanceof Error ? saveError.message : 'Failed to save conversation');
+      }
     } finally {
       setSaving(false);
     }
-  }, [askApi, messages.length, phase, saving, sessionId, submitting]);
+  }, [askApi, clearCreditError, finishCreditAction, messages.length, phase, saving, sessionId, submitting]);
 
   const closeSession = useCallback(async () => {
     if (phase === 'summary') {
@@ -111,6 +122,7 @@ export function useAskChat() {
     }
 
     setError(null);
+    clearCreditError();
 
     try {
       await askApi.closeSession({ sessionId });
@@ -122,7 +134,7 @@ export function useAskChat() {
     }
 
     resetSession();
-  }, [askApi, messages.length, phase, resetSession, sessionId]);
+  }, [askApi, clearCreditError, messages.length, phase, resetSession, sessionId]);
 
   return {
     messages,
@@ -131,7 +143,7 @@ export function useAskChat() {
     closeSession,
     submitting,
     saving,
-    error,
+    error: creditError ?? error,
     hasConversation: messages.length > 0,
     phase,
     summaryText,

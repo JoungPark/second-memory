@@ -5,3 +5,7 @@ export function getMemoryApiBaseUrl(): string {
 export function getAskApiBaseUrl(): string {
   return process.env.NEXT_PUBLIC_ASK_API_URL ?? 'http://localhost:3002';
 }
+
+export function getUserApiBaseUrl(): string {
+  return process.env.NEXT_PUBLIC_USER_API_URL?.trim() || 'http://localhost:3003';
+}

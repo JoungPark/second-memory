@@ -1,6 +1,7 @@
+import { readInsufficientCredits } from './credits-response.js';
 import type { GetIdToken } from './types.js';
 
-export type ApiServiceLabel = 'Memory API' | 'Ask API';
+export type ApiServiceLabel = 'Memory API' | 'Ask API' | 'User API';
 
 export async function authenticatedRequest(
   baseUrl: string,
@@ -29,6 +30,10 @@ export async function authenticatedRequest(
 
   if (!response.ok) {
     const message = await response.text();
+    if (response.status === 429) {
+      const creditError = readInsufficientCredits(message);
+      if (creditError) throw creditError;
+    }
     throw new Error(
       `${serviceLabel} request failed (${response.status} ${response.statusText}): ${message}`,
     );

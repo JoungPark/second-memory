@@ -1,10 +1,10 @@
 'use client';
 
-import { useAuth } from '@second-memory/ui';
-import { SharedWelcome } from '@second-memory/ui';
+import { CreditsProvider, SharedWelcome, subscribeToBrowserFocus, useAuth } from '@second-memory/ui';
 
 import { AuthenticatedView } from '@/components/AuthenticatedView';
 import { LoginButton } from '@/components/auth/LoginButton';
+import { getUserApiBaseUrl } from '@/lib/api/base-url';
 
 export function AppContent() {
   const { user, loading } = useAuth();
@@ -24,7 +24,16 @@ export function AppContent() {
   }
 
   if (user) {
-    return <AuthenticatedView user={user} />;
+    return (
+      <CreditsProvider
+        key={user.uid}
+        user={user}
+        baseUrl={getUserApiBaseUrl()}
+        subscribeToFocus={subscribeToBrowserFocus}
+      >
+        <AuthenticatedView user={user} />
+      </CreditsProvider>
+    );
   }
 
   return (

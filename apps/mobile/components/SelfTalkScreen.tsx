@@ -1,5 +1,4 @@
-import { useMemoryApi, useRecentMemories } from '@second-memory/ui';
-import { useState } from 'react';
+import { useNoteCapture } from '@second-memory/ui';
 import {
   ActivityIndicator,
   Platform,
@@ -16,42 +15,13 @@ import { KeyboardAwareScreen } from '@/components/KeyboardAwareScreen';
 import { useKeyboardBottomInset } from '@/lib/useKeyboardBottomInset';
 
 export function SelfTalkScreen() {
-  const memoryApi = useMemoryApi();
-  const recent = useRecentMemories();
-  const [text, setText] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { recent, text, setText, submitting, error, sendNote } = useNoteCapture();
   const insets = useSafeAreaInsets();
   const keyboardBottomInset = useKeyboardBottomInset();
   const bottomPadding =
     Platform.OS === 'android'
       ? 16 + keyboardBottomInset
       : Math.max(insets.bottom, 16);
-
-  async function handleSend() {
-    const trimmed = text.trim();
-    if (!trimmed || submitting) {
-      return;
-    }
-
-    setSubmitting(true);
-    setError(null);
-
-    try {
-      await memoryApi.createMemory({
-        entryType: 'self_talk',
-        content: trimmed,
-      });
-      setText('');
-      if (recent.visible) {
-        await recent.refresh();
-      }
-    } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : 'Failed to save memory');
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   return (
     <KeyboardAwareScreen>
@@ -124,12 +94,12 @@ export function SelfTalkScreen() {
           multiline
           style={styles.input}
         />
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         <View style={styles.actions}>
           <Pressable
             style={[styles.button, (!text.trim() || submitting) && styles.buttonDisabled]}
             disabled={!text.trim() || submitting}
-            onPress={() => void handleSend()}
+            onPress={() => void sendNote()}
           >
             {submitting ? (
               <ActivityIndicator size="small" color="#ffffff" />
