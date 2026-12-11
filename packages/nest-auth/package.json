@@ -13,12 +13,11 @@
     "test": "echo \"No tests yet\""
   },
   "dependencies": {
-    "@aws-sdk/credential-provider-node": "3.972.97",
     "@nestjs/common": "^11.1.6",
     "@nestjs/config": "^4.0.2",
     "@nestjs/core": "^11.1.6",
+    "@second-memory/nest-internal-api": "workspace:*",
     "@second-memory/shared-types": "workspace:*",
-    "@smithy/signature-v4": "5.7.5",
     "reflect-metadata": "^0.2.2"
   },
   "devDependencies": {

@@ -1,6 +1,7 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamicModule, Module } from '@nestjs/common';
 import { UserServiceAuthModule } from '@second-memory/nest-auth';
+import { CreditsClientModule } from '@second-memory/nest-credits';
 import { AskController } from './ask.controller';
 import { AskService } from './ask.service';
 import { OpenAiCompatibleService } from '../llm/openai-compatible.service';
@@ -10,7 +11,7 @@ import { SessionStore } from '../sessions/session-store';
 import { SessionStoreService } from '../sessions/session-store.service';
 
 @Module({
-  imports: [UserServiceAuthModule, MemoryModule],
+  imports: [UserServiceAuthModule, CreditsClientModule, MemoryModule],
   controllers: [AskController],
   providers: [AskService, OpenAiCompatibleService],
 })

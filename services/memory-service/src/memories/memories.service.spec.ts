@@ -1,16 +1,18 @@
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
+import { CreditsClientService } from '@second-memory/nest-credits';
 import type { RequestContext } from '@second-memory/shared-types';
 import { EmbeddingService, EmbeddingUnavailableError } from '../embedding/embedding.service';
 import { OutboxRelayService } from '../queue/outbox-relay.service';
-import { MemoriesRepository } from './memories.repository';
+import { MemoriesRepository, MemoryWriteRejectedError } from './memories.repository';
 import { MemoriesService } from './memories.service';
 
 describe('MemoriesService', () => {
   let service: MemoriesService;
   let repository: jest.Mocked<MemoriesRepository>;
   let outboxRelay: jest.Mocked<OutboxRelayService>;
+  let credits: { charge: jest.Mock; refund: jest.Mock };
   let embeddingService: {
     embedText: jest.Mock;
   };
@@ -34,10 +36,12 @@ describe('MemoriesService', () => {
     embeddingService = {
       embedText: jest.fn(),
     };
+    credits = { charge: jest.fn().mockResolvedValue('note-charge'), refund: jest.fn().mockResolvedValue(undefined) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MemoriesService,
+        { provide: CreditsClientService, useValue: credits },
         {
           provide: MemoriesRepository,
           useValue: repository,
@@ -83,8 +87,8 @@ describe('MemoriesService', () => {
 
   it('creates and lists memories for the scoped user', async () => {
     repository.create.mockResolvedValue({
-      id: 'memory-1',
-      createdAt: '2026-08-11T00:00:00.000Z',
+      created: true,
+      memory: { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' },
     });
     repository.list.mockResolvedValue({
       items: [
@@ -113,8 +117,8 @@ describe('MemoriesService', () => {
   it('relays outbox events in worker mode', async () => {
     service = await createService('worker');
     repository.create.mockResolvedValue({
-      id: 'memory-1',
-      createdAt: '2026-08-11T00:00:00.000Z',
+      created: true,
+      memory: { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' },
     });
 
     await service.createMemory(context, {
@@ -131,8 +135,8 @@ describe('MemoriesService', () => {
     const vector = [1, 0, 0];
     embeddingService.embedText.mockResolvedValue(vector);
     repository.create.mockResolvedValue({
-      id: 'memory-1',
-      createdAt: '2026-08-11T00:00:00.000Z',
+      created: true,
+      memory: { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' },
     });
 
     await service.createMemory(context, {
@@ -141,6 +145,11 @@ describe('MemoriesService', () => {
     });
 
     expect(embeddingService.embedText).toHaveBeenCalledWith('Inline capture');
+    expect(credits.charge).toHaveBeenCalledWith(context, 'capture');
+    expect(credits.charge.mock.invocationCallOrder[0]).toBeLessThan(
+      embeddingService.embedText.mock.invocationCallOrder[0],
+    );
+    expect(credits.refund).not.toHaveBeenCalled();
     expect(repository.create).toHaveBeenCalledWith(
       context,
       {
@@ -157,9 +166,7 @@ describe('MemoriesService', () => {
 
   it('returns 503 without DB writes when inline embedding fails', async () => {
     service = await createService('inline');
-    embeddingService.embedText.mockRejectedValue(
-      new EmbeddingUnavailableError('Could not reach embedding service'),
-    );
+    embeddingService.embedText.mockRejectedValue(new EmbeddingUnavailableError('Could not reach embedding service'));
 
     await expect(
       service.createMemory(context, {
@@ -169,6 +176,20 @@ describe('MemoriesService', () => {
     ).rejects.toThrow(ServiceUnavailableException);
 
     expect(repository.create).not.toHaveBeenCalled();
+    expect(credits.refund).toHaveBeenCalledWith(context, 'note-charge');
+  });
+
+  it('reports a rejected internal summary write for Ask to refund', async () => {
+    service = await createService('inline');
+    embeddingService.embedText.mockRejectedValue(new EmbeddingUnavailableError('Could not reach embedding service'));
+
+    await expect(
+      service.createInternalMemory(context, { entryType: 'conversation_summary', content: 'Summary' }),
+    ).rejects.toMatchObject({ response: { statusCode: 503, code: 'MEMORY_WRITE_REJECTED' } });
+
+    expect(repository.create).not.toHaveBeenCalled();
+    expect(credits.charge).not.toHaveBeenCalled();
+    expect(credits.refund).not.toHaveBeenCalled();
   });
 
   it('skips embedding for duplicate idempotency keys in inline mode', async () => {
@@ -187,19 +208,19 @@ describe('MemoriesService', () => {
     expect(response.id).toBe('memory-1');
     expect(embeddingService.embedText).not.toHaveBeenCalled();
     expect(repository.create).not.toHaveBeenCalled();
+    expect(credits.charge).not.toHaveBeenCalled();
   });
 
   it('returns the same entry for duplicate idempotency keys', async () => {
-    repository.create.mockResolvedValue({
-      id: 'memory-1',
-      createdAt: '2026-08-11T00:00:00.000Z',
-    });
+    const memory = { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' };
+    repository.create.mockResolvedValueOnce({ created: true, memory });
 
     const first = await service.createMemory(context, {
       entryType: 'self_talk',
       content: 'I felt calm today',
       idempotencyKey: 'capture-1',
     });
+    repository.findByIdempotencyKey.mockResolvedValueOnce(memory);
     const second = await service.createMemory(context, {
       entryType: 'self_talk',
       content: 'I felt calm today',
@@ -207,6 +228,31 @@ describe('MemoriesService', () => {
     });
 
     expect(second.id).toBe(first.id);
+    expect(credits.charge).toHaveBeenCalledTimes(1);
+  });
+
+  it('refunds if a concurrent save won the idempotency race', async () => {
+    const memory = { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' };
+    repository.create.mockResolvedValueOnce({ created: false, memory });
+    await expect(
+      service.createMemory(context, { entryType: 'note', content: 'Note', idempotencyKey: 'same' }),
+    ).resolves.toEqual(memory);
+    expect(credits.refund).toHaveBeenCalledWith(context, 'note-charge');
+  });
+
+  it('keeps the debit if the database write might have committed', async () => {
+    repository.create.mockRejectedValueOnce(new Error('Connection closed'));
+    await expect(service.createMemory(context, { entryType: 'note', content: 'Note' })).rejects.toThrow(
+      'Connection closed',
+    );
+    expect(credits.refund).not.toHaveBeenCalled();
+  });
+
+  it('refunds a confirmed database rollback and preserves the original error', async () => {
+    const failure = new Error('Transaction rolled back');
+    repository.create.mockRejectedValueOnce(new MemoryWriteRejectedError(failure));
+    await expect(service.createMemory(context, { entryType: 'note', content: 'Note' })).rejects.toBe(failure);
+    expect(credits.refund).toHaveBeenCalledWith(context, 'note-charge');
   });
 
   it('returns vector search results when embeddings are available', async () => {
@@ -232,9 +278,7 @@ describe('MemoriesService', () => {
   });
 
   it('falls back to keyword search when embedding API is unavailable', async () => {
-    embeddingService.embedText.mockRejectedValue(
-      new EmbeddingUnavailableError('Could not reach embedding API'),
-    );
+    embeddingService.embedText.mockRejectedValue(new EmbeddingUnavailableError('Could not reach embedding API'));
     repository.searchByKeyword.mockResolvedValue({
       results: [
         {

@@ -12,7 +12,7 @@ export interface SessionState {
   userId: string;
   turns: SessionTurn[];
   expiresAt: number;
-  pendingSummary?: { text: string; references: string[] };
+  pendingSummary?: { text: string; references: string[]; chargeId?: string };
 }
 
 export interface SessionTransaction {

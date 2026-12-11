@@ -6,6 +6,7 @@ import request from 'supertest';
 import { AppModule } from './app.module';
 import { configureHttp } from './app-http';
 import { PrismaService } from './database/prisma.service';
+import { EmbeddingService } from './embedding/embedding.service';
 import { MemoriesService } from './memories/memories.service';
 
 describe('Lambda Web HTTP profile', () => {
@@ -128,9 +129,35 @@ describe('Lambda Web HTTP profile', () => {
     expect((await preflight('https://other.example.com')).headers['access-control-allow-origin']).toBeUndefined();
   });
 
+  it('rejects a capture before embedding when Note credits are exhausted', async () => {
+    const balances = { noteRemaining: 0, askRemaining: 4, resetsAt: '2026-12-10T00:00:00.000Z' };
+    const embed = jest.spyOn(app.get(EmbeddingService), 'embedText');
+    try {
+      fetchIdentity.mockResolvedValueOnce(Response.json(owner));
+      fetchIdentity.mockResolvedValueOnce(Response.json({ outcome: 'insufficient_credits', ...balances }));
+      await request(app.getHttpServer())
+        .post('/v1/memories')
+        .set('Authorization', 'Bearer test-token')
+        .send({ entryType: 'note', content: 'Note' })
+        .expect(429, { code: 'INSUFFICIENT_CREDITS', creditType: 'note', ...balances });
+      const [url, init] = fetchIdentity.mock.calls[1]!;
+      expect(String(url)).toBe(`${userServiceUrl}/internal/v1/credits/charge`);
+      expect(JSON.parse(String(init?.body))).toEqual({ kind: 'capture', chargeId: expect.any(String) });
+      expect(new Headers(init?.headers).get('x-user-id')).toBe(owner.userId);
+      expect(embed).not.toHaveBeenCalled();
+    } finally {
+      embed.mockRestore();
+    }
+  });
+
   it('leaves internal routes unregistered in the public application', async () => {
     const http = request(app.getHttpServer());
-    for (const path of ['/internal/v1/memories', '/internal/v1/memories/search', '/internal/v1/auth/resolve']) {
+    for (const path of [
+      '/internal/v1/memories',
+      '/internal/v1/memories/search',
+      '/internal/v1/memories/summary-by-session',
+      '/internal/v1/auth/resolve',
+    ]) {
       await http.post(path).set('x-tenant-id', 'tenant').set('x-user-id', 'user').expect(404);
     }
   });
@@ -167,6 +194,17 @@ describe('Internal memory HTTP profile', () => {
       await http.post('/internal/v1/auth/resolve').send({ idToken: 'test' }).expect(404);
       await http.post('/internal/v1/memories').send({}).expect(400);
       await http.post('/internal/v1/memories/search').send({ query: 'test' }).expect(400);
+      const sessionId = '00000000-0000-4000-8000-000000000005';
+      const summary = { summaryId: 'summary-1', summaryText: 'Saved summary', references: [] };
+      const lookup = jest.spyOn(app.get(MemoriesService), 'summaryBySession').mockResolvedValue({ summary });
+      await http.post('/internal/v1/memories/summary-by-session').send({ sessionId }).expect(400);
+      await http
+        .post('/internal/v1/memories/summary-by-session')
+        .set('x-tenant-id', 'tenant')
+        .set('x-user-id', 'user')
+        .send({ sessionId })
+        .expect(200, { summary });
+      expect(lookup).toHaveBeenCalledWith({ tenantId: 'tenant', userId: 'user' }, sessionId);
       await http.get('/v1/memories').expect(404);
       await http.get('/docs-json').expect(404);
     } finally {

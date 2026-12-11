@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { IdentityClientService } from '@second-memory/nest-auth';
+import { CreditsClientService } from '@second-memory/nest-credits';
 import request from 'supertest';
 import { configureHttp } from '../src/app-http';
 import { AppModule } from '../src/app.module';
@@ -9,6 +10,11 @@ import { OutboxRelayService } from '../src/queue/outbox-relay.service';
 import { createTestAccount, disconnectDatabase, prisma, resetDatabase, testIdentityClient } from './test-database';
 
 afterAll(disconnectDatabase);
+
+const testCredits = {
+  charge: jest.fn().mockResolvedValue('note-charge'),
+  refund: jest.fn().mockResolvedValue(undefined),
+};
 
 describe('MemoryService (e2e)', () => {
   let app: INestApplication;
@@ -22,6 +28,8 @@ describe('MemoryService (e2e)', () => {
     })
       .overrideProvider(IdentityClientService)
       .useValue(testIdentityClient)
+      .overrideProvider(CreditsClientService)
+      .useValue(testCredits)
       .overrideProvider(OutboxRelayService)
       .useValue({ relayPendingEvents: jest.fn().mockResolvedValue(0) })
       .compile();
@@ -124,6 +132,8 @@ describe('MemoryService inline storage mode (e2e)', () => {
     })
       .overrideProvider(IdentityClientService)
       .useValue(testIdentityClient)
+      .overrideProvider(CreditsClientService)
+      .useValue(testCredits)
       .overrideProvider(EmbeddingService)
       .useValue({
         embedText: jest.fn().mockResolvedValue(inlineVector),
@@ -219,6 +229,23 @@ describe('MemoryService inline storage mode (e2e)', () => {
       for (const account of otherAccounts) {
         expect((await search(account)).body.results).toEqual([]);
       }
+
+      const sessionId = 'bc3f3a60-46fd-4ba6-b208-51868e296d63';
+      const summaryText = 'Saved conversation summary';
+      const summary = await request(internalApp.getHttpServer())
+        .post('/internal/v1/memories')
+        .set('x-tenant-id', owner.tenantId)
+        .set('x-user-id', owner.userId)
+        .send({ entryType: 'conversation_summary', content: summaryText, idempotencyKey: sessionId })
+        .expect(201);
+      const lookup = ({ tenantId, userId }: typeof owner) =>
+        request(internalApp.getHttpServer())
+          .post('/internal/v1/memories/summary-by-session')
+          .set('x-tenant-id', tenantId)
+          .set('x-user-id', userId)
+          .send({ sessionId });
+      await lookup(owner).expect(200, { summary: { summaryId: summary.body.id, summaryText, references: [] } });
+      for (const account of otherAccounts) await lookup(account).expect(200, { summary: null });
     } finally {
       await internalApp.close();
     }

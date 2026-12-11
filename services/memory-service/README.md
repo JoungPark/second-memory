@@ -38,19 +38,25 @@ Swagger UI is available at `/docs` in the local and public Lambda Web profiles. 
 
 ### `POST /v1/memories`
 
-Create a memory (requires Firebase auth).
+Create a memory with Firebase auth. A new entry costs one Note credit. Capture charges before embedding or queueing. An existing entry returned by its idempotency key uses no credit. At zero Note credits, the route returns HTTP 429 with `INSUFFICIENT_CREDITS`, both balances, and the reset time.
 
 ### `GET /v1/memories`
 
-List memories with optional filters (requires Firebase auth).
+List memories with optional filters (requires Firebase auth). Listing uses no credit.
 
 ### `POST /internal/v1/memories`
 
-Create an internal memory (requires `x-tenant-id` and `x-user-id` headers).
+Create an internal memory (requires `x-tenant-id` and `x-user-id` headers). Ask handles the charge for summaries.
+
+A `503` with `code: MEMORY_WRITE_REJECTED` confirms that the request did not save a memory. Ask uses this to refund the charge.
+
+### `POST /internal/v1/memories/summary-by-session`
+
+Read a saved summary by session ID. Requires the same account headers. Returns HTTP 200 with `summary` set to the saved result or `null`.
 
 ### `POST /internal/v1/memories/search`
 
-Search memories by vector similarity (requires `x-tenant-id` and `x-user-id` headers).
+Search memories by vector similarity (requires `x-tenant-id` and `x-user-id` headers). Ask includes this work in the message charge.
 
 ### `GET /health`
 

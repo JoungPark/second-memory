@@ -7,6 +7,8 @@ WORKDIR /workspace
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json turbo.json ./
 COPY packages/shared-types packages/shared-types
 COPY packages/nest-auth packages/nest-auth
+COPY packages/nest-credits packages/nest-credits
+COPY packages/nest-internal-api packages/nest-internal-api
 COPY services/memory-service services/memory-service
 
 RUN pnpm install --frozen-lockfile \

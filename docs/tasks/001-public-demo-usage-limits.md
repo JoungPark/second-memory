@@ -149,7 +149,7 @@ Only the first matching refund changes the balance.
 #### POST /internal/v1/memories/summary-by-session
 
 - **Owner** — Internal Memory Service
-- **Caller** — Ask, to replay a saved summary before requiring an open session.
+- **Caller** — Ask, when a summary save is pending or the session has closed.
 
 **Request** — `{ "sessionId": "<UUID>" }`
 
@@ -188,7 +188,8 @@ Find a `conversation_summary` with the supplied session ID as its idempotency ke
 
 - **Commit before AI work.** A successful action makes one internal credit call. Call `refund` only for a confirmed failure. This keeps the successful path short and stops two requests from using the last credit.
 - **Give each charge one ID.** Memory or Ask generates a `chargeId` for each incoming action that needs a debit. Reuse it only for the internal charge and refund calls for that debit.
-- **Give each app submission a new charge.** After a confirmed failure and refund, a new submission gets a new `chargeId`. If a successful response is lost, resending the same text can create a second save and charge.
+- **Charge each new note or Ask message.** After a confirmed failure and refund, a new submission gets a new `chargeId`. If a successful response is lost, resending the same text can create a second save and charge.
+- **Reuse the charge for a pending summary.** Keep its charge ID in the Ask session. On retry, check for a summary saved under that session ID. If the summary is still pending, reuse its debit or obtain a new one once the previous debit has been refunded.
 - **Refund confirmed failures.** Use the same `chargeId`. Keep the debit while it is unclear whether the result was saved.
 
 ### Verification and rollout

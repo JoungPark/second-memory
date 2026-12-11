@@ -30,6 +30,7 @@
     "@nestjs/swagger": "^11.2.0",
     "@prisma/client": "^6.16.1",
     "@second-memory/nest-auth": "workspace:*",
+    "@second-memory/nest-credits": "workspace:*",
     "@second-memory/shared-types": "workspace:*",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.2",

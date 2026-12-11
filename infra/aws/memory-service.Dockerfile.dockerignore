@@ -7,6 +7,8 @@
 !packages/
 !packages/shared-types/
 !packages/nest-auth/
+!packages/nest-credits/
+!packages/nest-internal-api/
 !packages/*/package.json
 !packages/*/tsconfig.json
 !packages/*/src/

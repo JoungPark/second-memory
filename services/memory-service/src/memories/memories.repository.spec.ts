@@ -226,7 +226,7 @@ describe('MemoriesRepository create', () => {
       content: 'Capture from test',
     });
 
-    expect(response.id).toBe('entry-1');
+    expect(response).toMatchObject({ created: true, memory: { id: 'entry-1' } });
     expect(prisma.outboxEvent.create).toHaveBeenCalledWith({
       data: {
         aggregateId: 'entry-1',
@@ -277,6 +277,6 @@ describe('MemoriesRepository create', () => {
       'sentence-transformers/all-MiniLM-L6-v2',
     );
     expect(prisma.outboxEvent.create).not.toHaveBeenCalled();
-    expect(response.id).toBe('entry-2');
+    expect(response).toMatchObject({ created: true, memory: { id: 'entry-2' } });
   });
 });

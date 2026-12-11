@@ -4,11 +4,9 @@ import {
   ExecutionContext,
   Injectable,
 } from '@nestjs/common';
+import { REQUEST_CONTEXT_HEADERS } from '@second-memory/nest-internal-api';
 import type { RequestContext } from '@second-memory/shared-types';
-import {
-  REQUEST_CONTEXT_HEADERS,
-  REQUEST_CONTEXT_KEY,
-} from '../context/request-context.constants';
+import { REQUEST_CONTEXT_KEY } from '../context/request-context.constants';
 import { readHeader } from '../context/header-utils';
 
 /**

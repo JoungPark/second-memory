@@ -8,6 +8,7 @@ NestJS RAG/chat orchestration service for Second Memory.
 - Maintain ask sessions with a sliding TTL
 - Retrieve memories from Memory Service for grounding
 - Call an OpenAI-compatible LLM to compose answers with citations
+- Charge one Ask credit before answering a message or saving a summary
 
 ## Prerequisites
 
@@ -38,6 +39,8 @@ Interactive API docs are available at [http://localhost:3002/docs](http://localh
 Use the **Authorize** button to set a Firebase Bearer token for `/v1/*` routes.
 
 ## API
+
+Sending a message or saving a new summary uses one Ask credit. This covers retrieval and embedding work in Memory Service. At zero Ask credits, either route returns HTTP 429 with `INSUFFICIENT_CREDITS`, both balances, and the reset time. The client uses the existing request bodies.
 
 ### `POST /v1/ask/messages`
 
@@ -71,6 +74,10 @@ Response:
   "lowConfidenceFlag": false
 }
 ```
+
+### `POST /v1/ask/end`
+
+Save the conversation summary for the supplied `sessionId`. A retry can return a saved summary even after the session closes. Replaying a saved summary uses no credit.
 
 ### `GET /health`
 

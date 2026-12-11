@@ -122,6 +122,12 @@ export interface AskEndResponse {
   references: string[];
 }
 
+export interface SummaryBySessionResponse {
+  summary: AskEndResponse | null;
+}
+
+export const MEMORY_WRITE_REJECTED = 'MEMORY_WRITE_REJECTED';
+
 export interface AskCloseRequest {
   sessionId: string;
 }

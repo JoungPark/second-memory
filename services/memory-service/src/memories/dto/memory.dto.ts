@@ -6,10 +6,16 @@ import {
   IsISO8601,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
   ValidateNested,
 } from 'class-validator';
+
+export class SummaryBySessionDto {
+  @IsUUID()
+  sessionId!: string;
+}
 
 class SearchFiltersDto {
   @IsOptional()

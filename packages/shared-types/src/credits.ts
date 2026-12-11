@@ -7,6 +7,11 @@ export interface CreditsBalance {
   resetsAt: string;
 }
 
+export interface InsufficientCreditsResponse extends CreditsBalance {
+  code: 'INSUFFICIENT_CREDITS';
+  creditType: 'note' | 'ask';
+}
+
 export interface RefundCreditRequest {
   chargeId: string;
 }

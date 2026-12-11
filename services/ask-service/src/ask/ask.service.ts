@@ -1,5 +1,13 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  PayloadTooLargeException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { CreditsClientService } from '@second-memory/nest-credits';
 import type {
   AskCitation,
   AskCloseRequest,
@@ -12,14 +20,15 @@ import type {
 } from '@second-memory/shared-types';
 import { OpenAiCompatibleService } from '../llm/openai-compatible.service';
 import type { ChatMessage } from '../llm/llm.types';
-import { MemoryClientService } from '../memory/memory-client.service';
-import { SessionStore } from '../sessions/session-store';
+import { MemoryClientService, SummaryWriteRejectedError } from '../memory/memory-client.service';
+import { SessionStore, type SessionTransaction } from '../sessions/session-store';
 import { buildSummaryPrompt, buildSystemPrompt, truncateExcerpt } from './prompts';
 
 const DEFAULT_TOP_K = 5;
 
 @Injectable()
 export class AskService {
+  private readonly logger = new Logger(AskService.name);
   private readonly confidenceThreshold: number;
 
   constructor(
@@ -27,69 +36,118 @@ export class AskService {
     private readonly memoryClient: MemoryClientService,
     private readonly sessionStore: SessionStore,
     private readonly llmService: OpenAiCompatibleService,
+    private readonly credits: CreditsClientService,
   ) {
     this.confidenceThreshold = this.configService.get<number>('confidenceThreshold', 0.35);
   }
 
   async sendMessage(context: RequestContext, request: AskMessageRequest): Promise<AskMessageResponse> {
-    return this.sessionStore.withSession(context, request.sessionId, async ({ state, save }) => {
-      if (state.pendingSummary) {
-        throw new ConflictException('A summary save is pending');
-      }
-      const topK = Math.min(Math.max(request.topK ?? DEFAULT_TOP_K, 1), 50);
-
-      const searchResponse = await this.memoryClient.searchMemories(context, {
-        query: request.message,
-        topK,
-        filters: request.filters,
+    let chargeId = request.sessionId ? undefined : await this.credits.charge(context, 'ask_message');
+    let saving = false;
+    try {
+      return await this.sessionStore.withSession(context, request.sessionId, async (session) => {
+        if (session.state.pendingSummary) throw new ConflictException('A summary save is pending');
+        chargeId ??= await this.credits.charge(context, 'ask_message');
+        return this.reply(context, request, session, () => {
+          saving = true;
+        });
       });
+    } catch (error) {
+      if (chargeId && (!saving || error instanceof ConflictException || error instanceof PayloadTooLargeException)) {
+        await this.credits.refund(context, chargeId);
+      }
+      throw error;
+    }
+  }
 
-      const confidence = this.computeConfidence(searchResponse.results);
-      const lowConfidenceFlag = confidence < this.confidenceThreshold;
-      const citations = this.buildCitations(searchResponse.results);
-      const messages = this.buildChatMessages(state.turns, request.message, searchResponse.results, lowConfidenceFlag);
+  private async reply(
+    context: RequestContext,
+    request: AskMessageRequest,
+    { state, save }: SessionTransaction,
+    onSave: () => void,
+  ): Promise<AskMessageResponse> {
+    const topK = Math.min(Math.max(request.topK ?? DEFAULT_TOP_K, 1), 50);
 
-      const completion = await this.llmService.chat(messages);
-
-      state.turns.push(
-        {
-          role: 'user',
-          content: request.message,
-        },
-        {
-          role: 'assistant',
-          content: completion.content,
-          citedMemoryIds: citations.map((citation) => citation.memoryId),
-        },
-      );
-      await save();
-
-      return {
-        sessionId: state.sessionId,
-        answer: completion.content,
-        citations,
-        confidence,
-        lowConfidenceFlag,
-      };
+    const searchResponse = await this.memoryClient.searchMemories(context, {
+      query: request.message,
+      topK,
+      filters: request.filters,
     });
+
+    const confidence = this.computeConfidence(searchResponse.results);
+    const lowConfidenceFlag = confidence < this.confidenceThreshold;
+    const citations = this.buildCitations(searchResponse.results);
+    const messages = this.buildChatMessages(state.turns, request.message, searchResponse.results, lowConfidenceFlag);
+
+    const completion = await this.llmService.chat(messages);
+
+    state.turns.push(
+      {
+        role: 'user',
+        content: request.message,
+      },
+      {
+        role: 'assistant',
+        content: completion.content,
+        citedMemoryIds: citations.map((citation) => citation.memoryId),
+      },
+    );
+    onSave();
+    await save();
+
+    return {
+      sessionId: state.sessionId,
+      answer: completion.content,
+      citations,
+      confidence,
+      lowConfidenceFlag,
+    };
   }
 
   async endSession(context: RequestContext, request: AskEndRequest): Promise<AskEndResponse> {
-    return this.sessionStore.withSession(context, request.sessionId, async ({ state, save, remove }) => {
-      if (state.turns.length === 0) {
-        throw new BadRequestException('Cannot save an empty conversation');
-      }
+    try {
+      return await this.sessionStore.withSession(context, request.sessionId, (session) =>
+        this.saveSummary(context, session),
+      );
+    } catch (error) {
+      if (!(error instanceof NotFoundException)) throw error;
+      const saved = await this.memoryClient.summaryBySession(context, request.sessionId);
+      if (saved) return saved;
+      throw error;
+    }
+  }
 
+  private async saveSummary(
+    context: RequestContext,
+    { state, save, remove }: SessionTransaction,
+  ): Promise<AskEndResponse> {
+    if (state.turns.length === 0) throw new BadRequestException('Cannot save an empty conversation');
+    if (state.pendingSummary) {
+      const saved = await this.memoryClient.summaryBySession(context, state.sessionId);
+      if (saved) {
+        await this.removeSavedSession(remove);
+        return saved;
+      }
+    }
+
+    const previousChargeId = state.pendingSummary?.chargeId;
+    const chargeId = await this.credits.charge(context, 'ask_summary', previousChargeId);
+    let writingSummary = false;
+    try {
       if (!state.pendingSummary) {
         const completion = await this.llmService.chat([{ role: 'system', content: buildSummaryPrompt(state.turns) }]);
         state.pendingSummary = {
           text: completion.content.trim(),
           references: this.collectSourceReferences(state.turns),
         };
+      }
+      if (state.pendingSummary.chargeId !== chargeId) {
+        state.pendingSummary.chargeId = chargeId;
         await save();
       }
       const { text: summaryText, references } = state.pendingSummary;
 
+      writingSummary = true;
       const created = await this.memoryClient.createInternalMemory(context, {
         entryType: 'conversation_summary',
         content: summaryText,
@@ -97,14 +155,33 @@ export class AskService {
         idempotencyKey: state.sessionId,
       });
 
-      await remove();
+      await this.removeSavedSession(remove);
 
       return {
         summaryId: created.id,
         summaryText,
         references,
       };
-    });
+    } catch (error) {
+      if (chargeId !== previousChargeId && (!writingSummary || error instanceof SummaryWriteRejectedError)) {
+        await this.credits.refund(context, chargeId);
+      } else {
+        const saved = await this.memoryClient.summaryBySession(context, state.sessionId).catch(() => null);
+        if (saved) {
+          await this.removeSavedSession(remove);
+          return saved;
+        }
+      }
+      throw error;
+    }
+  }
+
+  private async removeSavedSession(remove: SessionTransaction['remove']): Promise<void> {
+    try {
+      await remove();
+    } catch {
+      this.logger.warn('Failed to close session after saving its summary');
+    }
   }
 
   async closeSession(context: RequestContext, request: AskCloseRequest): Promise<void> {

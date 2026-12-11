@@ -1,13 +1,22 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
+  AskEndResponse,
   CreateInternalMemoryRequest,
   CreateMemoryResponse,
   RequestContext,
   SearchMemoriesRequest,
   SearchMemoriesResponse,
+  SummaryBySessionResponse,
 } from '@second-memory/shared-types';
-import { InternalApiClient, REQUEST_CONTEXT_HEADERS } from '@second-memory/nest-auth';
+import { MEMORY_WRITE_REJECTED } from '@second-memory/shared-types';
+import { InternalApiClient, InternalApiResponseError, REQUEST_CONTEXT_HEADERS } from '@second-memory/nest-internal-api';
+
+export class SummaryWriteRejectedError extends ServiceUnavailableException {
+  constructor() {
+    super('Memory service unavailable');
+  }
+}
 
 @Injectable()
 export class MemoryClientService {
@@ -30,13 +39,29 @@ export class MemoryClientService {
     return this.post('/internal/v1/memories', request, context);
   }
 
+  async summaryBySession(context: RequestContext, sessionId: string): Promise<AskEndResponse | null> {
+    const { summary } = await this.post<SummaryBySessionResponse>(
+      '/internal/v1/memories/summary-by-session',
+      { sessionId },
+      context,
+    );
+    return summary;
+  }
+
   private async post<T>(path: string, request: object, context: RequestContext): Promise<T> {
     try {
       return await this.internalApi.post(this.baseUrl + path, request, this.timeoutMs, {
         [REQUEST_CONTEXT_HEADERS.tenantId]: context.tenantId,
         [REQUEST_CONTEXT_HEADERS.userId]: context.userId,
       });
-    } catch {
+    } catch (error) {
+      if (
+        path === '/internal/v1/memories' &&
+        error instanceof InternalApiResponseError &&
+        (error.code === MEMORY_WRITE_REJECTED || [400, 401, 403, 404, 413, 422].includes(error.status))
+      ) {
+        throw new SummaryWriteRejectedError();
+      }
       throw new ServiceUnavailableException('Memory service unavailable');
     }
   }

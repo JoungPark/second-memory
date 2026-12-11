@@ -1,9 +1,10 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
+import { CreditsClientService } from '@second-memory/nest-credits';
 import type { RequestContext } from '@second-memory/shared-types';
 import { OpenAiCompatibleService } from '../llm/openai-compatible.service';
-import { MemoryClientService } from '../memory/memory-client.service';
+import { MemoryClientService, SummaryWriteRejectedError } from '../memory/memory-client.service';
 import { SessionStore, type SessionState, type SessionTransaction } from '../sessions/session-store';
 import { AskService } from './ask.service';
 
@@ -12,6 +13,7 @@ describe('AskService', () => {
   let memoryClient: jest.Mocked<MemoryClientService>;
   let sessionStore: jest.Mocked<SessionStore>;
   let state: SessionState;
+  let credits: { charge: jest.Mock; refund: jest.Mock };
   const save = jest.fn().mockResolvedValue(undefined);
   const remove = jest.fn().mockResolvedValue(undefined);
   let llmService: jest.Mocked<OpenAiCompatibleService>;
@@ -33,9 +35,11 @@ describe('AskService', () => {
     memoryClient = {
       searchMemories: jest.fn(),
       createInternalMemory: jest.fn(),
+      summaryBySession: jest.fn().mockResolvedValue(null),
     } as unknown as jest.Mocked<MemoryClientService>;
 
     state = { ...session, turns: [] };
+    credits = { charge: jest.fn().mockResolvedValue('ask-charge'), refund: jest.fn().mockResolvedValue(undefined) };
     save.mockClear();
     remove.mockClear();
     sessionStore = {
@@ -56,6 +60,7 @@ describe('AskService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AskService,
+        { provide: CreditsClientService, useValue: credits },
         {
           provide: ConfigService,
           useValue: {
@@ -113,6 +118,11 @@ describe('AskService', () => {
     expect(response.confidence).toBe(0.8);
     expect(response.lowConfidenceFlag).toBe(false);
     expect(save).toHaveBeenCalledTimes(1);
+    expect(credits.charge).toHaveBeenCalledWith(context, 'ask_message');
+    expect(credits.charge.mock.invocationCallOrder[0]).toBeLessThan(
+      sessionStore.withSession.mock.invocationCallOrder[0],
+    );
+    expect(credits.refund).not.toHaveBeenCalled();
     expect(state.turns).toEqual([
       { role: 'user', content: 'Where did I travel?' },
       {
@@ -206,6 +216,9 @@ describe('AskService', () => {
       idempotencyKey: 'session-1',
     });
     expect(remove).toHaveBeenCalledTimes(1);
+    expect(credits.charge).toHaveBeenCalledTimes(1);
+    expect(credits.charge).toHaveBeenCalledWith(context, 'ask_summary', undefined);
+    expect(credits.refund).not.toHaveBeenCalled();
   });
 
   it('rejects endSession for an empty conversation', async () => {
@@ -226,8 +239,36 @@ describe('AskService', () => {
       summaryId: 'summary-1',
     });
     expect(llmService.chat).toHaveBeenCalledTimes(1);
+    expect(credits.charge).toHaveBeenLastCalledWith(context, 'ask_summary', 'ask-charge');
+    expect(credits.refund).not.toHaveBeenCalled();
     expect(memoryClient.createInternalMemory.mock.calls[0]).toEqual(memoryClient.createInternalMemory.mock.calls[1]);
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns the saved summary after the session has closed without charging again', async () => {
+    const saved = { summaryId: 'summary-1', summaryText: 'Saved summary', references: [] };
+    sessionStore.withSession.mockRejectedValueOnce(new NotFoundException());
+    memoryClient.summaryBySession.mockResolvedValueOnce(saved);
+    await expect(service.endSession(context, { sessionId: 'session-1' })).resolves.toEqual(saved);
+    expect(memoryClient.summaryBySession).toHaveBeenCalledWith(context, 'session-1');
+    expect(credits.charge).not.toHaveBeenCalled();
+  });
+
+  it('refunds a failed chat call before saving a reply', async () => {
+    memoryClient.searchMemories.mockResolvedValue({ results: [] });
+    llmService.chat.mockRejectedValueOnce(new Error('Provider unavailable'));
+    await expect(service.sendMessage(context, { message: 'Message' })).rejects.toThrow('Provider unavailable');
+    expect(save).not.toHaveBeenCalled();
+    expect(credits.refund).toHaveBeenCalledWith(context, 'ask-charge');
+  });
+
+  it('refunds a summary when Memory confirms it rejected the write', async () => {
+    state.turns.push({ role: 'user', content: 'Earlier question' });
+    llmService.chat.mockResolvedValue({ content: 'Summary' });
+    memoryClient.createInternalMemory.mockRejectedValueOnce(new SummaryWriteRejectedError());
+    await expect(service.endSession(context, { sessionId: 'session-1' })).rejects.toThrow('Memory service unavailable');
+    expect(credits.refund).toHaveBeenCalledWith(context, 'ask-charge');
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it('discards a session on closeSession', async () => {

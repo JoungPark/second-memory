@@ -16,7 +16,7 @@ This repository is a pnpm + Turborepo monorepo aligned with the V1 architecture 
 | `services/worker-embeddings` | Optional | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`) |
 | `services/ask-service` | Done | NestJS RAG/chat orchestration, sessions, and conversation summaries |
 | `services/user-service` | Done | Resolves Firebase identity and manages daily credit balances |
-| `packages/*` | Partial | Shared types, nest-auth, client SDK, UI hooks |
+| `packages/*` | Partial | Shared types, NestJS auth and credits clients, client SDK, UI hooks |
 
 ## Repository Layout
 
@@ -33,7 +33,9 @@ services/
 
 packages/
 	shared-types/        # Shared contracts and DTOs
-	nest-auth/           # User Service client, guards, request context
+	nest-auth/           # Identity client, guards, request context
+	nest-credits/        # Shared client for charging and refunding credits
+	nest-internal-api/   # Signed HTTP transport for internal service calls
 	shared-config/       # Shared lint/ts/build presets
 	ui/                  # Shared UI hooks and components
 	client-sdk/          # Typed client helpers

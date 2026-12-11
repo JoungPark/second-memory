@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
+  AskEndResponse,
   CreateInternalMemoryRequest,
   CreateMemoryRequest,
   CreateMemoryResponse,
@@ -24,6 +25,17 @@ interface VectorSearchRow {
   score: number;
 }
 
+interface MemoryWriteResult {
+  memory: CreateMemoryResponse;
+  created: boolean;
+}
+
+export class MemoryWriteRejectedError extends Error {
+  constructor(readonly originalError: unknown) {
+    super('Memory write failed before commit');
+  }
+}
+
 @Injectable()
 export class MemoriesRepository {
   private readonly minSearchScore: number;
@@ -41,21 +53,18 @@ export class MemoriesRepository {
     context: RequestContext,
     request: CreateMemoryRequest | CreateInternalMemoryRequest,
     embedding?: { vector: number[]; model: string },
-  ): Promise<CreateMemoryResponse> {
-    if (request.idempotencyKey) {
-      const existing = await this.findByIdempotencyKey(context, request.idempotencyKey);
-      if (existing) {
-        return existing;
-      }
-    }
-
+  ): Promise<MemoryWriteResult> {
     const now = new Date();
     const occurredAt = request.occurredAt ? new Date(request.occurredAt) : now;
     const tags = 'tags' in request ? (request.tags ?? []) : [];
-    const sourceReferences =
-      'sourceReferences' in request ? (request.sourceReferences ?? []) : [];
+    const sourceReferences = 'sourceReferences' in request ? (request.sourceReferences ?? []) : [];
 
+    let readyToCommit = false;
     try {
+      if (request.idempotencyKey) {
+        const existing = await this.findByIdempotencyKey(context, request.idempotencyKey);
+        if (existing) return { memory: existing, created: false };
+      }
       const entry = await this.prisma.$transaction(async (tx) => {
         const created = await tx.entry.create({
           data: {
@@ -74,12 +83,7 @@ export class MemoriesRepository {
         }
 
         if (embedding) {
-          await this.entryEmbeddingStore.store(
-            tx,
-            created.id,
-            embedding.vector,
-            embedding.model,
-          );
+          await this.entryEmbeddingStore.store(tx, created.id, embedding.vector, embedding.model);
         } else {
           await tx.outboxEvent.create({
             data: {
@@ -95,33 +99,25 @@ export class MemoriesRepository {
           });
         }
 
+        readyToCommit = true;
         return created;
       });
 
-      return {
-        id: entry.id,
-        createdAt: entry.createdAt.toISOString(),
-      };
+      return { memory: { id: entry.id, createdAt: entry.createdAt.toISOString() }, created: true };
     } catch (error) {
-      if (
-        request.idempotencyKey &&
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        const existing = await this.findByIdempotencyKey(context, request.idempotencyKey);
+      if (request.idempotencyKey && error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        const existing = await this.findByIdempotencyKey(context, request.idempotencyKey).catch(() => undefined);
         if (existing) {
-          return existing;
+          return { memory: existing, created: false };
         }
       }
 
+      if (!readyToCommit) throw new MemoryWriteRejectedError(error);
       throw error;
     }
   }
 
-  async list(
-    context: RequestContext,
-    query: ListMemoriesQuery,
-  ): Promise<ListMemoriesResponse> {
+  async list(context: RequestContext, query: ListMemoriesQuery): Promise<ListMemoriesResponse> {
     const pageSize = Math.min(Math.max(query.pageSize ?? 10, 1), 100);
     const where = this.buildListWhere(context, query);
 
@@ -219,10 +215,7 @@ export class MemoriesRepository {
     }));
   }
 
-  async searchByKeyword(
-    context: RequestContext,
-    request: SearchMemoriesRequest,
-  ): Promise<SearchMemoriesResponse> {
+  async searchByKeyword(context: RequestContext, request: SearchMemoriesRequest): Promise<SearchMemoriesResponse> {
     const topK = Math.min(Math.max(request.topK ?? 5, 1), 50);
     const normalizedQuery = request.query.trim().toLowerCase();
     const where = this.buildSearchWhere(context, request);
@@ -311,10 +304,20 @@ export class MemoriesRepository {
     };
   }
 
-  private buildListWhere(
-    context: RequestContext,
-    query: ListMemoriesQuery,
-  ): Prisma.EntryWhereInput {
+  async findSummaryBySession(context: RequestContext, sessionId: string): Promise<AskEndResponse | null> {
+    const entry = await this.prisma.entry.findFirst({
+      where: {
+        tenantId: context.tenantId,
+        userId: context.userId,
+        idempotencyKey: sessionId,
+        entryType: 'conversation_summary',
+      },
+      select: { id: true, content: true, sourceReferences: true },
+    });
+    return entry ? { summaryId: entry.id, summaryText: entry.content, references: entry.sourceReferences } : null;
+  }
+
+  private buildListWhere(context: RequestContext, query: ListMemoriesQuery): Prisma.EntryWhereInput {
     const where: Prisma.EntryWhereInput = {
       tenantId: context.tenantId,
       userId: context.userId,
@@ -341,10 +344,7 @@ export class MemoriesRepository {
     return where;
   }
 
-  private buildSearchWhere(
-    context: RequestContext,
-    request: SearchMemoriesRequest,
-  ): Prisma.EntryWhereInput {
+  private buildSearchWhere(context: RequestContext, request: SearchMemoriesRequest): Prisma.EntryWhereInput {
     const where: Prisma.EntryWhereInput = {
       tenantId: context.tenantId,
       userId: context.userId,
@@ -399,9 +399,7 @@ export class MemoriesRepository {
     }
   }
 
-  private mapTags(
-    entryTags: Array<{ tag: { name: string } }>,
-  ): string[] | undefined {
+  private mapTags(entryTags: Array<{ tag: { name: string } }>): string[] | undefined {
     const tags = entryTags.map((entryTag) => entryTag.tag.name);
     return tags.length > 0 ? tags : undefined;
   }

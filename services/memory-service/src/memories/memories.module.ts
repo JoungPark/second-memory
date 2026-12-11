@@ -3,6 +3,7 @@ import {
   InternalRequestContextGuard,
   UserServiceAuthModule,
 } from '@second-memory/nest-auth';
+import { CreditsClientModule } from '@second-memory/nest-credits';
 import { EmbeddingModule } from '../embedding/embedding.module';
 import { QueueModule } from '../queue/queue.module';
 import { InternalMemoriesController } from './internal-memories.controller';
@@ -22,7 +23,7 @@ export class MemoriesModule {
     const hasInternalRoutes = profile !== 'lambda-web';
     return {
       module: MemoriesModule,
-      imports: hasPublicRoutes ? [UserServiceAuthModule] : [],
+      imports: hasPublicRoutes ? [UserServiceAuthModule, CreditsClientModule] : [],
       controllers: [
         ...(hasPublicRoutes ? [MemoriesController] : []),
         ...(hasInternalRoutes ? [InternalMemoriesController] : []),

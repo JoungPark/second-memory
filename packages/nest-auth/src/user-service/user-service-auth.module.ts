@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { InternalApiModule } from '../internal-api/internal-api.module';
+import { InternalApiModule } from '@second-memory/nest-internal-api';
 import { IdentityClientService } from './identity-client.service';
 import { UserServiceAuthGuard } from './user-service-auth.guard';
 

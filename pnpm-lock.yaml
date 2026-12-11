@@ -326,9 +326,6 @@ importers:
 
   packages/nest-auth:
     dependencies:
-      '@aws-sdk/credential-provider-node':
-        specifier: 3.972.97
-        version: 3.972.97
       '@nestjs/common':
         specifier: ^11.1.6
         version: 11.1.28(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -338,12 +335,12 @@ importers:
       '@nestjs/core':
         specifier: ^11.1.6
         version: 11.1.28(@nestjs/common@11.1.28(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@11.1.28)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@second-memory/nest-internal-api':
+        specifier: workspace:*
+        version: link:../nest-internal-api
       '@second-memory/shared-types':
         specifier: workspace:*
         version: link:../shared-types
-      '@smithy/signature-v4':
-        specifier: 5.7.5
-        version: 5.7.5
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -354,6 +351,52 @@ importers:
       typescript:
         specifier: ^5.6.2
         version: 5.9.3
+
+  packages/nest-credits:
+    dependencies:
+      '@nestjs/common':
+        specifier: ^11.1.6
+        version: 11.1.28(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/config':
+        specifier: ^4.0.2
+        version: 4.0.4(@nestjs/common@11.1.28(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)
+      '@second-memory/nest-internal-api':
+        specifier: workspace:*
+        version: link:../nest-internal-api
+      '@second-memory/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+    devDependencies:
+      '@types/node':
+        specifier: ^22.18.0
+        version: 22.20.1
+      typescript:
+        specifier: ^5.6.2
+        version: 5.9.3
+
+  packages/nest-internal-api:
+    dependencies:
+      '@aws-sdk/credential-provider-node':
+        specifier: 3.972.97
+        version: 3.972.97
+      '@nestjs/common':
+        specifier: ^11.1.6
+        version: 11.1.28(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/config':
+        specifier: ^4.0.2
+        version: 4.0.4(@nestjs/common@11.1.28(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)
+      '@smithy/signature-v4':
+        specifier: 5.7.5
+        version: 5.7.5
+    devDependencies:
+      '@types/node':
+        specifier: ^22.18.0
+        version: 22.20.1
+      typescript:
+        specifier: ^5.6.2
+        version: 5.9.3
+
+  packages/shared-types: {}
 
   packages/ui:
     dependencies:
@@ -403,6 +446,12 @@ importers:
       '@second-memory/nest-auth':
         specifier: workspace:*
         version: link:../../packages/nest-auth
+      '@second-memory/nest-credits':
+        specifier: workspace:*
+        version: link:../../packages/nest-credits
+      '@second-memory/nest-internal-api':
+        specifier: workspace:*
+        version: link:../../packages/nest-internal-api
       '@second-memory/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
@@ -479,6 +528,9 @@ importers:
       '@second-memory/nest-auth':
         specifier: workspace:*
         version: link:../../packages/nest-auth
+      '@second-memory/nest-credits':
+        specifier: workspace:*
+        version: link:../../packages/nest-credits
       '@second-memory/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types

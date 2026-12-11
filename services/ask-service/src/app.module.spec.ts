@@ -39,6 +39,11 @@ it.each(['standalone', 'lambda'] as const)('resolves and propagates identity in 
     userId: '00000000-0000-4000-8000-000000000004',
   };
   const upstream = new Map<string, { body: unknown; headers: Headers }>();
+  const balances = { noteRemaining: 7, askRemaining: 0, resetsAt: '2026-12-10T00:00:00.000Z' };
+  const chargeUrl = `${userUrl}/internal/v1/credits/charge`;
+  let creditOutcome = 'charged';
+  let loseChargeResponse = false;
+  let savedSummary: { summaryId: string; summaryText: string; references: string[] } | null = null;
   let identityStatus = 200;
   const sendToAsk = globalThis.fetch.bind(globalThis);
   const fetchUpstream = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -46,10 +51,15 @@ it.each(['standalone', 'lambda'] as const)('resolves and propagates identity in 
     upstream.set(url, { body: JSON.parse(String(init?.body)), headers: new Headers(init?.headers) });
     switch (url) {
       case `${userUrl}/internal/v1/auth/resolve`:
-        return Response.json(
-          String(init?.body).includes('second-account') ? secondAccount : owner,
-          { status: identityStatus },
-        );
+        return Response.json(String(init?.body).includes('second-account') ? secondAccount : owner, {
+          status: identityStatus,
+        });
+      case chargeUrl:
+        if (loseChargeResponse) {
+          loseChargeResponse = false;
+          throw new DOMException('Timed out', 'TimeoutError');
+        }
+        return Response.json({ outcome: creditOutcome, ...balances });
       case `${memoryUrl}/internal/v1/memories/search`:
         return Response.json({
           results: [
@@ -63,7 +73,10 @@ it.each(['standalone', 'lambda'] as const)('resolves and propagates identity in 
           ],
         });
       case `${memoryUrl}/internal/v1/memories`:
+        savedSummary = { summaryId: 'saved-summary', summaryText: 'Response', references: ['existing-memory'] };
         return Response.json({ id: 'saved-summary' }, { status: 201 });
+      case `${memoryUrl}/internal/v1/memories/summary-by-session`:
+        return Response.json({ summary: savedSummary });
       default:
         throw new Error(`Unexpected upstream URL ${url}`);
     }
@@ -113,6 +126,7 @@ it.each(['standalone', 'lambda'] as const)('resolves and propagates identity in 
     expect(fetchUpstream).not.toHaveBeenCalled();
     expect((await post('messages', message, 'second-account')).status).toBe(403);
 
+    loseChargeResponse = true;
     const reply = await post('messages', message, 'firebase-token');
     expect(reply.status).toBe(201);
     expect(await reply.json()).toMatchObject({ sessionId, citations: [{ memoryId: 'existing-memory' }] });
@@ -120,12 +134,23 @@ it.each(['standalone', 'lambda'] as const)('resolves and propagates identity in 
     const end = await post('end', { sessionId }, 'firebase-token');
     expect(end.status).toBe(201);
     expect(await end.json()).toMatchObject({ summaryId: 'saved-summary' });
+    const chargeCalls = fetchUpstream.mock.calls.filter(([url]) => String(url) === chargeUrl);
+    expect(chargeCalls).toHaveLength(3);
+    expect(chargeCalls[0][1]?.body).toBe(chargeCalls[1][1]?.body);
+    expect(JSON.parse(String(chargeCalls[0][1]?.body))).toMatchObject({
+      kind: 'ask_message',
+      chargeId: expect.any(String),
+    });
+    expect(JSON.parse(String(chargeCalls[2][1]?.body))).toMatchObject({
+      kind: 'ask_summary',
+      chargeId: expect.any(String),
+    });
 
     const identity = upstream.get(`${userUrl}/internal/v1/auth/resolve`);
     expect(identity?.body).toEqual({ idToken: 'firebase-token' });
     expect(identity?.headers.get('x-user-id')).toBeNull();
-    for (const path of ['/internal/v1/memories/search', '/internal/v1/memories']) {
-      const { body, headers } = upstream.get(memoryUrl + path)!;
+    for (const url of [`${memoryUrl}/internal/v1/memories/search`, `${memoryUrl}/internal/v1/memories`, chargeUrl]) {
+      const { body, headers } = upstream.get(url)!;
       expect(headers.get('x-tenant-id')).toBe(owner.tenantId);
       expect(headers.get('x-user-id')).toBe(owner.userId);
       expect(JSON.stringify(body)).not.toContain('firebase-token');
@@ -138,6 +163,25 @@ it.each(['standalone', 'lambda'] as const)('resolves and propagates identity in 
         expect(headers.get('authorization')).toBeNull();
       }
     }
+
+    fetchUpstream.mockClear();
+    const replay = await post('end', { sessionId }, 'firebase-token');
+    expect(replay.status).toBe(201);
+    expect(await replay.json()).toEqual(savedSummary);
+    expect(fetchUpstream.mock.calls.map(([url]) => String(url))).toEqual([
+      `${userUrl}/internal/v1/auth/resolve`,
+      `${memoryUrl}/internal/v1/memories/summary-by-session`,
+    ]);
+
+    fetchUpstream.mockClear();
+    creditOutcome = 'insufficient_credits';
+    const blocked = await post('messages', { message: 'New question' }, 'firebase-token');
+    expect(blocked.status).toBe(429);
+    expect(await blocked.json()).toEqual({ code: 'INSUFFICIENT_CREDITS', creditType: 'ask', ...balances });
+    expect(fetchUpstream.mock.calls.map(([url]) => String(url))).toEqual([
+      `${userUrl}/internal/v1/auth/resolve`,
+      chargeUrl,
+    ]);
 
     fetchUpstream.mockClear();
     for (const [upstreamStatus, askStatus] of [

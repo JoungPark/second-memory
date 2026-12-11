@@ -47,6 +47,8 @@ second-memory/
     shared-types/        # DTOs, API contracts, shared domain types
     server-db/           # Prisma schema, migrations, DatabaseModule, UsersModule
     nest-auth/           # Firebase auth, guards, request-context utilities
+    nest-credits/        # Shared credit client for Memory and Ask
+    nest-internal-api/   # Signed HTTP transport for internal service calls
     shared-config/       # ESLint, TypeScript, lint/build presets
     ui/                  # Shared UI tokens/components where practical
     client-sdk/          # Typed API client helpers
@@ -86,6 +88,8 @@ second-memory/
 - shared-types is the contract boundary shared by apps and services.
 - server-db owns the canonical Prisma schema, migrations, DatabaseModule, and UsersModule.
 - nest-auth owns Firebase authentication, request-context guards/decorators, and internal S2S context validation.
+- nest-credits calls User Service to charge and refund credits. User Service owns the balances and limits.
+- Auth and credits are independent packages. Both use nest-internal-api for signed HTTP calls.
 - shared-config centralizes linting/TypeScript/build conventions.
 - ui is optional and should contain only reusable, product-consistent components.
 - client-sdk wraps service APIs with typed request/response helpers.

@@ -3,7 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { createLambdaRequestSigner } from './aws-request-signer';
 
 export class InternalApiResponseError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly code?: string,
+  ) {
     super(`Internal API responded with HTTP ${status}`);
   }
 }
@@ -44,8 +47,14 @@ export class InternalApiClient {
       ...(timeoutMs === undefined ? {} : { signal: AbortSignal.timeout(timeoutMs), redirect: 'error' as const }),
     });
     if (!response.ok) {
-      await response.body?.cancel();
-      throw new InternalApiResponseError(response.status);
+      let code: string | undefined;
+      if (response.headers.get('content-type')?.includes('application/json')) {
+        const error = (await response.json().catch(() => null)) as { code?: unknown } | null;
+        if (typeof error?.code === 'string') code = error.code;
+      } else {
+        await response.body?.cancel();
+      }
+      throw new InternalApiResponseError(response.status, code);
     }
     return (await response.json()) as T;
   }

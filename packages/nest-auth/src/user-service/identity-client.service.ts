@@ -1,7 +1,7 @@
 import { Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InternalApiClient, InternalApiResponseError, userServiceBaseUrl } from '@second-memory/nest-internal-api';
 import type { ResolveIdentityRequest, ResolveIdentityResponse } from '@second-memory/shared-types';
-import { InternalApiClient, InternalApiResponseError } from '../internal-api/internal-api-client';
 
 function isUuid(value: unknown): value is string {
   return typeof value === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value);
@@ -15,18 +15,7 @@ export class IdentityClientService {
     config: ConfigService,
     private readonly internalApi: InternalApiClient,
   ) {
-    const address = config.get<string>('userServiceUrl');
-    const url = address && URL.parse(address);
-    if (
-      !url ||
-      (url.protocol !== 'https:' && (url.protocol !== 'http:' || config.get<boolean>('lambdaWeb'))) ||
-      url.username ||
-      url.password ||
-      /[?#]/.test(url.href)
-    ) {
-      throw new Error('USER_SERVICE_URL must be a valid HTTP endpoint URL and use HTTPS on Lambda');
-    }
-    this.resolveUrl = url.href.replace(/\/+$/, '') + '/internal/v1/auth/resolve';
+    this.resolveUrl = userServiceBaseUrl(config) + '/internal/v1/auth/resolve';
   }
 
   async resolveIdentity(request: ResolveIdentityRequest): Promise<ResolveIdentityResponse> {
