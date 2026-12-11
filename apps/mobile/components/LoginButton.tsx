@@ -4,50 +4,52 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 export function LoginButton() {
   return (
     <SharedLoginButton>
-      {({ loading, signInWithGoogle }) => {
-        if (loading) {
-          return (
-            <Pressable disabled style={[styles.button, styles.buttonDisabled]}>
-              <Text style={styles.buttonDisabledText}>Loading…</Text>
-            </Pressable>
-          );
-        }
-
-        return (
-          <Pressable
-            style={[styles.button, styles.buttonPrimary]}
-            onPress={() => void signInWithGoogle()}
-          >
-            <Text style={styles.buttonPrimaryText}>Sign in with Google</Text>
-          </Pressable>
-        );
-      }}
+      {({ loading, signInWithGoogle }) => (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: loading }}
+          disabled={loading}
+          onPress={() => void signInWithGoogle()}
+          style={({ pressed }) => [styles.button, pressed && styles.pressed, loading && styles.disabled]}
+        >
+          <Text style={[styles.label, loading && styles.disabledLabel]}>
+            {loading ? 'Loading…' : 'Sign in with Google'}
+          </Text>
+          <Text style={[styles.label, loading && styles.disabledLabel]} aria-hidden>
+            →
+          </Text>
+        </Pressable>
+      )}
     </SharedLoginButton>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
-    borderRadius: 8,
+    minHeight: 46,
+    borderRadius: 9,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    minWidth: 180,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    backgroundColor: '#2b4b3a',
   },
-  buttonPrimary: {
-    backgroundColor: '#18181b',
+  pressed: {
+    backgroundColor: '#203a2c',
   },
-  buttonPrimaryText: {
-    color: '#ffffff',
+  label: {
+    flexShrink: 1,
+    color: '#fffdf7',
     fontSize: 14,
     fontWeight: '600',
+    textAlign: 'center',
   },
-  buttonDisabled: {
-    backgroundColor: '#e4e4e7',
+  disabled: {
+    backgroundColor: '#e4ece0',
   },
-  buttonDisabledText: {
-    color: '#71717a',
-    fontSize: 14,
-    fontWeight: '600',
+  disabledLabel: {
+    color: '#505d50',
   },
 });

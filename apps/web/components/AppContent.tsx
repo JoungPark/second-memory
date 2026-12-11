@@ -1,47 +1,43 @@
 'use client';
 
-import { CreditsProvider, SharedWelcome, subscribeToBrowserFocus, useAuth } from '@second-memory/ui';
+import { CreditsProvider, subscribeToBrowserFocus, useAuth } from '@second-memory/ui';
 
 import { AuthenticatedView } from '@/components/AuthenticatedView';
-import { LoginButton } from '@/components/auth/LoginButton';
+import { SignInScreen } from '@/components/auth/SignInScreen';
 import { getUserApiBaseUrl } from '@/lib/api/base-url';
 
 export function AppContent() {
   const { user, loading } = useAuth();
 
-  if (loading) {
-    return (
-      <div className="flex justify-center py-8">
-        <button
-          type="button"
-          disabled
-          className="rounded-lg bg-zinc-200 px-4 py-2 text-sm font-medium text-zinc-500"
-        >
-          Loading…
-        </button>
-      </div>
-    );
-  }
-
-  if (user) {
-    return (
-      <CreditsProvider
-        key={user.uid}
-        user={user}
-        baseUrl={getUserApiBaseUrl()}
-        subscribeToFocus={subscribeToBrowserFocus}
-      >
-        <AuthenticatedView user={user} />
-      </CreditsProvider>
-    );
+  if (!loading && !user) {
+    return <SignInScreen />;
   }
 
   return (
-    <>
-      <SharedWelcome>
-        {(message) => <p className="mb-6 text-zinc-700">{message}</p>}
-      </SharedWelcome>
-      <LoginButton />
-    </>
+    <main className="flex min-h-screen items-center justify-center bg-zinc-100 p-6">
+      <section className="w-full max-w-xl rounded-xl bg-white p-8 shadow-sm">
+        <h1 className="mb-3 text-2xl font-semibold text-zinc-900">Second Memory</h1>
+        {!loading && user ? (
+          <CreditsProvider
+            key={user.uid}
+            user={user}
+            baseUrl={getUserApiBaseUrl()}
+            subscribeToFocus={subscribeToBrowserFocus}
+          >
+            <AuthenticatedView user={user} />
+          </CreditsProvider>
+        ) : (
+          <div className="flex justify-center py-8">
+            <button
+              type="button"
+              disabled
+              className="rounded-lg bg-zinc-200 px-4 py-2 text-sm font-medium text-zinc-500"
+            >
+              Loading…
+            </button>
+          </div>
+        )}
+      </section>
+    </main>
   );
 }
