@@ -1,6 +1,10 @@
 # Deploy to AWS with GitHub Actions
 
-Every push to `main` queues an AWS deployment of that commit, including web-only and documentation changes. GitHub Actions builds three Arm64 ZIPs, diffs all stacks, applies pending Memory Service Prisma migrations, and deploys the stacks. A migration failure stops deployment. Vercel handles the web app and mobile releases stay manual. [Deployment workflow](../../.github/workflows/deploy-aws.yml)
+Every push to `main` queues an AWS deployment of that commit, including web-only and documentation changes. You can also start a deployment manually from `main`. Both triggers use the same production queue. GitHub Actions builds three Arm64 ZIPs, diffs all stacks, applies pending Memory Service Prisma migrations, and deploys the stacks. A migration failure stops deployment. Vercel handles the web app and mobile releases stay manual. [Deployment workflow](../../.github/workflows/deploy-aws.yml)
+
+## Run a deployment manually
+
+Open **Actions → Deploy AWS backends → Run workflow**, select `main`, and click **Run workflow**. The deployment uses the commit at the tip of `main` when you start the run. The deploy job skips runs from other branches and tags.
 
 ## One-time AWS setup
 
@@ -37,4 +41,4 @@ The migration step uses the Memory Service Docker build image, which already con
 
 ## Monitor deployments
 
-In **Actions → Deploy AWS backends**, open the run for the pushed commit. To retry a transient failure, use **Re-run failed jobs** on the current `main` commit. Rerunning an older run would deploy its original commit.
+In **Actions → Deploy AWS backends**, open the run for the commit you deployed. To retry a transient failure, use **Re-run failed jobs** on the current `main` commit. Rerunning an older run would deploy its original commit.

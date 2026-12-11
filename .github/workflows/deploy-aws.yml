@@ -3,13 +3,14 @@ name: Deploy AWS backends
 on:
   push:
     branches: [main]
-
-concurrency:
-  group: second-memory-aws-production
-  queue: max
+  workflow_dispatch:
 
 jobs:
   deploy:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    concurrency:
+      group: second-memory-aws-production
+      queue: max
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read

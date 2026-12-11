@@ -34,9 +34,9 @@ pnpm --filter @second-memory/aws build
 pnpm --filter @second-memory/aws cdk bootstrap "aws://<account-id>/<region>"
 ```
 
-## Automatic deployment from GitHub
+## Deployment from GitHub
 
-For AWS deployment on pushes to `main`, see the [GitHub Actions deployment guide](github-actions-deployment.md).
+GitHub Actions deploys the AWS backends on pushes to `main` and supports manual runs from `main`. [GitHub Actions deployment guide](github-actions-deployment.md)
 
 ## Deploy all services
 
