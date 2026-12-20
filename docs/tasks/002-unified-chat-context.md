@@ -192,19 +192,19 @@ sequenceDiagram
 
 ### 002-1 Update shared types and client SDK
 
-- [ ] Add `MemoryContextItem` (or `Omit<SearchMemoryResult, 'score'>`), `FetchMemoriesByIdsRequest`, and `FetchMemoriesByIdsResponse` to `packages/shared-types`.
-- [ ] Add optional `includeContext?: boolean` to `CreateMemoryRequest` and `relatedMemories?: SearchMemoryResult[]` to `CreateMemoryResponse`.
-- [ ] Add optional `memoryIds?: string[]` to `AskMessageRequest`.
-- [ ] Verify `packages/client-sdk` (`MemoryApiClient` and `AskApiClient`) forwards the new optional fields and `pnpm build:packages` succeeds.
+- [x] Add `MemoryContextItem` (or `Omit<SearchMemoryResult, 'score'>`), `FetchMemoriesByIdsRequest`, and `FetchMemoriesByIdsResponse` to `packages/shared-types`.
+- [x] Add optional `includeContext?: boolean` to `CreateMemoryRequest` and `relatedMemories?: SearchMemoryResult[]` to `CreateMemoryResponse`.
+- [x] Add optional `memoryIds?: string[]` to `AskMessageRequest`.
+- [x] Verify `packages/client-sdk` (`MemoryApiClient` and `AskApiClient`) forwards the new optional fields and `pnpm build:packages` succeeds.
 
 ### 002-2 Update Memory Service
 
-- [ ] Add `CONTEXT_TOP_K` (default `5`) and `CONTEXT_MIN_SCORE` (default `0.35`) to `services/memory-service/src/config/configuration.ts` and `.env.example`.
-- [ ] Add optional `includeContext?: boolean` to `CreateMemoryDto`.
-- [ ] Extend `MemoriesRepository.searchByVector()` with optional `excludeEntryId` and `minScore` parameters, filtering `e.id <> $excludeId::uuid` in SQL before `LIMIT`.
-- [ ] Add `MemoriesRepository.findByIds(context, ids)` scoped to `tenantId` and `userId`.
-- [ ] Add `POST /internal/v1/memories/by-ids` to `InternalMemoriesController` with DTO validation (`ArrayMinSize(1)`, `ArrayMaxSize(10)`, `IsUUID('all', { each: true })`).
-- [ ] Update `MemoriesService.createMemory()` to reuse the inline embedding vector after commit, exclude the new `entryId`, omit `relatedMemories` when `includeContext` is false or on idempotency replay, return `[]` in `worker` mode, and swallow post-commit search errors with a warning log.
+- [x] Add `CONTEXT_TOP_K` (default `5`) and `CONTEXT_MIN_SCORE` (default `0.35`) to `services/memory-service/src/config/configuration.ts` and `.env.example`.
+- [x] Add optional `includeContext?: boolean` to `CreateMemoryDto`.
+- [x] Extend `MemoriesRepository.searchByVector()` with optional `excludeEntryId` and `minScore` parameters, filtering `e.id <> $excludeId::uuid` in SQL before `LIMIT`.
+- [x] Add `MemoriesRepository.findByIds(context, ids)` scoped to `tenantId` and `userId`.
+- [x] Add `POST /internal/v1/memories/by-ids` to `InternalMemoriesController` with DTO validation (`ArrayMinSize(1)`, `ArrayMaxSize(10)`, `IsUUID('all', { each: true })`).
+- [x] Update `MemoriesService.createMemory()` to reuse the inline embedding vector after commit, exclude the new `entryId`, omit `relatedMemories` when `includeContext` is false or on idempotency replay, return `[]` in `worker` mode, and swallow post-commit search errors with a warning log.
 - [ ] Verify with unit tests and `pnpm --filter @second-memory/memory-service test:e2e` covering `includeContext: true/false`, self-exclusion, `topK` count, `CONTEXT_MIN_SCORE`, idempotency replay, post-commit search failure, and cross-tenant isolation on `by-ids`.
 
 ### 002-3 Update Ask Service

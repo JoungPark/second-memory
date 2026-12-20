@@ -95,6 +95,80 @@ describe('MemoriesRepository search', () => {
     expect(prisma.entry.findMany).not.toHaveBeenCalled();
   });
 
+  it('applies vector search exclusion and score overrides', async () => {
+    prisma.$queryRaw.mockResolvedValue([]);
+
+    await repository.searchByVector(
+      context,
+      {
+        query: 'travel plans',
+        topK: 3,
+      },
+      [1, 0, 0],
+      { excludeEntryId: 'memory-1', minScore: 0.5 },
+    );
+
+    const serializedCall = JSON.stringify(prisma.$queryRaw.mock.calls[0]);
+    expect(serializedCall).toContain('e.id <>');
+    expect(serializedCall).toContain('memory-1');
+    expect(serializedCall).toContain('0.5');
+    expect(serializedCall).toContain('3');
+  });
+
+  it('fetches owned memories by ids in requested order and omits missing ids', async () => {
+    prisma.entry.findMany.mockResolvedValue([
+      {
+        id: 'memory-2',
+        entryType: 'note',
+        content: 'Second memory',
+        occurredAt: new Date('2026-08-10T00:00:00.000Z'),
+      },
+      {
+        id: 'memory-1',
+        entryType: 'self_talk',
+        content: 'First memory',
+        occurredAt: new Date('2026-08-11T00:00:00.000Z'),
+      },
+    ]);
+
+    const response = await repository.findByIds(context, ['memory-1', 'missing', 'memory-2']);
+
+    expect(prisma.entry.findMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: context.tenantId,
+        userId: context.userId,
+        id: { in: ['memory-1', 'missing', 'memory-2'] },
+      },
+      select: {
+        id: true,
+        entryType: true,
+        content: true,
+        occurredAt: true,
+      },
+    });
+    expect(response).toEqual([
+      {
+        id: 'memory-1',
+        entryType: 'self_talk',
+        content: 'First memory',
+        occurredAt: '2026-08-11T00:00:00.000Z',
+      },
+      {
+        id: 'memory-2',
+        entryType: 'note',
+        content: 'Second memory',
+        occurredAt: '2026-08-10T00:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('returns no memories for an empty id list without querying', async () => {
+    const response = await repository.findByIds(context, []);
+
+    expect(response).toEqual([]);
+    expect(prisma.entry.findMany).not.toHaveBeenCalled();
+  });
+
   it('returns keyword search results', async () => {
     prisma.entry.findMany.mockResolvedValue([
       {

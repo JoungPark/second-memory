@@ -1,7 +1,10 @@
 import { EntryType } from '@second-memory/shared-types';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsISO8601,
   IsOptional,
@@ -53,6 +56,10 @@ export class CreateMemoryDto {
   @IsString()
   @MaxLength(128)
   idempotencyKey?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  includeContext?: boolean;
 }
 
 export class CreateInternalMemoryDto {
@@ -103,6 +110,14 @@ export class ListMemoriesQueryDto {
 
   @IsOptional()
   pageSize?: number;
+}
+
+export class FetchMemoriesByIdsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  memoryIds!: string[];
 }
 
 export class SearchMemoriesDto {

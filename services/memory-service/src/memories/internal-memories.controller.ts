@@ -2,7 +2,12 @@ import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import type { RequestContext } from '@second-memory/shared-types';
 import { InternalRequestContextGuard, ReqContext } from '@second-memory/nest-auth';
-import { CreateInternalMemoryDto, SearchMemoriesDto, SummaryBySessionDto } from './dto/memory.dto';
+import {
+  CreateInternalMemoryDto,
+  FetchMemoriesByIdsDto,
+  SearchMemoriesDto,
+  SummaryBySessionDto,
+} from './dto/memory.dto';
 import { MemoriesService } from './memories.service';
 
 @ApiTags('internal')
@@ -24,6 +29,13 @@ export class InternalMemoriesController {
   @ApiOperation({ summary: 'Find a saved summary by session ID' })
   summaryBySession(@ReqContext() context: RequestContext, @Body() body: SummaryBySessionDto) {
     return this.memoriesService.summaryBySession(context, body.sessionId);
+  }
+
+  @Post('by-ids')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Fetch memories by IDs (internal)' })
+  byIds(@ReqContext() context: RequestContext, @Body() body: FetchMemoriesByIdsDto) {
+    return this.memoriesService.getMemoriesByIds(context, body);
   }
 
   @Post('search')

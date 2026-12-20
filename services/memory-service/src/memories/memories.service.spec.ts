@@ -16,6 +16,7 @@ describe('MemoriesService', () => {
   let embeddingService: {
     embedText: jest.Mock;
   };
+  let warn: jest.SpyInstance;
 
   const context: RequestContext = {
     tenantId: 'tenant-1',
@@ -26,6 +27,7 @@ describe('MemoriesService', () => {
     repository = {
       create: jest.fn(),
       findByIdempotencyKey: jest.fn(),
+      findByIds: jest.fn(),
       list: jest.fn(),
       searchByVector: jest.fn(),
       searchByKeyword: jest.fn(),
@@ -66,6 +68,14 @@ describe('MemoriesService', () => {
                 return 'sentence-transformers/all-MiniLM-L6-v2';
               }
 
+              if (key === 'search.contextTopK') {
+                return 2;
+              }
+
+              if (key === 'search.contextMinScore') {
+                return 0.5;
+              }
+
               return defaultValue;
             }),
           },
@@ -78,7 +88,7 @@ describe('MemoriesService', () => {
 
   beforeEach(async () => {
     service = await createService('worker');
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
   });
 
   afterEach(() => {
@@ -164,6 +174,96 @@ describe('MemoriesService', () => {
     expect(outboxRelay.relayPendingEvents).not.toHaveBeenCalled();
   });
 
+  it('omits related memories when includeContext is false or omitted', async () => {
+    service = await createService('inline');
+    const memory = { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' };
+    embeddingService.embedText.mockResolvedValue([1, 0, 0]);
+    repository.create.mockResolvedValue({ created: true, memory });
+
+    const omitted = await service.createMemory(context, {
+      entryType: 'self_talk',
+      content: 'Inline capture',
+    });
+    const disabled = await service.createMemory(context, {
+      entryType: 'self_talk',
+      content: 'Inline capture',
+      includeContext: false,
+    });
+
+    expect(omitted).toEqual(memory);
+    expect(omitted).not.toHaveProperty('relatedMemories');
+    expect(disabled).toEqual(memory);
+    expect(disabled).not.toHaveProperty('relatedMemories');
+    expect(repository.searchByVector).not.toHaveBeenCalled();
+  });
+
+  it('returns related memories using the inline vector without a second embedding call', async () => {
+    service = await createService('inline');
+    const vector = [1, 0, 0];
+    const memory = { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' };
+    const related = [
+      {
+        id: 'memory-2',
+        entryType: 'self_talk' as const,
+        content: 'Related reflection',
+        occurredAt: '2026-08-10T00:00:00.000Z',
+        score: 0.91,
+      },
+    ];
+    embeddingService.embedText.mockResolvedValue(vector);
+    repository.create.mockResolvedValue({ created: true, memory });
+    repository.searchByVector.mockResolvedValue(related);
+
+    const response = await service.createMemory(context, {
+      entryType: 'self_talk',
+      content: 'New reflection',
+      includeContext: true,
+    });
+
+    expect(embeddingService.embedText).toHaveBeenCalledTimes(1);
+    expect(repository.searchByVector).toHaveBeenCalledWith(context, { query: 'New reflection', topK: 2 }, vector, {
+      excludeEntryId: 'memory-1',
+      minScore: 0.5,
+    });
+    expect(response).toEqual({ ...memory, relatedMemories: related });
+    expect(credits.charge).toHaveBeenCalledTimes(1);
+    expect(credits.refund).not.toHaveBeenCalled();
+  });
+
+  it('returns an empty context list in worker mode', async () => {
+    service = await createService('worker');
+    const memory = { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' };
+    repository.create.mockResolvedValue({ created: true, memory });
+
+    const response = await service.createMemory(context, {
+      entryType: 'self_talk',
+      content: 'New reflection',
+      includeContext: true,
+    });
+
+    expect(response).toEqual({ ...memory, relatedMemories: [] });
+    expect(embeddingService.embedText).not.toHaveBeenCalled();
+    expect(repository.searchByVector).not.toHaveBeenCalled();
+  });
+
+  it('returns an empty context list when post-commit context lookup fails', async () => {
+    service = await createService('inline');
+    const memory = { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' };
+    embeddingService.embedText.mockResolvedValue([1, 0, 0]);
+    repository.create.mockResolvedValue({ created: true, memory });
+    repository.searchByVector.mockRejectedValue(new Error('Search connection lost'));
+
+    const response = await service.createMemory(context, {
+      entryType: 'self_talk',
+      content: 'New reflection',
+      includeContext: true,
+    });
+
+    expect(response).toEqual({ ...memory, relatedMemories: [] });
+    expect(credits.refund).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('memory_context_search_failed'));
+  });
+
   it('returns 503 without DB writes when inline embedding fails', async () => {
     service = await createService('inline');
     embeddingService.embedText.mockRejectedValue(new EmbeddingUnavailableError('Could not reach embedding service'));
@@ -211,6 +311,24 @@ describe('MemoriesService', () => {
     expect(credits.charge).not.toHaveBeenCalled();
   });
 
+  it('omits related memories on idempotency replays', async () => {
+    service = await createService('inline');
+    const memory = { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' };
+    repository.findByIdempotencyKey.mockResolvedValue(memory);
+
+    const response = await service.createMemory(context, {
+      entryType: 'self_talk',
+      content: 'Inline capture',
+      idempotencyKey: 'capture-1',
+      includeContext: true,
+    });
+
+    expect(response).toEqual(memory);
+    expect(response).not.toHaveProperty('relatedMemories');
+    expect(embeddingService.embedText).not.toHaveBeenCalled();
+    expect(repository.searchByVector).not.toHaveBeenCalled();
+  });
+
   it('returns the same entry for duplicate idempotency keys', async () => {
     const memory = { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' };
     repository.create.mockResolvedValueOnce({ created: true, memory });
@@ -232,12 +350,20 @@ describe('MemoriesService', () => {
   });
 
   it('refunds if a concurrent save won the idempotency race', async () => {
+    service = await createService('inline');
     const memory = { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' };
+    embeddingService.embedText.mockResolvedValue([1, 0, 0]);
     repository.create.mockResolvedValueOnce({ created: false, memory });
     await expect(
-      service.createMemory(context, { entryType: 'note', content: 'Note', idempotencyKey: 'same' }),
+      service.createMemory(context, {
+        entryType: 'note',
+        content: 'Note',
+        idempotencyKey: 'same',
+        includeContext: true,
+      }),
     ).resolves.toEqual(memory);
     expect(credits.refund).toHaveBeenCalledWith(context, 'note-charge');
+    expect(repository.searchByVector).not.toHaveBeenCalled();
   });
 
   it('keeps the debit if the database write might have committed', async () => {
@@ -299,6 +425,31 @@ describe('MemoriesService', () => {
     expect(response.results).toHaveLength(1);
     expect(repository.searchByVector).not.toHaveBeenCalled();
     expect(repository.searchByKeyword).toHaveBeenCalled();
+  });
+
+  it('fetches memories by ids through the repository', async () => {
+    const memories = [
+      {
+        id: 'memory-2',
+        entryType: 'self_talk' as const,
+        content: 'Related reflection',
+        occurredAt: '2026-08-10T00:00:00.000Z',
+      },
+    ];
+    repository.findByIds.mockResolvedValue(memories);
+
+    const response = await service.getMemoriesByIds(context, { memoryIds: ['memory-2'] });
+
+    expect(repository.findByIds).toHaveBeenCalledWith(context, ['memory-2']);
+    expect(response).toEqual({ memories });
+  });
+
+  it('reports a 503 when memory lookup by ids fails', async () => {
+    repository.findByIds.mockRejectedValue(new Error('Database unavailable'));
+
+    await expect(service.getMemoriesByIds(context, { memoryIds: ['memory-2'] })).rejects.toThrow(
+      ServiceUnavailableException,
+    );
   });
 
   it('returns empty results for blank queries without calling search backends', async () => {

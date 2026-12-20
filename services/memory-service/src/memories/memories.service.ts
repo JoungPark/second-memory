@@ -6,11 +6,14 @@ import type {
   CreateInternalMemoryRequest,
   CreateMemoryRequest,
   CreateMemoryResponse,
+  FetchMemoriesByIdsRequest,
+  FetchMemoriesByIdsResponse,
   ListMemoriesQuery,
   ListMemoriesResponse,
   RequestContext,
   SearchMemoriesRequest,
   SearchMemoriesResponse,
+  SearchMemoryResult,
   SummaryBySessionResponse,
 } from '@second-memory/shared-types';
 import type { EmbeddingStorageMode } from '../config/configuration';
@@ -23,6 +26,8 @@ export class MemoriesService {
   private readonly logger = new Logger(MemoriesService.name);
   private readonly storageMode: EmbeddingStorageMode;
   private readonly embeddingModel: string;
+  private readonly contextTopK: number;
+  private readonly contextMinScore: number;
 
   constructor(
     private readonly repository: MemoriesRepository,
@@ -33,6 +38,8 @@ export class MemoriesService {
   ) {
     this.storageMode = this.configService.get<EmbeddingStorageMode>('embedding.storageMode', 'inline');
     this.embeddingModel = this.configService.get<string>('embedding.model', 'text-embedding-3-small');
+    this.contextTopK = this.configService.get<number>('search.contextTopK', 5);
+    this.contextMinScore = this.configService.get<number>('search.contextMinScore', 0.35);
   }
 
   async createMemory(context: RequestContext, request: CreateMemoryRequest): Promise<CreateMemoryResponse> {
@@ -46,8 +53,19 @@ export class MemoriesService {
       const result = await this.create(context, request, () => {
         writing = true;
       });
-      if (!result.created) await this.credits.refund(context, chargeId);
-      return result.memory;
+      if (!result.created) {
+        await this.credits.refund(context, chargeId);
+        return result.memory;
+      }
+      if (!request.includeContext) return result.memory;
+
+      const relatedMemories = await this.findRelatedMemories(
+        context,
+        request.content,
+        result.memory.id,
+        result.embedding,
+      );
+      return { ...result.memory, relatedMemories };
     } catch (error) {
       if (!writing || error instanceof MemoryWriteRejectedError) await this.credits.refund(context, chargeId);
       if (error instanceof MemoryWriteRejectedError) throw error.originalError;
@@ -74,6 +92,17 @@ export class MemoriesService {
         });
       }
       throw error;
+    }
+  }
+
+  async getMemoriesByIds(
+    context: RequestContext,
+    request: FetchMemoriesByIdsRequest,
+  ): Promise<FetchMemoriesByIdsResponse> {
+    try {
+      return { memories: await this.repository.findByIds(context, request.memoryIds) };
+    } catch {
+      throw new ServiceUnavailableException('Memory lookup unavailable');
     }
   }
 
@@ -143,6 +172,35 @@ export class MemoriesService {
     return existing;
   }
 
+  private async findRelatedMemories(
+    context: RequestContext,
+    content: string,
+    entryId: string,
+    embedding?: { vector: number[]; model: string },
+  ): Promise<SearchMemoryResult[]> {
+    if (!embedding) return [];
+
+    try {
+      return await this.repository.searchByVector(
+        context,
+        { query: content, topK: this.contextTopK },
+        embedding.vector,
+        { excludeEntryId: entryId, minScore: this.contextMinScore },
+      );
+    } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          event: 'memory_context_search_failed',
+          message: error instanceof Error ? error.message : String(error),
+          tenantId: context.tenantId,
+          userId: context.userId,
+          entryId,
+        }),
+      );
+      return [];
+    }
+  }
+
   private async create(
     context: RequestContext,
     request: CreateMemoryRequest | CreateInternalMemoryRequest,
@@ -155,6 +213,6 @@ export class MemoriesService {
     onWrite?.();
     const result = await this.repository.create(context, request, embedding);
     if (!embedding) void this.outboxRelay.relayPendingEvents();
-    return result;
+    return { ...result, embedding };
   }
 }

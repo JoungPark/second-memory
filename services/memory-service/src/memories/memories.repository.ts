@@ -8,6 +8,7 @@ import type {
   EntryType,
   ListMemoriesQuery,
   ListMemoriesResponse,
+  MemoryContextItem,
   RequestContext,
   SearchMemoriesRequest,
   SearchMemoriesResponse,
@@ -28,6 +29,11 @@ interface VectorSearchRow {
 interface MemoryWriteResult {
   memory: CreateMemoryResponse;
   created: boolean;
+}
+
+interface VectorSearchOptions {
+  excludeEntryId?: string;
+  minScore?: number;
 }
 
 export class MemoryWriteRejectedError extends Error {
@@ -184,10 +190,15 @@ export class MemoriesRepository {
     context: RequestContext,
     request: SearchMemoriesRequest,
     queryVector: number[],
+    options: VectorSearchOptions = {},
   ): Promise<SearchMemoryResult[]> {
     const topK = Math.min(Math.max(request.topK ?? 5, 1), 50);
     const vectorLiteral = this.formatVectorLiteral(queryVector);
     const filterClauses = this.buildVectorFilterClauses(request);
+    const minScore = options.minScore === undefined ? this.minSearchScore : Math.min(Math.max(options.minScore, 0), 1);
+    const exclusionClause = options.excludeEntryId
+      ? Prisma.sql`AND e.id <> ${options.excludeEntryId}::uuid`
+      : Prisma.empty;
 
     const rows = await this.prisma.$queryRaw<VectorSearchRow[]>`
       SELECT
@@ -200,8 +211,9 @@ export class MemoriesRepository {
       INNER JOIN entry_embeddings ee ON ee.entry_id = e.id
       WHERE e.tenant_id = ${context.tenantId}::uuid
         AND e.user_id = ${context.userId}::uuid
-        AND (1 - (ee.embedding <=> ${vectorLiteral}::vector)) >= ${this.minSearchScore}
+        AND (1 - (ee.embedding <=> ${vectorLiteral}::vector)) >= ${minScore}
         ${filterClauses}
+        ${exclusionClause}
       ORDER BY ee.embedding <=> ${vectorLiteral}::vector
       LIMIT ${topK}
     `;
@@ -213,6 +225,40 @@ export class MemoriesRepository {
       occurredAt: row.occurred_at.toISOString(),
       score: Number(row.score),
     }));
+  }
+
+  async findByIds(context: RequestContext, ids: string[]): Promise<MemoryContextItem[]> {
+    const uniqueIds = [...new Set(ids)];
+    if (uniqueIds.length === 0) return [];
+
+    const entries = await this.prisma.entry.findMany({
+      where: {
+        tenantId: context.tenantId,
+        userId: context.userId,
+        id: { in: uniqueIds },
+      },
+      select: {
+        id: true,
+        entryType: true,
+        content: true,
+        occurredAt: true,
+      },
+    });
+    const byId = new Map(entries.map((entry) => [entry.id, entry]));
+
+    return uniqueIds.flatMap((id) => {
+      const entry = byId.get(id);
+      return entry
+        ? [
+            {
+              id: entry.id,
+              entryType: entry.entryType as EntryType,
+              content: entry.content,
+              occurredAt: entry.occurredAt.toISOString(),
+            },
+          ]
+        : [];
+    });
   }
 
   async searchByKeyword(context: RequestContext, request: SearchMemoriesRequest): Promise<SearchMemoriesResponse> {

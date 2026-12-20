@@ -2,10 +2,12 @@ import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { IdentityClientService } from '@second-memory/nest-auth';
 import { CreditsClientService } from '@second-memory/nest-credits';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { configureHttp } from '../src/app-http';
 import { AppModule } from '../src/app.module';
 import { EmbeddingService, EmbeddingUnavailableError } from '../src/embedding/embedding.service';
+import { MemoriesRepository } from '../src/memories/memories.repository';
 import { OutboxRelayService } from '../src/queue/outbox-relay.service';
 import { createTestAccount, disconnectDatabase, prisma, resetDatabase, testIdentityClient } from './test-database';
 
@@ -73,6 +75,21 @@ describe('MemoryService (e2e)', () => {
     expect(outboxEvents[0]?.eventType).toBe('entry.created');
   });
 
+  it('returns an empty context list in worker mode', async () => {
+    createTestAccount('firebase-user-worker-context');
+    const response = await request(app.getHttpServer())
+      .post('/v1/memories')
+      .set('Authorization', 'Bearer firebase-user-worker-context')
+      .send({
+        entryType: 'self_talk',
+        content: 'Worker mode context capture',
+        includeContext: true,
+      })
+      .expect(201);
+
+    expect(response.body.relatedMemories).toEqual([]);
+  });
+
   it('POST /v1/memories rejects requests without Authorization header', () => {
     return request(app.getHttpServer())
       .post('/v1/memories')
@@ -121,7 +138,8 @@ describe('MemoryService (e2e)', () => {
 
 describe('MemoryService inline storage mode (e2e)', () => {
   let app: INestApplication;
-  const inlineVector = Array.from({ length: 1536 }, (_, index) => (index === 0 ? 1 : 0));
+  const axisVector = (axis: number) => Array.from({ length: 1536 }, (_, index) => (index === axis ? 1 : 0));
+  const inlineVector = axisVector(0);
 
   beforeEach(async () => {
     process.env.EMBEDDING_STORAGE_MODE = 'inline';
@@ -172,6 +190,207 @@ describe('MemoryService inline storage mode (e2e)', () => {
 
     expect(outboxEvents).toHaveLength(0);
     expect(embedding).toHaveLength(1);
+  });
+
+  it('omits related memories unless includeContext is true', async () => {
+    createTestAccount('firebase-context-disabled');
+    jest.mocked(app.get(EmbeddingService).embedText).mockResolvedValue(inlineVector);
+
+    const omitted = await request(app.getHttpServer())
+      .post('/v1/memories')
+      .set('Authorization', 'Bearer firebase-context-disabled')
+      .send({ entryType: 'self_talk', content: 'Capture without context' })
+      .expect(201);
+    const disabled = await request(app.getHttpServer())
+      .post('/v1/memories')
+      .set('Authorization', 'Bearer firebase-context-disabled')
+      .send({ entryType: 'self_talk', content: 'Capture with disabled context', includeContext: false })
+      .expect(201);
+
+    expect(omitted.body).not.toHaveProperty('relatedMemories');
+    expect(disabled.body).not.toHaveProperty('relatedMemories');
+  });
+
+  it('returns up to CONTEXT_TOP_K related memories excluding the new entry', async () => {
+    createTestAccount('firebase-context-enabled');
+    const embedText = jest.mocked(app.get(EmbeddingService).embedText);
+    embedText.mockImplementation(async (text) => (text.startsWith('Unrelated') ? axisVector(1) : axisVector(0)));
+
+    for (let index = 0; index < 6; index += 1) {
+      await request(app.getHttpServer())
+        .post('/v1/memories')
+        .set('Authorization', 'Bearer firebase-context-enabled')
+        .send({ entryType: 'self_talk', content: `Related reflection ${index}` })
+        .expect(201);
+    }
+    await request(app.getHttpServer())
+      .post('/v1/memories')
+      .set('Authorization', 'Bearer firebase-context-enabled')
+      .send({ entryType: 'self_talk', content: 'Unrelated reflection' })
+      .expect(201);
+
+    const response = await request(app.getHttpServer())
+      .post('/v1/memories')
+      .set('Authorization', 'Bearer firebase-context-enabled')
+      .send({ entryType: 'self_talk', content: 'New reflection', includeContext: true })
+      .expect(201);
+
+    expect(response.body.relatedMemories).toHaveLength(5);
+    expect(response.body.relatedMemories).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: response.body.id })]),
+    );
+    for (const memory of response.body.relatedMemories) {
+      expect(memory.content).toMatch(/^Related reflection/);
+      expect(memory.score).toBeGreaterThanOrEqual(0.35);
+    }
+  });
+
+  it('omits related memories on idempotent context captures', async () => {
+    createTestAccount('firebase-context-idempotent');
+    const embedText = jest.mocked(app.get(EmbeddingService).embedText);
+    embedText.mockResolvedValue(inlineVector);
+    await request(app.getHttpServer())
+      .post('/v1/memories')
+      .set('Authorization', 'Bearer firebase-context-idempotent')
+      .send({ entryType: 'self_talk', content: 'Existing reflection' })
+      .expect(201);
+    embedText.mockClear();
+
+    const payload = {
+      entryType: 'self_talk',
+      content: 'Idempotent reflection',
+      idempotencyKey: 'context-idempotency',
+      includeContext: true,
+    };
+    const first = await request(app.getHttpServer())
+      .post('/v1/memories')
+      .set('Authorization', 'Bearer firebase-context-idempotent')
+      .send(payload)
+      .expect(201);
+    const retry = await request(app.getHttpServer())
+      .post('/v1/memories')
+      .set('Authorization', 'Bearer firebase-context-idempotent')
+      .send(payload)
+      .expect(201);
+
+    expect(first.body.relatedMemories).toEqual([expect.objectContaining({ content: 'Existing reflection' })]);
+    expect(retry.body.id).toBe(first.body.id);
+    expect(retry.body).not.toHaveProperty('relatedMemories');
+    expect(embedText).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns 201 with an empty context when post-commit search fails', async () => {
+    createTestAccount('firebase-context-failure');
+    jest.mocked(app.get(EmbeddingService).embedText).mockResolvedValue(inlineVector);
+    testCredits.charge.mockClear();
+    testCredits.refund.mockClear();
+    const searchSpy = jest
+      .spyOn(app.get(MemoriesRepository), 'searchByVector')
+      .mockRejectedValueOnce(new Error('Search unavailable'));
+
+    const response = await request(app.getHttpServer())
+      .post('/v1/memories')
+      .set('Authorization', 'Bearer firebase-context-failure')
+      .send({ entryType: 'self_talk', content: 'Saved during search outage', includeContext: true })
+      .expect(201);
+
+    expect(response.body.relatedMemories).toEqual([]);
+    expect(searchSpy).toHaveBeenCalledTimes(1);
+    expect(await prisma.entry.findUnique({ where: { id: response.body.id } })).not.toBeNull();
+    expect(testCredits.refund).not.toHaveBeenCalled();
+  });
+
+  it('fetches owned memories by ids for internal callers', async () => {
+    const owner = createTestAccount('by-ids-owner');
+    const otherTenant = createTestAccount('by-ids-other-tenant');
+    const sameTenantOtherUser = createTestAccount('by-ids-same-tenant', owner.tenantId);
+    const first = await prisma.entry.create({
+      data: {
+        ...owner,
+        entryType: 'self_talk',
+        content: 'First memory',
+        occurredAt: new Date('2026-08-11T00:00:00.000Z'),
+      },
+    });
+    const second = await prisma.entry.create({
+      data: {
+        ...owner,
+        entryType: 'note',
+        content: 'Second memory',
+        occurredAt: new Date('2026-08-10T00:00:00.000Z'),
+      },
+    });
+    const foreignTenant = await prisma.entry.create({
+      data: {
+        ...otherTenant,
+        entryType: 'self_talk',
+        content: 'Other tenant memory',
+        occurredAt: new Date('2026-08-11T00:00:00.000Z'),
+      },
+    });
+    const foreignUser = await prisma.entry.create({
+      data: {
+        ...sameTenantOtherUser,
+        entryType: 'self_talk',
+        content: 'Other user memory',
+        occurredAt: new Date('2026-08-11T00:00:00.000Z'),
+      },
+    });
+
+    const internalModule = await Test.createTestingModule({
+      imports: [AppModule.forProfile('lambda-web-internal')],
+    })
+      .overrideProvider(EmbeddingService)
+      .useValue({ embedText: jest.fn() })
+      .compile();
+    const internalApp = internalModule.createNestApplication();
+    configureHttp(internalApp, 'lambda-web-internal');
+    await internalApp.init();
+    try {
+      const lookup = ({ tenantId, userId }: typeof owner, memoryIds: string[]) =>
+        request(internalApp.getHttpServer())
+          .post('/internal/v1/memories/by-ids')
+          .set('x-tenant-id', tenantId)
+          .set('x-user-id', userId)
+          .send({ memoryIds });
+
+      const response = await lookup(owner, [
+        second.id,
+        randomUUID(),
+        first.id,
+        foreignTenant.id,
+        foreignUser.id,
+      ]).expect(200);
+      expect(response.body).toEqual({
+        memories: [
+          {
+            id: second.id,
+            entryType: 'note',
+            content: 'Second memory',
+            occurredAt: second.occurredAt.toISOString(),
+          },
+          {
+            id: first.id,
+            entryType: 'self_talk',
+            content: 'First memory',
+            occurredAt: first.occurredAt.toISOString(),
+          },
+        ],
+      });
+
+      for (const account of [otherTenant, sameTenantOtherUser]) {
+        await lookup(account, [first.id, second.id]).expect(200, { memories: [] });
+      }
+
+      await lookup(owner, []).expect(400);
+      await lookup(owner, ['not-a-uuid']).expect(400);
+      await lookup(
+        owner,
+        Array.from({ length: 11 }, () => randomUUID()),
+      ).expect(400);
+    } finally {
+      await internalApp.close();
+    }
   });
 
   it('keeps tagged capture idempotent and isolates accounts within and across tenants', async () => {
