@@ -11,12 +11,28 @@ export interface MemoryRecord {
   createdAt: string;
 }
 
+export interface MemoryContextItem {
+  id: string;
+  entryType: EntryType;
+  content: string;
+  occurredAt: string;
+}
+
+export interface FetchMemoriesByIdsRequest {
+  memoryIds: string[];
+}
+
+export interface FetchMemoriesByIdsResponse {
+  memories: MemoryContextItem[];
+}
+
 export interface CreateMemoryRequest {
   entryType: 'note' | 'self_talk';
   content: string;
   occurredAt?: string;
   tags?: string[];
   idempotencyKey?: string;
+  includeContext?: boolean;
 }
 
 export interface CreateInternalMemoryRequest {
@@ -30,6 +46,7 @@ export interface CreateInternalMemoryRequest {
 export interface CreateMemoryResponse {
   id: string;
   createdAt: string;
+  relatedMemories?: SearchMemoryResult[];
 }
 
 export interface ListMemoriesQuery {
@@ -102,6 +119,7 @@ export interface AskMessageRequest {
   message: string;
   topK?: number;
   filters?: SearchMemoriesRequest['filters'];
+  memoryIds?: string[];
 }
 
 export interface AskMessageResponse {
