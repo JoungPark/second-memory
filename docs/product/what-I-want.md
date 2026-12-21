@@ -16,12 +16,15 @@
 # Examples
 
 ## self-talk at date-1
+
 - I feel sad
 
 ## note at date-2
+
 - I joined gym membership today
 
 ## ask at date-3
+
 - ex
   - Me: I recently barely go to gym. I want to cancel the membership.
   - AI: You joined the gym at {date-2}. How long is your membership contract?
@@ -34,6 +37,7 @@
   - I asked about canceling a gym membership; after confirming the membership started on {date-2} with an 18-month contract, the AI explained they could either wait until the contract ended (initially 6 months remaining, later 3 months remaining) or cancel immediately by paying an early termination fee.
 
 ## history
+
 - at date-1 (self-talk): I feel sad
 - at date-2 (note): I joined gym membership today
 - at date-3 (ask): I asked about canceling a gym membership; after confirming the membership started on {date-2} with an 18-month contract, the AI explained they could either wait until the contract ended (initially 6 months remaining, later 3 months remaining) or cancel immediately by paying an early termination fee.

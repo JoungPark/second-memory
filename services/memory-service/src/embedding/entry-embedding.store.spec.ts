@@ -29,19 +29,10 @@ describe('EntryEmbeddingStore', () => {
     );
 
     expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
-    const [strings, ...values] = tx.$executeRaw.mock.calls[0] as [
-      TemplateStringsArray,
-      ...unknown[],
-    ];
+    const [strings, ...values] = tx.$executeRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
 
     expect(strings.join('?')).toContain('INSERT INTO entry_embeddings');
     expect(strings.join('?')).toContain('ON CONFLICT (entry_id)');
-    expect(values).toEqual(
-      expect.arrayContaining([
-        'entry-1',
-        '[1,0,0]',
-        'sentence-transformers/all-MiniLM-L6-v2',
-      ]),
-    );
+    expect(values).toEqual(expect.arrayContaining(['entry-1', '[1,0,0]', 'sentence-transformers/all-MiniLM-L6-v2']));
   });
 });

@@ -44,11 +44,11 @@ This starts both the BullMQ worker and the embedding HTTP server (default port `
 
 ## When to use
 
-| Scenario | Use worker? |
-|----------|-------------|
-| Local dev with OpenAI 1536-dim embeddings | No — set `EMBEDDING_STORAGE_MODE=inline` on memory-service |
-| Async indexing at scale (decouple write latency) | Yes — after updating worker for 1536-dim OpenAI output |
-| Deploy without Redis | No — use inline mode |
+| Scenario                                         | Use worker?                                                |
+| ------------------------------------------------ | ---------------------------------------------------------- |
+| Local dev with OpenAI 1536-dim embeddings        | No — set `EMBEDDING_STORAGE_MODE=inline` on memory-service |
+| Async indexing at scale (decouple write latency) | Yes — after updating worker for 1536-dim OpenAI output     |
+| Deploy without Redis                             | No — use inline mode                                       |
 
 ## Job contract
 
@@ -60,11 +60,11 @@ Keep in sync with `packages/shared-types/src/index.ts`:
 
 ## Embedding configuration
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | HuggingFace model name |
-| `EMBEDDING_HTTP_HOST` | `0.0.0.0` | HTTP server bind address |
-| `EMBEDDING_HTTP_PORT` | `8090` | HTTP server port |
+| Variable              | Default                                  | Description              |
+| --------------------- | ---------------------------------------- | ------------------------ |
+| `EMBEDDING_MODEL`     | `sentence-transformers/all-MiniLM-L6-v2` | HuggingFace model name   |
+| `EMBEDDING_HTTP_HOST` | `0.0.0.0`                                | HTTP server bind address |
+| `EMBEDDING_HTTP_PORT` | `8090`                                   | HTTP server port         |
 
 ### memory-service wiring (worker mode only)
 

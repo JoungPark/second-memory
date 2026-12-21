@@ -6,7 +6,7 @@ NestJS RAG/chat orchestration service for Second Memory.
 
 - Resolve Firebase ID tokens through User Service
 - Maintain ask sessions with a sliding TTL
-- Retrieve memories from Memory Service for grounding
+- Retrieve memories from Memory Service for grounding or fetch user-selected memories by ID
 - Call an OpenAI-compatible LLM to compose answers with citations
 - Charge one Ask credit before answering a message or saving a summary
 
@@ -53,7 +53,8 @@ Request:
   "topK": 5,
   "filters": {
     "entryType": "note"
-  }
+  },
+  "memoryIds": ["optional-uuid", "optional-uuid"]
 }
 ```
 
@@ -75,9 +76,20 @@ Response:
 }
 ```
 
+- `memoryIds` is optional (up to 10 UUIDs). IDs are deduplicated before calling Memory Service's `POST /internal/v1/memories/by-ids`.
+- With no `memoryIds`, retrieval uses the normal vector search via `POST /internal/v1/memories/search`.
+- With non-empty `memoryIds`, Ask uses those memories instead of vector search. If none resolve (missing or owned by another account), Ask falls back to normal search.
+- Injected memories set `confidence: 1` and `lowConfidenceFlag: false`, and populate `citations` so `POST /v1/ask/end` includes them in `sourceReferences`.
+- The system prompt separates user-selected reference context from the new question, preserves input order, and labels each item with its date and entry type. Injected memory text is capped at 2000 characters instead of the 200-character excerpt limit used for citations.
+- `memoryIds` applies only to the request that sends it and is not stored in session state. Follow-up turns without `memoryIds` use conversation history plus normal retrieval.
+
 ### `POST /v1/ask/end`
 
-Save the conversation summary for the supplied `sessionId`. A retry can return a saved summary even after the session closes. Replaying a saved summary uses no credit.
+Save the conversation summary for the supplied `sessionId` (**Summarize & Close** in the clients). A retry can return a saved summary even after the session closes. Replaying a saved summary uses no credit.
+
+### `POST /v1/ask/close`
+
+Discard the active session (**Discard** in the clients). Uses no credit.
 
 ### `GET /health`
 
@@ -119,6 +131,7 @@ curl -X POST http://localhost:3002/v1/ask/messages \
 - Lambda accepts up to 256 KiB of serialized turns and 384 KiB of total session payload, including a pending summary. If a write exceeds either limit, Ask returns HTTP 413 and keeps the prior conversation state.
 - `POST /v1/ask/end` saves a conversation summary and removes the session. `POST /v1/ask/close` discards the session.
 - Memory search uses vector similarity via memory-service (keyword fallback when embeddings are unavailable or not yet indexed).
+- `memoryIds` is not persisted in session state, so session payloads stay within DynamoDB limits.
 
 See the [AWS deployment instructions](../../infra/aws/README.md#ask-service) for the Lambda profile.
 

@@ -6,8 +6,5 @@ export async function wakeBackendServices(
   memoryApiBaseUrl: string,
   askApiBaseUrl: string,
 ): Promise<HealthCheckResult[]> {
-  return Promise.all([
-    checkMemoryServiceHealth(memoryApiBaseUrl),
-    checkAskServiceHealth(askApiBaseUrl),
-  ]);
+  return Promise.all([checkMemoryServiceHealth(memoryApiBaseUrl), checkAskServiceHealth(askApiBaseUrl)]);
 }

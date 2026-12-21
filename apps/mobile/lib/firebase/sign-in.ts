@@ -1,7 +1,4 @@
-import {
-  GoogleSignin,
-  isSuccessResponse,
-} from '@react-native-google-signin/google-signin';
+import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin';
 import { GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
 
 import { getFirebaseAuth } from '@/lib/firebase/client';
@@ -26,10 +23,7 @@ export async function signInWithGoogle(): Promise<void> {
     throw new Error('Google sign-in returned no ID token');
   }
 
-  await signInWithCredential(
-    getFirebaseAuth(),
-    GoogleAuthProvider.credential(idToken),
-  );
+  await signInWithCredential(getFirebaseAuth(), GoogleAuthProvider.credential(idToken));
 }
 
 export async function signOutGoogle(): Promise<void> {

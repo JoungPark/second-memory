@@ -1,9 +1,4 @@
-import {
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { randomUUID } from 'crypto';
@@ -54,18 +49,11 @@ export class SessionStoreService implements SessionStore {
     if (sessionId) {
       const existing = this.sessions.get(sessionId);
       if (!existing) {
-        throw new NotFoundException(
-          `Session ${sessionId} not found or expired`,
-        );
+        throw new NotFoundException(`Session ${sessionId} not found or expired`);
       }
 
-      if (
-        existing.tenantId !== context.tenantId ||
-        existing.userId !== context.userId
-      ) {
-        throw new ForbiddenException(
-          'Session does not belong to the authenticated user',
-        );
+      if (existing.tenantId !== context.tenantId || existing.userId !== context.userId) {
+        throw new ForbiddenException('Session does not belong to the authenticated user');
       }
 
       existing.expiresAt = Date.now() + this.ttlMs;
@@ -92,13 +80,8 @@ export class SessionStoreService implements SessionStore {
       return;
     }
 
-    if (
-      existing.tenantId !== context.tenantId ||
-      existing.userId !== context.userId
-    ) {
-      throw new ForbiddenException(
-        'Session does not belong to the authenticated user',
-      );
+    if (existing.tenantId !== context.tenantId || existing.userId !== context.userId) {
+      throw new ForbiddenException('Session does not belong to the authenticated user');
     }
 
     if (this.busy.has(sessionId)) {

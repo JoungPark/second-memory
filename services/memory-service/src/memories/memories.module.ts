@@ -1,8 +1,5 @@
 import { DynamicModule, Module } from '@nestjs/common';
-import {
-  InternalRequestContextGuard,
-  UserServiceAuthModule,
-} from '@second-memory/nest-auth';
+import { InternalRequestContextGuard, UserServiceAuthModule } from '@second-memory/nest-auth';
 import { CreditsClientModule } from '@second-memory/nest-credits';
 import { EmbeddingModule } from '../embedding/embedding.module';
 import { QueueModule } from '../queue/queue.module';
@@ -16,9 +13,7 @@ import { MemoriesService } from './memories.service';
   providers: [MemoriesService, MemoriesRepository],
 })
 export class MemoriesModule {
-  static forProfile(
-    profile: 'server' | 'lambda-web' | 'lambda-web-internal',
-  ): DynamicModule {
+  static forProfile(profile: 'server' | 'lambda-web' | 'lambda-web-internal'): DynamicModule {
     const hasPublicRoutes = profile !== 'lambda-web-internal';
     const hasInternalRoutes = profile !== 'lambda-web';
     return {

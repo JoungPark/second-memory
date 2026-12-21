@@ -3,10 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 
 import { getAskApiBaseUrl, getMemoryApiBaseUrl } from '@/lib/api/base-url';
 import { getFirebaseAuth } from '@/lib/firebase/client';
-import {
-  configureGoogleSignIn,
-  signInWithGoogle,
-} from '@/lib/firebase/sign-in';
+import { configureGoogleSignIn, signInWithGoogle } from '@/lib/firebase/sign-in';
 
 type MobileAuthProviderProps = {
   children: ReactNode;

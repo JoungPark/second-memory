@@ -3,12 +3,7 @@ import { Prisma } from '../../prisma/generated';
 
 @Injectable()
 export class EntryEmbeddingStore {
-  async store(
-    tx: Prisma.TransactionClient,
-    entryId: string,
-    vector: number[],
-    model: string,
-  ): Promise<void> {
+  async store(tx: Prisma.TransactionClient, entryId: string, vector: number[], model: string): Promise<void> {
     const vectorLiteral = this.formatVectorLiteral(vector);
 
     await tx.$executeRaw`

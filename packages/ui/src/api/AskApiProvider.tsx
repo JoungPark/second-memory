@@ -1,12 +1,7 @@
 'use client';
 
 import { AskApiClient } from '@second-memory/client-sdk';
-import {
-  createContext,
-  useContext,
-  useMemo,
-  type ReactNode,
-} from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 
 type AskApiContextValue = {
@@ -34,9 +29,7 @@ export function AskApiProvider({ baseUrl, children }: AskApiProviderProps) {
 
   const value = useMemo(() => ({ askApi }), [askApi]);
 
-  return (
-    <AskApiContext.Provider value={value}>{children}</AskApiContext.Provider>
-  );
+  return <AskApiContext.Provider value={value}>{children}</AskApiContext.Provider>;
 }
 
 export function useAskApi(): AskApiClient {

@@ -13,10 +13,7 @@ import { Platform } from 'react-native';
  * For a physical Android device, set the env var to your machine's LAN IP
  * instead of localhost, e.g. http://192.168.1.42:3001
  */
-export function resolveDevApiUrl(
-  envValue: string | undefined,
-  defaultUrl: string,
-): string {
+export function resolveDevApiUrl(envValue: string | undefined, defaultUrl: string): string {
   const url = envValue?.trim() || defaultUrl;
 
   if (Platform.OS !== 'android') {
@@ -27,17 +24,11 @@ export function resolveDevApiUrl(
 }
 
 export function getMemoryApiBaseUrl(): string {
-  return resolveDevApiUrl(
-    process.env.EXPO_PUBLIC_MEMORY_API_URL,
-    'http://localhost:3001',
-  );
+  return resolveDevApiUrl(process.env.EXPO_PUBLIC_MEMORY_API_URL, 'http://localhost:3001');
 }
 
 export function getAskApiBaseUrl(): string {
-  return resolveDevApiUrl(
-    process.env.EXPO_PUBLIC_ASK_API_URL,
-    'http://localhost:3002',
-  );
+  return resolveDevApiUrl(process.env.EXPO_PUBLIC_ASK_API_URL, 'http://localhost:3002');
 }
 
 export function getUserApiBaseUrl(): string {

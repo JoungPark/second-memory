@@ -20,9 +20,7 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [
-        profile === 'server'
-          ? DatabaseModule
-          : DatabaseModule.withLazyConnection(),
+        profile === 'server' ? DatabaseModule : DatabaseModule.withLazyConnection(),
         MemoriesModule.forProfile(profile),
         ...(profile === 'lambda-web-internal' ? [] : [HealthModule]),
       ],

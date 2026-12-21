@@ -16,6 +16,17 @@ pnpm --filter @second-memory/memory-service dev
 
 Memory listens on port `3001` by default.
 
+## Configuration
+
+Set these in `.env` (see `.env.example`):
+
+| Variable                 | Default  | Purpose                                                                              |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------ |
+| `EMBEDDING_STORAGE_MODE` | `inline` | `inline` embeds synchronously; `worker` indexes asynchronously via BullMQ            |
+| `MIN_SEARCH_SCORE`       | `0`      | Minimum similarity for internal memory search                                        |
+| `CONTEXT_TOP_K`          | `5`      | Maximum related memories returned after a save with `includeContext: true`           |
+| `CONTEXT_MIN_SCORE`      | `0.35`   | Minimum similarity for post-save related memories (separate from `MIN_SEARCH_SCORE`) |
+
 ## Deploy to AWS
 
 See the [CDK deployment README](../../infra/aws/README.md) for configuration, packaging, and deployment on Lambda Web Functions.
@@ -40,6 +51,40 @@ Swagger UI is available at `/docs` in the local and public Lambda Web profiles. 
 
 Create a memory with Firebase auth. A new entry costs one Note credit. Capture charges before embedding or queueing. An existing entry returned by its idempotency key uses no credit. At zero Note credits, the route returns HTTP 429 with `INSUFFICIENT_CREDITS`, both balances, and the reset time.
 
+Request body (camelCase):
+
+```json
+{
+  "entryType": "self_talk",
+  "content": "Reflection text",
+  "includeContext": true
+}
+```
+
+Response (`201`):
+
+```json
+{
+  "id": "uuid",
+  "createdAt": "2026-12-19T06:00:00.000Z",
+  "relatedMemories": [
+    {
+      "id": "uuid",
+      "entryType": "self_talk",
+      "content": "Related past memory",
+      "occurredAt": "2026-12-01T08:00:00.000Z",
+      "score": 0.82
+    }
+  ]
+}
+```
+
+- `includeContext` is optional and defaults to `false`. Fetching related memories uses no extra Ask or LLM credit.
+- `relatedMemories` uses `SearchMemoryResult` items. It is omitted when `includeContext` is false or on an idempotency replay.
+- When `includeContext` is true, the response returns `relatedMemories: []` if no past entry passes `CONTEXT_MIN_SCORE`, if `EMBEDDING_STORAGE_MODE=worker`, or if the post-commit search fails. Post-commit search errors are logged as warnings and never fail the save.
+- Inline mode reuses the saved entry's embedding vector for the search and excludes the newly saved entry ID before `LIMIT`, so up to `CONTEXT_TOP_K` past entries are returned.
+- `entryType` accepts `note` or `self_talk`. Self-Talk saves send `self_talk`.
+
 ### `GET /v1/memories`
 
 List memories with optional filters (requires Firebase auth). Listing uses no credit.
@@ -49,6 +94,35 @@ List memories with optional filters (requires Firebase auth). Listing uses no cr
 Create an internal memory (requires `x-tenant-id` and `x-user-id` headers). Ask handles the charge for summaries.
 
 A `503` with `code: MEMORY_WRITE_REJECTED` confirms that the request did not save a memory. Ask uses this to refund the charge.
+
+### `POST /internal/v1/memories/by-ids`
+
+Fetch specific memories for trusted internal callers (Ask Service) using `x-tenant-id` and `x-user-id` headers. Results are filtered strictly by both `tenantId` and `userId`. Unknown IDs and IDs belonging to another tenant or user are silently omitted.
+
+Request:
+
+```json
+{
+  "memoryIds": ["uuid", "uuid"]
+}
+```
+
+Validation requires 1–10 UUIDs. Response (`200`):
+
+```json
+{
+  "memories": [
+    {
+      "id": "uuid",
+      "entryType": "self_talk",
+      "content": "...",
+      "occurredAt": "2026-12-19T06:00:00.000Z"
+    }
+  ]
+}
+```
+
+Returns `400` for an invalid payload, `403` for invalid internal context or IAM, and `503` if PostgreSQL is unavailable.
 
 ### `POST /internal/v1/memories/summary-by-session`
 

@@ -4,9 +4,7 @@ function parseEmbeddingStorageMode(value: string | undefined): EmbeddingStorageM
   const mode = value ?? 'inline';
 
   if (mode !== 'worker' && mode !== 'inline') {
-    throw new Error(
-      `Invalid EMBEDDING_STORAGE_MODE: "${mode}". Must be "worker" or "inline".`,
-    );
+    throw new Error(`Invalid EMBEDDING_STORAGE_MODE: "${mode}". Must be "worker" or "inline".`);
   }
 
   return mode;
@@ -14,9 +12,7 @@ function parseEmbeddingStorageMode(value: string | undefined): EmbeddingStorageM
 
 export default () => ({
   port: parseInt(process.env.PORT ?? '3001', 10),
-  databaseUrl:
-    process.env.DATABASE_URL ??
-    'postgresql://second_memory:second_memory_dev@localhost:5432/second_memory',
+  databaseUrl: process.env.DATABASE_URL ?? 'postgresql://second_memory:second_memory_dev@localhost:5432/second_memory',
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
   userServiceUrl:
     process.env.USER_SERVICE_URL?.trim() ||

@@ -152,11 +152,11 @@ This project is already linked to EAS (`extra.eas.projectId` in `app.config.ts`)
 
 Profiles are defined in `eas.json`:
 
-| Profile       | Use case                                     | Distribution |
-| ------------- | -------------------------------------------- | ------------ |
-| `development` | Dev client for internal testing              | internal     |
+| Profile       | Use case                                      | Distribution |
+| ------------- | --------------------------------------------- | ------------ |
+| `development` | Dev client for internal testing               | internal     |
 | `preview`     | Install on physical devices (TestFlight-like) | internal     |
-| `production`  | App Store / Play Store submission            | store        |
+| `production`  | App Store / Play Store submission             | store        |
 
 ### Run a build
 
@@ -208,39 +208,39 @@ pnpm exec eas submit --profile production --platform android
 
 ## Scripts
 
-| Script    | Description                                      |
-| --------- | ------------------------------------------------ |
-| `dev`     | Start Expo with dev client                       |
-| `ios`     | Build and run on iOS                             |
-| `android` | Build and run on Android                         |
-| `prebuild`| Regenerate `ios/` and `android/` from Expo config |
-| `web`     | Start Expo web preview                           |
-| `build`   | Export production bundles for all platforms      |
-| `lint`    | Run ESLint                                       |
-| `test`    | Placeholder (Expo test setup not yet added)    |
+| Script     | Description                                       |
+| ---------- | ------------------------------------------------- |
+| `dev`      | Start Expo with dev client                        |
+| `ios`      | Build and run on iOS                              |
+| `android`  | Build and run on Android                          |
+| `prebuild` | Regenerate `ios/` and `android/` from Expo config |
+| `web`      | Start Expo web preview                            |
+| `build`    | Export production bundles for all platforms       |
+| `lint`     | Run ESLint                                        |
+| `test`     | Placeholder (Expo test setup not yet added)       |
 
 EAS commands (run from `apps/mobile`):
 
-| Command | Description |
-| ------- | ----------- |
+| Command                                                    | Description            |
+| ---------------------------------------------------------- | ---------------------- |
 | `pnpm exec eas build --profile preview --platform android` | Internal Android build |
-| `pnpm exec eas build --profile production --platform all` | Store-ready build |
-| `pnpm exec eas submit --profile production --platform ios` | Submit to App Store |
-| `pnpm exec eas build:list` | List recent builds |
+| `pnpm exec eas build --profile production --platform all`  | Store-ready build      |
+| `pnpm exec eas submit --profile production --platform ios` | Submit to App Store    |
+| `pnpm exec eas build:list`                                 | List recent builds     |
 
 ## Environment Variables
 
 All public config uses the `EXPO_PUBLIC_` prefix (see `.env.example`):
 
-| Variable                              | Purpose                                      |
-| ------------------------------------- | -------------------------------------------- |
-| `EXPO_PUBLIC_FIREBASE_*`              | Firebase client config                       |
-| `EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID`  | Google OAuth web client ID for Firebase Auth |
-| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`    | Google OAuth iOS client ID                   |
-| `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME`   | Reversed iOS URL scheme for Google Sign-In   |
-| `EXPO_PUBLIC_MEMORY_API_URL`          | Memory service base URL                      |
-| `EXPO_PUBLIC_ASK_API_URL`             | Ask service base URL                         |
-| `EXPO_PUBLIC_USER_API_URL`            | Public User Service base URL for daily credit balances |
+| Variable                             | Purpose                                                |
+| ------------------------------------ | ------------------------------------------------------ |
+| `EXPO_PUBLIC_FIREBASE_*`             | Firebase client config                                 |
+| `EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID` | Google OAuth web client ID for Firebase Auth           |
+| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`   | Google OAuth iOS client ID                             |
+| `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME`  | Reversed iOS URL scheme for Google Sign-In             |
+| `EXPO_PUBLIC_MEMORY_API_URL`         | Memory service base URL                                |
+| `EXPO_PUBLIC_ASK_API_URL`            | Ask service base URL                                   |
+| `EXPO_PUBLIC_USER_API_URL`           | Public User Service base URL for daily credit balances |
 
 For EAS cloud builds, set these via `eas env:create` (see [EAS Build](#eas-build-cloud)). For local dev, use `apps/mobile/.env`.
 

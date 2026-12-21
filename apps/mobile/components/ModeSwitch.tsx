@@ -13,27 +13,10 @@ export function ModeSwitch({ mode, onModeChange }: ModeSwitchProps) {
         style={[styles.option, mode === 'self-talk' && styles.optionActive]}
         onPress={() => onModeChange('self-talk')}
       >
-        <Text
-          style={[
-            styles.optionText,
-            mode === 'self-talk' && styles.optionTextActive,
-          ]}
-        >
-          Self-talk
-        </Text>
+        <Text style={[styles.optionText, mode === 'self-talk' && styles.optionTextActive]}>Self-talk</Text>
       </Pressable>
-      <Pressable
-        style={[styles.option, mode === 'ask' && styles.optionActive]}
-        onPress={() => onModeChange('ask')}
-      >
-        <Text
-          style={[
-            styles.optionText,
-            mode === 'ask' && styles.optionTextActive,
-          ]}
-        >
-          Ask
-        </Text>
+      <Pressable style={[styles.option, mode === 'ask' && styles.optionActive]} onPress={() => onModeChange('ask')}>
+        <Text style={[styles.optionText, mode === 'ask' && styles.optionTextActive]}>Ask</Text>
       </Pressable>
     </View>
   );

@@ -73,17 +73,20 @@ second-memory/
 ## 5. Folder Responsibilities and Boundaries
 
 1. apps/
+
 - Contains user-facing clients only.
 - apps/web owns browser UX and web delivery concerns.
 - apps/mobile owns mobile UX and platform integration through Expo.
 
 2. services/
+
 - Contains independently deployable backend units.
 - services/memory-service owns capture/list/search and persistence boundaries.
 - services/ask-service owns retrieval orchestration, LLM interaction, and ask session flow.
 - services/worker-embeddings owns background embedding generation and retry handling (Python + BullMQ consumer).
 
 3. packages/
+
 - Contains non-deployable shared libraries.
 - shared-types is the contract boundary shared by apps and services.
 - server-db owns the canonical Prisma schema, migrations, DatabaseModule, and UsersModule.
@@ -95,10 +98,12 @@ second-memory/
 - client-sdk wraps service APIs with typed request/response helpers.
 
 4. infra/
+
 - Contains infrastructure definitions and runnable local/staging/pilot stack assets.
 - Docker artifacts for Redis and PostgreSQL live under infra/docker.
 
 5. docs/
+
 - Contains product, architecture, and operational documentation.
 
 ## 6. Dependency Direction Rules
@@ -112,23 +117,27 @@ second-memory/
 ## 7. Turborepo Task Model (MVP)
 
 1. Core tasks
+
 - dev: long-running development tasks for selected workspaces.
 - lint: static checks across changed and dependent workspaces.
 - test: unit/integration tests scoped by task graph.
 - build: production artifacts for deployable units and required packages.
 
 2. Typical pipeline intent
+
 - lint and test run before build in CI.
 - build depends on upstream package build outputs when required.
 - cacheable tasks should define deterministic outputs to maximize reuse.
 
 3. Local development focus
+
 - Filtered task execution should target only touched apps/services plus required shared packages.
 - Shared type/package changes should trigger dependent app/service tasks automatically.
 
 ## 8. Environment and Runtime Notes (MVP)
 
 1. Redis and PostgreSQL run in Docker for:
+
 - Local development
 - Staging
 - Initial production pilot
@@ -136,10 +145,12 @@ second-memory/
 2. Worker messaging uses Redis + BullMQ.
 
 3. Runtime implications
+
 - Persistence and backup strategy must be explicit before pilot traffic.
 - Resource limits for Redis/PostgreSQL containers must be set per environment tier.
 
 4. Authentication runtime notes
+
 - Firebase Authentication is the V1 identity provider.
 - apps/web and apps/mobile own Firebase client configuration for sign-in flows.
 - API Gateway/BFF verifies Firebase ID tokens and maps Firebase uid to internal USER.id.

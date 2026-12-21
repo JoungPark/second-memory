@@ -6,10 +6,7 @@ type HealthResponse = {
   database?: string;
 };
 
-export async function checkServiceHealth(
-  service: string,
-  baseUrl: string,
-): Promise<HealthCheckResult> {
+export async function checkServiceHealth(service: string, baseUrl: string): Promise<HealthCheckResult> {
   const normalizedBaseUrl = baseUrl.replace(/\/$/, '');
   const url = `${normalizedBaseUrl}/health`;
   const startedAt = Date.now();

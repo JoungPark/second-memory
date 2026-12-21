@@ -1,12 +1,7 @@
 'use client';
 
 import { MemoryApiClient } from '@second-memory/client-sdk';
-import {
-  createContext,
-  useContext,
-  useMemo,
-  type ReactNode,
-} from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 
 type MemoryApiContextValue = {
@@ -20,10 +15,7 @@ type MemoryApiProviderProps = {
   children: ReactNode;
 };
 
-export function MemoryApiProvider({
-  baseUrl,
-  children,
-}: MemoryApiProviderProps) {
+export function MemoryApiProvider({ baseUrl, children }: MemoryApiProviderProps) {
   const { getIdToken } = useAuth();
 
   const memoryApi = useMemo(
@@ -37,9 +29,7 @@ export function MemoryApiProvider({
 
   const value = useMemo(() => ({ memoryApi }), [memoryApi]);
 
-  return (
-    <MemoryApiContext.Provider value={value}>{children}</MemoryApiContext.Provider>
-  );
+  return <MemoryApiContext.Provider value={value}>{children}</MemoryApiContext.Provider>;
 }
 
 export function useMemoryApi(): MemoryApiClient {

@@ -47,9 +47,7 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
     for (const event of events) {
       try {
         if (event.eventType === OUTBOX_EVENT_ENTRY_CREATED) {
-          await this.embeddingQueue.enqueue(
-            event.payload as unknown as EmbeddingJobPayload,
-          );
+          await this.embeddingQueue.enqueue(event.payload as unknown as EmbeddingJobPayload);
         }
 
         await this.prisma.outboxEvent.update({
@@ -58,10 +56,7 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
         });
         publishedCount += 1;
       } catch (error) {
-        this.logger.error(
-          `Failed to relay outbox event ${event.id}`,
-          error instanceof Error ? error.stack : undefined,
-        );
+        this.logger.error(`Failed to relay outbox event ${event.id}`, error instanceof Error ? error.stack : undefined);
       }
     }
 

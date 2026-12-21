@@ -1,10 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import {
-  EMBEDDING_JOB_NAME,
-  EMBEDDING_QUEUE_NAME,
-  type EmbeddingJobPayload,
-} from '@second-memory/shared-types';
+import { EMBEDDING_JOB_NAME, EMBEDDING_QUEUE_NAME, type EmbeddingJobPayload } from '@second-memory/shared-types';
 import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
 
@@ -35,12 +31,9 @@ export class EmbeddingQueueService implements OnModuleDestroy {
 
   private getQueue(): Queue<EmbeddingJobPayload> {
     if (!this.queue) {
-      this.connection = new IORedis(
-        this.configService.get<string>('redisUrl', 'redis://localhost:6379'),
-        {
-          maxRetriesPerRequest: null,
-        },
-      );
+      this.connection = new IORedis(this.configService.get<string>('redisUrl', 'redis://localhost:6379'), {
+        maxRetriesPerRequest: null,
+      });
       this.queue = new Queue<EmbeddingJobPayload>(EMBEDDING_QUEUE_NAME, {
         connection: this.connection,
         defaultJobOptions: {

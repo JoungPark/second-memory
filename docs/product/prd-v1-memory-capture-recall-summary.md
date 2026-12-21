@@ -13,10 +13,12 @@
 ## Personas
 
 1. Solo Reflector
+
 - Records emotions and events daily.
 - Wants weekly and monthly understanding of trends.
 
 2. Busy Professional
+
 - Captures quick notes in context.
 - Wants fast recall of what happened recently.
 
@@ -36,45 +38,54 @@
 ## User Journeys
 
 1. Capture Journey
+
 - User opens default mode and writes a note or self-talk entry.
 - System stores the entry with timestamp and optional tags.
 
 2. Recall Journey
+
 - User asks a natural-language question.
 - System retrieves top-k relevant entries and returns a grounded answer.
 
 3. Ask Session Wrap-up Journey
+
 - User taps END in ask mode.
 - Ask Service summarizes the ask session, then Memory Service stores it as conversation_summary.
 
 4. History Journey
+
 - User views a mixed history of notes and conversation summaries.
 - System returns the most recent N items (default N=10).
 
 ## Functional Requirements
 
 1. Memory Capture
+
 - User can create an entry with required content and type: note or self_talk.
 - System stores timestamp and optional tags.
 
 2. Timeline and Filtering
+
 - User can list notes and conversation summaries in one time-ordered history.
 - Default history window returns recent 10 items.
 - User can filter by date range, entry type, and keyword.
 
 3. AI Recall
+
 - User asks memory question in natural language.
 - System retrieves relevant notes and conversation summaries and generates grounded answer.
 - Response includes references (entry id or timestamp) when available.
 - System can use prior details from earlier captures and summaries to answer follow-up questions.
 
 4. Ask Session Summary
+
 - System stores only summary-level output when ask mode ends.
 - Stored fields are summary_text and references.
 - System does not persist full ask-turn transcripts in V1.
 - Ask Service must call Memory Service for durable summary persistence.
 
 5. Conversation Summary Storage
+
 - Conversation summaries are tenant-scoped and user-scoped.
 - Notes and conversation summaries are shown at the same level in history.
 - Conversation summaries are stored in the same entry model using entry_type=conversation_summary.
@@ -86,18 +97,22 @@
 ## Non-Functional Requirements
 
 1. Security and Privacy
+
 - Enforce tenant and user scoping in all read/write paths.
 - Validate Firebase ID tokens on all public API requests before service access.
 - Resolve Firebase uid to internal USER.id and tenant context for authorization checks.
 
 2. Latency
+
 - Recall endpoint target: p95 under 4 seconds.
 
 3. Reliability
+
 - No cross-tenant memory leakage.
 - END summary persistence supports idempotent retries across Ask Service to Memory Service calls.
 
 4. Cost Control
+
 - Monitor token usage per recall and per END summary generation.
 
 ## Dependencies

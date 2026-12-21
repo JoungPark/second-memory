@@ -1,7 +1,4 @@
-export function readHeader(
-  headers: Record<string, string | string[] | undefined>,
-  name: string,
-): string {
+export function readHeader(headers: Record<string, string | string[] | undefined>, name: string): string {
   const value = headers[name];
 
   if (typeof value === 'string' && value.length > 0) {

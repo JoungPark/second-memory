@@ -7,8 +7,7 @@ async function bootstrap() {
   const endpoint = process.env.AWS_LAMBDA_HTTP_ENDPOINT;
   let address: { host: string; port: number } | undefined;
   if (endpoint !== undefined) {
-    const { readLambdaWebAddress, loadLambdaChatKey } =
-      await import('./config/lambda-web');
+    const { readLambdaWebAddress, loadLambdaChatKey } = await import('./config/lambda-web');
     address = readLambdaWebAddress(endpoint);
     await loadLambdaChatKey();
   }
@@ -19,9 +18,7 @@ async function bootstrap() {
   app.enableCors({
     origin: configService.get<string[]>('cors.origins'),
     allowedHeaders: ['Authorization', 'Content-Type'],
-    methods: address
-      ? ['GET', 'POST', 'OPTIONS']
-      : ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: address ? ['GET', 'POST', 'OPTIONS'] : ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
 
   app.useGlobalPipes(
@@ -35,10 +32,7 @@ async function bootstrap() {
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Ask Service')
     .setVersion('0.1.0')
-    .addBearerAuth(
-      { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
-      'firebase',
-    )
+    .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, 'firebase')
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('docs', app, document);
@@ -51,8 +45,6 @@ async function bootstrap() {
 }
 
 void bootstrap().catch((error: unknown) => {
-  Logger.error(
-    error instanceof Error ? error.message : 'Ask service startup failed',
-  );
+  Logger.error(error instanceof Error ? error.message : 'Ask service startup failed');
   process.exitCode = 1;
 });

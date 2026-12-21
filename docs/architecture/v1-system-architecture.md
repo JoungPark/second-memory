@@ -65,18 +65,22 @@ flowchart LR
 ## 4. Runtime Components
 
 1. Web Client
+
 - Responsive browser UI for capture, timeline, and recall.
 - MVP framework choice: Next.js.
 
 2. Mobile Client
+
 - Native or cross-platform app with the same core flows and API contract.
 - MVP framework choice: Expo.
 
 3. API Gateway / BFF
+
 - Validates Firebase ID tokens, injects tenant/user context, handles rate limits.
 - Resolves Firebase uid to internal USER.id and tenant_id before forwarding requests.
 
 4. Memory Service
+
 - Owns durable memory writes for note, self_talk, and conversation_summary entries.
 - Serves history list/filter queries from PostgreSQL.
 - Exposes retrieval/search primitives for Ask Service grounding.
@@ -85,20 +89,24 @@ flowchart LR
 - MVP framework choice: NestJS.
 
 5. Ask Service
+
 - Owns chat orchestration with LLM and RAG composition.
 - Maintains temporary ask-session context in-memory with TTL.
 - On END, generates summary_text + references and calls Memory Service to persist conversation_summary.
 - Persists no turn-level transcript in V1.
 
 6. Embedding Worker
+
 - Pulls pending jobs, computes embeddings, stores vectors.
 - Retries transient failures with exponential backoff and dead-letter queue.
 - MVP queue/runtime choice: Redis + BullMQ.
 
 7. PostgreSQL + pgvector
+
 - Source of truth for users, memories, tags, audit events, and vectors.
 
 8. Telemetry Stack
+
 - Centralized logs, metrics, traces, and token-cost events.
 
 ## 5. Data Model (Core Tables)
@@ -197,21 +205,25 @@ Auth contract for public APIs:
 Public APIs
 
 1. POST /v1/memories
+
 - Owner: Memory Service
 - Request: entryType(note|self_talk), content, occurredAt?, tags?, idempotencyKey?
 - Response: entry id + created timestamp
 
 2. GET /v1/memories
+
 - Owner: Memory Service
 - Query: from, to, entryType, keyword, cursor, pageSize(default=10)
 - Response: ordered mixed history slice (notes + conversation summaries) + next cursor
 
 3. POST /v1/ask/messages
+
 - Owner: Ask Service
 - Request: sessionId?, message, topK?, filters?
 - Response: answer, citations[], confidence, lowConfidenceFlag
 
 4. POST /v1/ask/end
+
 - Owner: Ask Service
 - Request: sessionId
 - Response: summaryId, summaryText, references[]
@@ -219,12 +231,14 @@ Public APIs
 Internal Service-to-Service APIs
 
 5. POST /internal/v1/memories
+
 - Owner: Memory Service
 - Caller: Ask Service
 - Request: entryType(conversation_summary), content, occurredAt?, sourceReferences?, idempotencyKey
 - Response: entry id + created timestamp
 
 6. POST /internal/v1/memories/search
+
 - Owner: Memory Service
 - Caller: Ask Service
 - Request: query, topK?, filters?
@@ -302,21 +316,25 @@ sequenceDiagram
 ## 8. Security and Privacy Design
 
 1. AuthN/AuthZ
+
 - JWT validation at gateway.
 - Tenant and user claims propagated as trusted context.
 - Deny-by-default policy for missing/invalid scope.
 
 2. Data Isolation
+
 - Query templates always include tenant_id and user_id predicates.
 - Automated tests for cross-tenant leak prevention.
 - Memory Service re-validates tenant and user scope for internal calls from Ask Service.
 
 3. Sensitive Data
+
 - TLS in transit, encryption at rest.
 - Optional field-level encryption for highly sensitive content.
 - Structured audit logs for denied and privileged actions.
 
 4. Prompt Safety
+
 - Never send memories from outside scope to LLM.
 - Redact operational secrets from prompts and logs.
 
@@ -337,16 +355,19 @@ Design choices:
 ## 10. Observability and Cost Control
 
 1. Metrics
+
 - Request latency p50/p95 by endpoint.
 - Retrieval hit quality proxy (top-k overlap on labeled set).
 - Grounded answer rate and citation coverage.
 - Token usage and cost by endpoint and user cohort.
 
 2. Logs and Traces
+
 - Correlation id per request across gateway, Memory Service, Ask Service, worker, and LLM calls.
 - Structured error taxonomy for fast triage.
 
 3. Alerts
+
 - Recall p95 breaches for 15m.
 - Hallucination incident rate threshold breaches.
 - Daily AI cost anomaly alert.
@@ -363,15 +384,19 @@ Design choices:
 ## 12. Rollout Plan
 
 1. Milestone A
+
 - Memory Service capture/list endpoints, auth boundaries, DB schema, and embedding pipeline.
 
 2. Milestone B
+
 - Ask Service chat loop with temporary in-memory session context and retrieval integration.
 
 3. Milestone C
+
 - Ask END flow writes conversation_summary via Memory Service internal API with idempotent retries.
 
 4. Milestone D
+
 - Hardening: cross-tenant tests, retry behavior tests, and latency tuning for Ask-to-Memory hop.
 
 ## 13. Open Architecture Decisions

@@ -49,12 +49,6 @@ export class AskApiClient {
   }
 
   private async request(path: string, init: RequestInit): Promise<Response> {
-    return authenticatedRequest(
-      this.baseUrl,
-      this.getIdToken,
-      path,
-      init,
-      'Ask API',
-    );
+    return authenticatedRequest(this.baseUrl, this.getIdToken, path, init, 'Ask API');
   }
 }

@@ -4,9 +4,7 @@ import path from 'node:path';
 export default async function globalSetup(): Promise<void> {
   const testDatabaseUrl = process.env.MEMORY_E2E_DATABASE_URL;
   if (!testDatabaseUrl) {
-    throw new Error(
-      'Set MEMORY_E2E_DATABASE_URL to a disposable PostgreSQL database. The E2E suite deletes its data.',
-    );
+    throw new Error('Set MEMORY_E2E_DATABASE_URL to a disposable PostgreSQL database. The E2E suite deletes its data.');
   }
   process.env.DATABASE_URL = testDatabaseUrl;
 

@@ -8,15 +8,15 @@ This repository is a pnpm + Turborepo monorepo aligned with the V1 architecture 
 
 ### Implemented
 
-| Workspace | Status | Description |
-|-----------|--------|-------------|
-| `apps/web` | Done | Next.js web client — auth, self-talk capture, ask UI |
-| `apps/mobile` | Done | Expo mobile client — same flows as web |
-| `services/memory-service` | Done | NestJS memory API — capture, list, vector search (keyword fallback), outbox → BullMQ |
-| `services/worker-embeddings` | Optional | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`) |
-| `services/ask-service` | Done | NestJS RAG/chat orchestration, sessions, and conversation summaries |
-| `services/user-service` | Done | Resolves Firebase identity and manages daily credit balances |
-| `packages/*` | Partial | Shared types, NestJS auth and credits clients, client SDK, UI hooks |
+| Workspace                    | Status   | Description                                                                                                     |
+| ---------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
+| `apps/web`                   | Done     | Next.js web client — auth, Self-Talk capture with post-save Related Memories, Ask handoff, and ask chat         |
+| `apps/mobile`                | Done     | Expo mobile client — same flows as web                                                                          |
+| `services/memory-service`    | Done     | NestJS memory API — capture, list, vector search (keyword fallback), post-save related context, outbox → BullMQ |
+| `services/worker-embeddings` | Optional | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`)    |
+| `services/ask-service`       | Done     | NestJS RAG/chat orchestration, sessions, injected memory context, and conversation summaries                    |
+| `services/user-service`      | Done     | Resolves Firebase identity and manages daily credit balances                                                    |
+| `packages/*`                 | Partial  | Shared types, NestJS auth and credits clients, client SDK, UI hooks                                             |
 
 ## Repository Layout
 
@@ -61,6 +61,8 @@ See the [AWS architecture](docs/architecture/aws-architecture.md) for service bo
 - `pnpm build` runs `turbo run build`
 - `pnpm lint` runs `turbo run lint`
 - `pnpm test` runs `turbo run test`
+- `pnpm check` runs lint and unit tests across the workspace
+- `pnpm format:check` verifies Prettier formatting
 
 ## Local Development
 
@@ -135,14 +137,15 @@ Note: the worker currently uses local `sentence-transformers/all-MiniLM-L6-v2` (
 
 Internal memory search (`POST /internal/v1/memories/search`) embeds the query and ranks entries by cosine similarity using pgvector. By default, memory-service uses **inline mode** with OpenAI (`text-embedding-3-small`, 1536 dims). Set `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, and `EMBEDDING_MODEL` in memory-service `.env`. If the embedding service is down or entries are not yet embedded, search falls back to keyword matching.
 
+Post-save related memories reuse the inline embedding vector and exclude the newly saved entry. Tune them with `CONTEXT_TOP_K` (default `5`) and `CONTEXT_MIN_SCORE` (default `0.35`, separate from `MIN_SEARCH_SCORE=0`). In `worker` mode no vector exists synchronously, so saves return `relatedMemories: []`.
+
 ### Embedding storage modes
 
 Set `EMBEDDING_STORAGE_MODE` on memory-service to control how entry vectors are indexed:
 
-| Mode | Value | Behavior |
-|------|-------|----------|
+| Mode             | Value    | Behavior                                                                                                                      |
+| ---------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Inline (default) | `inline` | memory-service embeds via HTTP and writes to `entry_embeddings` synchronously on create. No Redis or queue consumer required. |
-| Worker | `worker` | Async via outbox → BullMQ → `worker-embeddings`. Requires Redis and the Python worker. |
+| Worker           | `worker` | Async via outbox → BullMQ → `worker-embeddings`. Requires Redis and the Python worker.                                        |
 
 Use `inline` for local dev and deployments without Redis. Use `worker` only when you need async indexing and have updated the Python worker to produce 1536-dim vectors.
-

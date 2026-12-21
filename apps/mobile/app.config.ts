@@ -1,4 +1,16 @@
 import type { ExpoConfig, ConfigContext } from 'expo/config';
+import { existsSync } from 'node:fs';
+
+const googleIosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
+const googleServicesPlist =
+  process.env.GOOGLE_SERVICES_PLIST ??
+  (existsSync('./GoogleService-Info.plist') ? './GoogleService-Info.plist' : undefined);
+const googleServicesJson =
+  process.env.GOOGLE_SERVICES_JSON ?? (existsSync('./google-services.json') ? './google-services.json' : undefined);
+
+const googleSignInPlugin: [string, { iosUrlScheme: string }] | null = googleIosUrlScheme
+  ? ['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }]
+  : null;
 
 const config = ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -10,7 +22,7 @@ const config = ({ config }: ConfigContext): ExpoConfig => ({
   userInterfaceStyle: 'light',
   extra: {
     eas: {
-      projectId: "7c947c69-771f-42b2-a29c-43fb1bd02aec"
+      projectId: '7c947c69-771f-42b2-a29c-43fb1bd02aec',
     },
   },
   plugins: [
@@ -23,21 +35,16 @@ const config = ({ config }: ConfigContext): ExpoConfig => ({
         backgroundColor: '#ffffff',
       },
     ],
-    [
-      '@react-native-google-signin/google-signin',
-      {
-        iosUrlScheme: process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME,
-      },
-    ],
+    ...(googleSignInPlugin ? [googleSignInPlugin] : []),
   ],
   ios: {
     bundleIdentifier: 'com.secondmemory.mobile',
-    googleServicesFile: process.env.GOOGLE_SERVICES_PLIST ?? './GoogleService-Info.plist',
+    ...(googleServicesPlist ? { googleServicesFile: googleServicesPlist } : {}),
     supportsTablet: true,
   },
   android: {
     package: 'com.secondmemory.mobile',
-    googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './google-services.json',
+    ...(googleServicesJson ? { googleServicesFile: googleServicesJson } : {}),
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       backgroundColor: '#ffffff',

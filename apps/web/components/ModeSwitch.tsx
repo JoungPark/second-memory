@@ -14,9 +14,7 @@ export function ModeSwitch({ mode, onModeChange }: ModeSwitchProps) {
         type="button"
         onClick={() => onModeChange('self-talk')}
         className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
-          mode === 'self-talk'
-            ? 'bg-white text-zinc-900 shadow-sm'
-            : 'text-zinc-600 hover:text-zinc-900'
+          mode === 'self-talk' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'
         }`}
       >
         Self-talk
@@ -25,9 +23,7 @@ export function ModeSwitch({ mode, onModeChange }: ModeSwitchProps) {
         type="button"
         onClick={() => onModeChange('ask')}
         className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
-          mode === 'ask'
-            ? 'bg-white text-zinc-900 shadow-sm'
-            : 'text-zinc-600 hover:text-zinc-900'
+          mode === 'ask' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'
         }`}
       >
         Ask

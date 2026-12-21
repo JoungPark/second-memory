@@ -1,16 +1,10 @@
-import {
-  GetParametersCommand,
-  SSMClient,
-  type GetParametersCommandOutput,
-} from '@aws-sdk/client-ssm';
+import { GetParametersCommand, SSMClient, type GetParametersCommandOutput } from '@aws-sdk/client-ssm';
 import fs from 'node:fs';
 import { resolve } from 'node:path';
 import { loadLambdaWebSecrets } from './lambda-web';
 
 jest.mock('@aws-sdk/client-ssm', () => ({
-  ...jest.requireActual<typeof import('@aws-sdk/client-ssm')>(
-    '@aws-sdk/client-ssm',
-  ),
+  ...jest.requireActual<typeof import('@aws-sdk/client-ssm')>('@aws-sdk/client-ssm'),
   SSMClient: jest.fn(),
 }));
 
@@ -18,10 +12,7 @@ describe('Lambda Web SSM credentials', () => {
   const previousEnvironment = process.env;
   const databaseName = '/second-memory/shared/database-url';
   const embeddingName = '/second-memory/memory-service/embedding-api-key';
-  const send = jest.fn<
-    Promise<GetParametersCommandOutput>,
-    [GetParametersCommand, { abortSignal: AbortSignal }]
-  >();
+  const send = jest.fn<Promise<GetParametersCommandOutput>, [GetParametersCommand, { abortSignal: AbortSignal }]>();
   const destroy = jest.fn();
 
   const credentials = (): GetParametersCommandOutput => ({
@@ -35,8 +26,7 @@ describe('Lambda Web SSM credentials', () => {
       {
         Name: databaseName,
         Type: 'SecureString',
-        Value:
-          'postgresql://user:password@db.example.com/memory?schema=public&sslmode=disable&connection_limit=8',
+        Value: 'postgresql://user:password@db.example.com/memory?schema=public&sslmode=disable&connection_limit=8',
       },
     ],
   });
@@ -51,9 +41,7 @@ describe('Lambda Web SSM credentials', () => {
       EMBEDDING_API_KEY: 'previous-key',
       EMBEDDING_STORAGE_MODE: 'previous-mode',
     };
-    jest
-      .mocked(SSMClient)
-      .mockImplementation(() => ({ send, destroy }) as unknown as SSMClient);
+    jest.mocked(SSMClient).mockImplementation(() => ({ send, destroy }) as unknown as SSMClient);
     send.mockResolvedValue(credentials());
   });
 
@@ -100,11 +88,7 @@ describe('Lambda Web SSM credentials', () => {
   it('uses the packaged database CA with strict TLS verification', async () => {
     const certificatePath = resolve(__dirname, '../database-ca.pem');
     const existsSync = fs.existsSync;
-    jest
-      .spyOn(fs, 'existsSync')
-      .mockImplementation(
-        (path) => path === certificatePath || existsSync(path),
-      );
+    jest.spyOn(fs, 'existsSync').mockImplementation((path) => path === certificatePath || existsSync(path));
 
     await loadLambdaWebSecrets();
 
@@ -119,15 +103,12 @@ describe('Lambda Web SSM credentials', () => {
     { DATABASE_URL_PARAMETER_NAME: `${databaseName}:1` },
     { DATABASE_URL_PARAMETER_NAME: '/second-memory/*' },
     { EMBEDDING_API_KEY_PARAMETER_NAME: databaseName },
-  ])(
-    'rejects invalid parameter configuration %j before calling SSM',
-    async (override) => {
-      Object.assign(process.env, override);
+  ])('rejects invalid parameter configuration %j before calling SSM', async (override) => {
+    Object.assign(process.env, override);
 
-      await expect(loadLambdaWebSecrets()).rejects.toThrow();
-      expect(send).not.toHaveBeenCalled();
-    },
-  );
+    await expect(loadLambdaWebSecrets()).rejects.toThrow();
+    expect(send).not.toHaveBeenCalled();
+  });
 
   it.each([
     { Parameters: [] },
@@ -140,9 +121,7 @@ describe('Lambda Web SSM credentials', () => {
     async (override) => {
       send.mockResolvedValue({ ...credentials(), ...override });
 
-      await expect(loadLambdaWebSecrets()).rejects.toThrow(
-        'SecureString credentials',
-      );
+      await expect(loadLambdaWebSecrets()).rejects.toThrow('SecureString credentials');
       expect(process.env.DATABASE_URL).toBe('previous-database');
       expect(process.env.EMBEDDING_API_KEY).toBe('previous-key');
       expect(destroy).toHaveBeenCalledTimes(1);
@@ -154,25 +133,19 @@ describe('Lambda Web SSM credentials', () => {
     [databaseName, 'https://db.example.com/memory'],
     [databaseName, ''],
     [embeddingName, '   '],
-  ])(
-    'rejects an invalid credential at %s without partial environment updates',
-    async (name, value) => {
-      const response = credentials();
-      response.Parameters!.find((parameter) => parameter.Name === name)!.Value =
-        value;
-      send.mockResolvedValue(response);
+  ])('rejects an invalid credential at %s without partial environment updates', async (name, value) => {
+    const response = credentials();
+    response.Parameters!.find((parameter) => parameter.Name === name)!.Value = value;
+    send.mockResolvedValue(response);
 
-      await expect(loadLambdaWebSecrets()).rejects.toThrow();
-      expect(process.env.DATABASE_URL).toBe('previous-database');
-      expect(process.env.EMBEDDING_API_KEY).toBe('previous-key');
-      expect(process.env.EMBEDDING_STORAGE_MODE).toBe('previous-mode');
-    },
-  );
+    await expect(loadLambdaWebSecrets()).rejects.toThrow();
+    expect(process.env.DATABASE_URL).toBe('previous-database');
+    expect(process.env.EMBEDDING_API_KEY).toBe('previous-key');
+    expect(process.env.EMBEDDING_STORAGE_MODE).toBe('previous-mode');
+  });
 
   it('reports SSM failures without including sensitive service error details', async () => {
-    send.mockRejectedValue(
-      new Error('AccessDeniedException sensitive-details'),
-    );
+    send.mockRejectedValue(new Error('AccessDeniedException sensitive-details'));
 
     await expect(loadLambdaWebSecrets()).rejects.toThrow(
       'Unable to read the configured SecureString credentials from SSM Parameter Store',

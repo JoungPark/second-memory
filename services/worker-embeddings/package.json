@@ -6,6 +6,6 @@
     "dev": "uv run python -m worker_embeddings.main",
     "build": "uv sync",
     "lint": "uv run python -m compileall src/worker_embeddings",
-    "test": "uv run pytest"
+    "test": "uv run --extra dev pytest"
   }
 }

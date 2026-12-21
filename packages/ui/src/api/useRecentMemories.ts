@@ -31,10 +31,7 @@ export function useRecentMemories(pageSize = DEFAULT_PAGE_SIZE) {
     [memoryApi, pageSize],
   );
 
-  const toOldestFirst = useCallback(
-    (pageItems: MemoryListItem[]) => [...pageItems].reverse(),
-    [],
-  );
+  const toOldestFirst = useCallback((pageItems: MemoryListItem[]) => [...pageItems].reverse(), []);
 
   const loadInitial = useCallback(async () => {
     setLoading(true);
@@ -44,9 +41,7 @@ export function useRecentMemories(pageSize = DEFAULT_PAGE_SIZE) {
       const newItems = await fetchPage();
       setItems(toOldestFirst(newItems));
     } catch (fetchError) {
-      setError(
-        fetchError instanceof Error ? fetchError.message : 'Failed to load memories',
-      );
+      setError(fetchError instanceof Error ? fetchError.message : 'Failed to load memories');
       setItems([]);
       setLastPageCount(0);
       setNextCursor(undefined);
@@ -89,11 +84,7 @@ export function useRecentMemories(pageSize = DEFAULT_PAGE_SIZE) {
       const olderItems = await fetchPage(nextCursor);
       setItems((previous) => [...toOldestFirst(olderItems), ...previous]);
     } catch (fetchError) {
-      setError(
-        fetchError instanceof Error
-          ? fetchError.message
-          : 'Failed to load older memories',
-      );
+      setError(fetchError instanceof Error ? fetchError.message : 'Failed to load older memories');
     } finally {
       setLoadingMore(false);
     }

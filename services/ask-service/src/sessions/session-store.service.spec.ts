@@ -53,18 +53,13 @@ describe('SessionStoreService', () => {
   it('rejects access to another user session', () => {
     const created = service.resolveSession(context);
 
-    expect(() =>
-      service.resolveSession(
-        { tenantId: 'tenant-1', userId: 'user-2' },
-        created.sessionId,
-      ),
-    ).toThrow(ForbiddenException);
+    expect(() => service.resolveSession({ tenantId: 'tenant-1', userId: 'user-2' }, created.sessionId)).toThrow(
+      ForbiddenException,
+    );
   });
 
   it('throws when session is missing', () => {
-    expect(() => service.resolveSession(context, 'missing-session')).toThrow(
-      NotFoundException,
-    );
+    expect(() => service.resolveSession(context, 'missing-session')).toThrow(NotFoundException);
   });
 
   it('evicts expired sessions on access', () => {
@@ -73,9 +68,7 @@ describe('SessionStoreService', () => {
     const created = service.resolveSession(context);
     jest.setSystemTime(Date.now() + 3600001);
 
-    expect(() => service.resolveSession(context, created.sessionId)).toThrow(
-      NotFoundException,
-    );
+    expect(() => service.resolveSession(context, created.sessionId)).toThrow(NotFoundException);
 
     jest.useRealTimers();
   });
@@ -85,25 +78,18 @@ describe('SessionStoreService', () => {
 
     service.deleteSession(context, created.sessionId);
 
-    expect(() => service.resolveSession(context, created.sessionId)).toThrow(
-      NotFoundException,
-    );
+    expect(() => service.resolveSession(context, created.sessionId)).toThrow(NotFoundException);
   });
 
   it('ignores delete when session is already missing', () => {
-    expect(() =>
-      service.deleteSession(context, 'missing-session'),
-    ).not.toThrow();
+    expect(() => service.deleteSession(context, 'missing-session')).not.toThrow();
   });
 
   it('rejects delete for another user session', () => {
     const created = service.resolveSession(context);
 
-    expect(() =>
-      service.deleteSession(
-        { tenantId: 'tenant-1', userId: 'user-2' },
-        created.sessionId,
-      ),
-    ).toThrow(ForbiddenException);
+    expect(() => service.deleteSession({ tenantId: 'tenant-1', userId: 'user-2' }, created.sessionId)).toThrow(
+      ForbiddenException,
+    );
   });
 });

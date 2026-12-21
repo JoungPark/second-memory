@@ -34,9 +34,7 @@ export async function authenticatedRequest(
       const creditError = readInsufficientCredits(message);
       if (creditError) throw creditError;
     }
-    throw new Error(
-      `${serviceLabel} request failed (${response.status} ${response.statusText}): ${message}`,
-    );
+    throw new Error(`${serviceLabel} request failed (${response.status} ${response.statusText}): ${message}`);
   }
 
   return response;

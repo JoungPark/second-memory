@@ -48,12 +48,6 @@ export class MemoryApiClient {
   }
 
   private async request(path: string, init: RequestInit): Promise<Response> {
-    return authenticatedRequest(
-      this.baseUrl,
-      this.getIdToken,
-      path,
-      init,
-      'Memory API',
-    );
+    return authenticatedRequest(this.baseUrl, this.getIdToken, path, init, 'Memory API');
   }
 }

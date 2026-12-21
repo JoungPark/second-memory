@@ -6,3 +6,5 @@ cdk.out
 coverage
 .turbo
 pnpm-lock.yaml
+.agents
+apps/web/next-env.d.ts

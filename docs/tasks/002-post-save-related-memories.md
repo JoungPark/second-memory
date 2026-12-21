@@ -15,17 +15,17 @@ Keeping Self-Talk and Ask as separate tabs preserves each flow's focus. It also 
 ### Use Cases
 
 - **Case 1: Save with no relevant context**
-  - *User action:* Types a reflection in Self-Talk and clicks **Save**.
-  - *App response:* Saves the note (`self_talk`) and refreshes recent memories. No Related Memories card is shown when no past memories meet the relevance threshold.
+  - _User action:_ Types a reflection in Self-Talk and clicks **Save**.
+  - _App response:_ Saves the note (`self_talk`) and refreshes recent memories. No Related Memories card is shown when no past memories meet the relevance threshold.
 - **Case 2: Ask (existing flow)**
-  - *User action:* Switches to the Ask tab, types a question, and submits.
-  - *App response:* Runs normal retrieval via Ask Service and appends the assistant reply with citations. No context is attached by a normal tab switch.
+  - _User action:_ Switches to the Ask tab, types a question, and submits.
+  - _App response:_ Runs normal retrieval via Ask Service and appends the assistant reply with citations. No context is attached by a normal tab switch.
 - **Case 3: Save with related memories**
-  - *User action:* Types a reflection in Self-Talk and clicks **Save**.
-  - *App response:* Saves the note and shows an inline **Related Memories** card in Self-Talk with relevant past memories.
+  - _User action:_ Types a reflection in Self-Talk and clicks **Save**.
+  - _App response:_ Saves the note and shows an inline **Related Memories** card in Self-Talk with relevant past memories.
 - **Case 4: Save, see related memories, then ask about them**
-  - *User action:* Clicks **Ask about these** on the Related Memories card.
-  - *App response:* Switches to the Ask tab, focuses the Ask input, and shows the newly saved note ID and shown memory IDs as pending context. The user types a question and submits. Ask Service receives the memory IDs and grounds the first reply in those memories.
+  - _User action:_ Clicks **Ask about these** on the Related Memories card.
+  - _App response:_ Switches to the Ask tab, focuses the Ask input, and shows the newly saved note ID and shown memory IDs as pending context. The user types a question and submits. Ask Service receives the memory IDs and grounds the first reply in those memories.
 
 ### Out of scope
 
@@ -190,11 +190,11 @@ sequenceDiagram
   - Normal tab switches carry no pending context.
 - **Separate screens with a thin handoff provider:** Keep `ModeSwitch`, `SelfTalkScreen`, and `AskScreen`. Avoid a unified `ChatScreen` and `useChat` coordinator so capture and Ask keep separate responsibilities.
 - **Alternatives considered:**
-  - *Unified Self-Talk/Ask ChatScreen with merged feed:* Requires chronological merging, client timestamps, dedupe, and a larger coordinator hook without being needed for the core reminder + follow-up goal.
-  - *Show reminder when leaving Self-Talk:* Delays feedback and fires on unrelated navigation. Post-save inline card is more direct and dismissible.
-  - *Dedicated ask-2 screen vs existing Ask tab:* Reusing Ask tab with a pending-context indicator avoids duplicating the Ask UI.
-  - *Separate `POST /v1/memories/related` call vs combined `POST /v1/memories`:* A separate call keeps Save non-blocking and works better with async `worker` mode, but adds a round-trip and re-embeds the note in `inline` mode. Combined inline response is simpler for the primary `inline` deployment.
-  - *Client-supplied raw text vs `memoryIds` on Ask:* Sending raw text avoids the new internal endpoint, but trusts client-provided content and bloats payloads. `memoryIds` keeps authorization and source-of-truth inside Memory Service.
+  - _Unified Self-Talk/Ask ChatScreen with merged feed:_ Requires chronological merging, client timestamps, dedupe, and a larger coordinator hook without being needed for the core reminder + follow-up goal.
+  - _Show reminder when leaving Self-Talk:_ Delays feedback and fires on unrelated navigation. Post-save inline card is more direct and dismissible.
+  - _Dedicated ask-2 screen vs existing Ask tab:_ Reusing Ask tab with a pending-context indicator avoids duplicating the Ask UI.
+  - _Separate `POST /v1/memories/related` call vs combined `POST /v1/memories`:_ A separate call keeps Save non-blocking and works better with async `worker` mode, but adds a round-trip and re-embeds the note in `inline` mode. Combined inline response is simpler for the primary `inline` deployment.
+  - _Client-supplied raw text vs `memoryIds` on Ask:_ Sending raw text avoids the new internal endpoint, but trusts client-provided content and bloats payloads. `memoryIds` keeps authorization and source-of-truth inside Memory Service.
 
 ### Verification and rollout
 
@@ -258,5 +258,5 @@ sequenceDiagram
 
 ### 002-6 Update documentation and run workspace checks
 
-- [ ] Update affected `README.md` files (root, `services/memory-service`, `services/ask-service`, `apps/web`, `apps/mobile`) to reflect the separate Self-Talk and Ask tabs, post-save Related Memories card, pending-context handoff, new env vars, and API contract changes.
-- [ ] Run `pnpm check`, `pnpm build`, `pnpm format:check`, and `pnpm --filter @second-memory/memory-service test:e2e`.
+- [x] Update affected `README.md` files (root, `services/memory-service`, `services/ask-service`, `apps/web`, `apps/mobile`) to reflect the separate Self-Talk and Ask tabs, post-save Related Memories card, pending-context handoff, new env vars, and API contract changes.
+- [x] Run `pnpm check`, `pnpm build`, `pnpm format:check`, and `pnpm --filter @second-memory/memory-service test:e2e`.
