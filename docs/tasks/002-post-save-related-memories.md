@@ -241,12 +241,12 @@ sequenceDiagram
 
 ### 002-4 Add pending-context handoff and capture context state in `packages/ui`
 
-- [ ] Provision hook test infrastructure in `packages/ui`: add Vitest, jsdom, and `@testing-library/react` (check latest stable versions), configure `testEnvironment: 'jsdom'`, support TSX in the package tsconfig, and replace the placeholder `test` script with a real runner.
-- [ ] Extend `useNoteCapture` to send `includeContext: true` and return the created note (`id`, `createdAt`, `content`, `entryType`) plus `relatedMemories`. Keep existing return fields backward compatible.
-- [ ] Extend `useAskChat.sendMessage(text, options?: { memoryIds })` to forward non-empty `memoryIds` to `AskApiClient.sendMessage` and return `'sent' | 'insufficient_credits' | 'error'` (or `void` when ignored) so callers can clear pending context only after success.
-- [ ] Add `PendingAskContextProvider` and `usePendingAskContext` in `packages/ui/src/api/` exposing `pendingContextIds`, `setPendingContext`, and `clearPendingContext`. Do not persist pending context.
-- [ ] Export the new provider, types, and updated hook types from `packages/ui/src/index.ts` and run `pnpm build:packages`.
-- [ ] Verify with unit tests: `useNoteCapture` sends `includeContext` and returns related memories; `useAskChat` forwards/dedupes `memoryIds` and omits them when empty; pending context can be set and cancelled; context clears after a successful Ask and remains after request or insufficient-credit failure; Save and Ask credit errors are reported separately.
+- [x] Provision hook test infrastructure in `packages/ui`: add Vitest, jsdom, and `@testing-library/react` (check latest stable versions), configure `testEnvironment: 'jsdom'`, support TSX in the package tsconfig, and replace the placeholder `test` script with a real runner.
+- [x] Extend `useNoteCapture` to send `includeContext: true` and return the created note (`id`, `createdAt`, `content`, `entryType`) plus `relatedMemories`. Keep existing return fields backward compatible.
+- [x] Extend `useAskChat.sendMessage(text, options?: { memoryIds })` to forward non-empty `memoryIds` to `AskApiClient.sendMessage` and return `'sent' | 'insufficient_credits' | 'error'` (or `void` when ignored) so callers can clear pending context only after success.
+- [x] Add `PendingAskContextProvider` and `usePendingAskContext` in `packages/ui/src/api/` exposing `pendingContextIds`, `setPendingContext`, and `clearPendingContext`. Do not persist pending context.
+- [x] Export the new provider, types, and updated hook types from `packages/ui/src/index.ts` and run `pnpm build:packages`.
+- [x] Verify with unit tests: `useNoteCapture` sends `includeContext` and returns related memories; `useAskChat` forwards/dedupes `memoryIds` and omits them when empty; pending context can be set and cancelled; context clears after a successful Ask and remains after request or insufficient-credit failure; Save and Ask credit errors are reported separately.
 
 ### 002-5 Update web and mobile clients
 

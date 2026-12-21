@@ -9,9 +9,9 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "lint": "eslint src",
-    "test": "echo \"TODO: test ui package\""
+    "test": "vitest run"
   },
   "peerDependencies": {
     "firebase": "^11.0.0 || ^12.0.0",
@@ -22,7 +22,13 @@
     "@second-memory/shared-types": "workspace:*"
   },
   "devDependencies": {
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
     "@types/react": "~19.2.4",
-    "firebase": "^12.17.1"
+    "firebase": "^12.17.1",
+    "jsdom": "31.3.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "vitest": "5.1.2"
   }
 }

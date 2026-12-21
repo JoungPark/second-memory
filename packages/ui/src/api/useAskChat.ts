@@ -7,6 +7,12 @@ import { useCreditAction } from './useCreditAction';
 
 export type AskChatPhase = 'chat' | 'summary';
 
+export type AskSendResult = 'sent' | 'insufficient_credits' | 'error';
+
+export interface AskSendOptions {
+  memoryIds?: string[];
+}
+
 function createMessageId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -36,7 +42,7 @@ export function useAskChat() {
   }, [clearCreditError]);
 
   const sendMessage = useCallback(
-    async (text: string): Promise<'insufficient_credits' | void> => {
+    async (text: string, options?: AskSendOptions): Promise<AskSendResult | void> => {
       const trimmed = text.trim();
       if (!trimmed || submitting || saving || phase !== 'chat') {
         return;
@@ -54,9 +60,11 @@ export function useAskChat() {
       clearCreditError();
 
       try {
+        const memoryIds = [...new Set(options?.memoryIds ?? [])];
         const response = await askApi.sendMessage({
           sessionId,
           message: trimmed,
+          ...(memoryIds.length > 0 ? { memoryIds } : {}),
         });
         finishCreditAction();
 
@@ -71,14 +79,14 @@ export function useAskChat() {
         };
 
         setMessages((current) => [...current, assistantMessage]);
+        return 'sent';
       } catch (sendError) {
         if (finishCreditAction(sendError)) {
           setMessages((current) => current.filter((message) => message.id !== userMessage.id));
           return 'insufficient_credits';
         }
-        setError(
-          sendError instanceof Error ? sendError.message : 'Failed to send message',
-        );
+        setError(sendError instanceof Error ? sendError.message : 'Failed to send message');
+        return 'error';
       } finally {
         setSubmitting(false);
       }
@@ -127,9 +135,7 @@ export function useAskChat() {
     try {
       await askApi.closeSession({ sessionId });
     } catch (closeError) {
-      setError(
-        closeError instanceof Error ? closeError.message : 'Failed to close session',
-      );
+      setError(closeError instanceof Error ? closeError.message : 'Failed to close session');
       return;
     }
 
