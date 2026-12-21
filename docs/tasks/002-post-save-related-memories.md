@@ -1,46 +1,51 @@
-# 002 — Unified chat and Context Card
+# 002 — Post-save related memories and Ask handoff
 
 ## Epic
 
 ### User Story
 
-As a user of Second Memory, I want to capture personal reflections and ask questions in one chat screen. Right after I save a note, I want to see related past memories and optionally ask about them.
+As a user of Second Memory, I want to capture personal reflections in Self-Talk and immediately see related past memories. After saving a note, I want to be able to continue to Ask with those memories attached.
 
 ### Why it matters
 
-Switching between **Self-Talk** and **Ask** creates friction. Combining them lets users immediately see how a new reflection connects to past notes. It turns capture from passive storage into an active companion.
+Saving a reflection is the moment when past context is most relevant. Surfacing forgotten memories right after **Save** turns capture from passive storage into an active reminder. The user can stay in Self-Talk or hand the context over to Ask in one click.
+
+Keeping Self-Talk and Ask as separate tabs preserves each flow's focus. It also avoids the complexity of a merged feed and client-side ordering.
 
 ### Use Cases
 
 - **Case 1: Save with no relevant context**
-  - *User action:* Types a reflection and clicks **Save**.
-  - *App response:* Saves the note (`self_talk`) and appends it to the feed. No Context Card is shown when no past memories meet the relevance threshold.
+  - *User action:* Types a reflection in Self-Talk and clicks **Save**.
+  - *App response:* Saves the note (`self_talk`) and refreshes recent memories. No Related Memories card is shown when no past memories meet the relevance threshold.
 - **Case 2: Ask (existing flow)**
-  - *User action:* Types a question and clicks **Ask**.
-  - *App response:* Runs normal retrieval via Ask Service and appends the assistant reply with citations.
+  - *User action:* Switches to the Ask tab, types a question, and submits.
+  - *App response:* Runs normal retrieval via Ask Service and appends the assistant reply with citations. No context is attached by a normal tab switch.
 - **Case 3: Save with related memories**
-  - *User action:* Types a reflection and clicks **Save**.
-  - *App response:* Saves the note and displays a transient **Context Card** with relevant past memories above the input bar.
+  - *User action:* Types a reflection in Self-Talk and clicks **Save**.
+  - *App response:* Saves the note and shows an inline **Related Memories** card in Self-Talk with relevant past memories.
 - **Case 4: Save, see related memories, then ask about them**
-  - *User action:* Clicks **Ask about these** on the Context Card. The input bar focuses with those memories attached. The user types a question and submits.
-  - *App response:* Ask Service receives the new note ID, the related memory IDs, and the question. The first reply grounds its answer in those memories.
+  - *User action:* Clicks **Ask about these** on the Related Memories card.
+  - *App response:* Switches to the Ask tab, focuses the Ask input, and shows the newly saved note ID and shown memory IDs as pending context. The user types a question and submits. Ask Service receives the memory IDs and grounds the first reply in those memories.
 
 ### Out of scope
 
+- Merging Self-Talk and Ask into one screen.
 - Persisting Ask chat transcripts in PostgreSQL.
+- Persisting pending Ask context across page reloads or app restarts.
 - Changing daily Note or Ask credit limits and reset rules.
-- Letting users create or edit tags from the Context Card.
+- Letting users create or edit tags from the Related Memories card.
 
 ### Acceptance Criteria
 
-- [ ] Both `apps/web` and `apps/mobile` replace the separate **Self-Talk** / **Ask** mode switch with one unified screen.
-- [ ] Users can trigger **Save** (creates a `self_talk` note) or **Ask** (sends a chat message) from the same input bar.
-- [ ] Existing Ask session actions remain distinct from saving a note: **Summarize & Close** (saves a summary via `POST /v1/ask/end`) and **Discard** (closes via `POST /v1/ask/close`).
+- [ ] Both `apps/web` and `apps/mobile` keep separate **Self-Talk** and **Ask** tabs with `ModeSwitch`.
+- [ ] Self-Talk has a **Save** action that creates a `self_talk` note. Ask keeps its own message submit action.
+- [ ] Ask session actions remain distinct from saving a note: **Summarize & Close** (saves a summary via `POST /v1/ask/end`) and **Discard** (closes via `POST /v1/ask/close`).
 - [ ] Saving a note uses one `capture` (Note) credit. Fetching related memories uses no extra `ask`/LLM credit.
-- [ ] After a successful **Save**, the UI shows a **Context Card** only when at least one past memory (excluding the newly saved note) meets the relevance threshold. Otherwise, the card stays hidden.
-- [ ] The Context Card includes an **Ask about these** action and a way to dismiss the card.
-- [ ] Clicking **Ask about these** focuses the input, attaches the newly saved note ID and shown memory IDs as pending context, and switches the submit intent to **Ask**. Users can cancel the attached context before sending.
-- [ ] The in-session feed shows saved notes and current-session Ask messages in one chronological stream. Reloading continues to restore persisted memories from `GET /v1/memories`.
+- [ ] After a successful **Save** in Self-Talk, the UI shows a **Related Memories** card only when at least one past memory (excluding the newly saved note) meets the relevance threshold. Otherwise, the card stays hidden and any previous card is cleared.
+- [ ] The Related Memories card includes an **Ask about these** action and a way to dismiss the card.
+- [ ] Clicking **Ask about these** switches to the Ask tab, focuses the Ask input, and attaches the newly saved note ID and shown memory IDs as pending context.
+- [ ] The Ask tab shows pending context with a cancel control before the next message is sent. Normal tab switches do not attach context.
+- [ ] Self-Talk recent memories reload from `GET /v1/memories`. Ask transcripts remain in-session only.
 - [ ] Requesting context with `memoryIds` never exposes memories belonging to another tenant or user.
 
 ## Design document
@@ -51,8 +56,8 @@ Switching between **Self-Talk** and **Ask** creates friction. Combining them let
 - **`packages/client-sdk`:** Sends the new optional fields from `MemoryApiClient` and `AskApiClient`.
 - **`services/memory-service`:** Owns note persistence, `capture` credit charging, vector search for related memories, and the new internal batch-fetch endpoint.
 - **`services/ask-service`:** Owns Ask sessions, `ask_message`/`ask_summary` credit charging, LLM prompt construction, and fetching user-selected memories from Memory Service.
-- **`packages/ui`:** Composes `useNoteCapture` and `useAskChat` under a thin `useChat` coordinator hook.
-- **`apps/web` and `apps/mobile`:** Render `ChatScreen` (feed, input bar, Context Card, and pending-context indicator). Both remove `ModeSwitch`.
+- **`packages/ui`:** Keeps `useNoteCapture` and `useAskChat` focused on their existing flows. Extends them for related context and pending `memoryIds`. Adds a small `PendingAskContextProvider` / `usePendingAskContext` for the Self-Talk → Ask handoff.
+- **`apps/web` and `apps/mobile`:** Keep `ModeSwitch`, `SelfTalkScreen`, and `AskScreen`. Add the Related Memories card to Self-Talk, pending-context handling to Ask, and wrap `AuthenticatedView` with `PendingAskContextProvider`.
 
 ```mermaid
 sequenceDiagram
@@ -71,8 +76,8 @@ sequenceDiagram
         Mem->>Mem: Vector search excluding new entryId (minScore: CONTEXT_MIN_SCORE)
     end
     Mem-->>App: 201 { id, createdAt, relatedMemories }
-
-    Note over App: User clicks "Ask about these", types question, submits
+    Note over App: Self-Talk shows Related Memories card when relatedMemories is non-empty
+    Note over App: User clicks "Ask about these", switches to Ask tab, types question, submits
     App->>Ask: POST /v1/ask/messages { sessionId?, message, memoryIds }
     Ask->>Ask: Charge ask_message credit (existing flow)
     Ask->>Mem: POST /internal/v1/memories/by-ids { memoryIds }
@@ -87,7 +92,7 @@ sequenceDiagram
 - **Existing storage boundaries:**
   - PostgreSQL (`entries`, `entry_embeddings`) stores saved notes and conversation summaries. There is **no `chat` table** in `services/memory-service/prisma/schema.prisma`.
   - DynamoDB (or in-memory store locally) stores active Ask sessions with `SESSION_TTL_MS` (default 1 hour).
-- **Unified feed scope:** Client state merges saved notes and current-session Ask turns chronologically. After a page refresh or app restart, only persisted PostgreSQL entries reload via `GET /v1/memories`.
+- **Client state scope:** Self-Talk keeps using `useNoteCapture` and `useRecentMemories`, which reload persisted entries via `GET /v1/memories`. Ask turns stay in `useAskChat` in-memory state. Pending Ask context lives in a client provider only and is not persisted; reloading clears it.
 - **Query updates in `MemoriesRepository`:**
   - Extend `searchByVector()` with optional `excludeEntryId` and `minScore` overrides. Exclude the new entry in SQL (`AND e.id <> $excludeId::uuid`) **before** `LIMIT` so the response still returns up to `topK` results.
   - Add `findByIds(context, ids)` querying `entries` with `tenantId`, `userId`, and `id IN (...)`. Uses the existing primary key plus ownership filtering.
@@ -112,7 +117,7 @@ sequenceDiagram
     - no past entries pass `CONTEXT_MIN_SCORE`,
     - `EMBEDDING_STORAGE_MODE=worker` (no vector exists synchronously), or
     - the post-commit search fails.
-- **Entry type:** Unified note saves continue sending `entryType: 'self_talk'`. The endpoint still accepts `'note' | 'self_talk'`.
+- **Entry type:** Self-Talk note saves continue sending `entryType: 'self_talk'`. The endpoint still accepts `'note' | 'self_talk'`.
 - **Credits and failures:** `capture` credit charging stays unchanged before embedding and persistence. Post-commit search errors are logged as warnings and **never** fail the HTTP response or refund a committed save.
 - **Config:** Add `CONTEXT_TOP_K` (default `5`) and `CONTEXT_MIN_SCORE` (default `0.35`, separate from `MIN_SEARCH_SCORE=0`) in `services/memory-service/src/config/configuration.ts` and `.env.example`.
 
@@ -154,23 +159,42 @@ sequenceDiagram
   - Clearly separate user-selected reference context from the user's new question in `buildSystemPrompt()`.
   - Preserve the input order (e.g., newly saved note first, then related memories) and label each item with its date and entry type.
   - Do **not** apply the 200-character `truncateExcerpt()` to injected memories. Use a dedicated cap (e.g., `2000` chars per memory, keeping citations truncated to 200 chars).
-- **Multi-turn behavior:** Do **not** persist `memoryIds` in `SessionState`. This avoids changing session schema and respects DynamoDB's 384 KB payload cap. Turn 1 receives the injected memories; follow-up turns use conversation history plus normal `searchMemories()`.
+- **Multi-turn behavior:** Do **not** persist `memoryIds` in `SessionState`. This avoids changing session schema and respects DynamoDB's 384 KB payload cap. A message uses injected memories only when the client attaches context on that request; follow-up turns without `memoryIds` use conversation history plus normal `searchMemories()`.
+
+### Client state model (`packages/ui`)
+
+- **Hook contracts:**
+  - `useNoteCapture` sends `includeContext: true` and returns the created note (`id`, `createdAt`, `content`, `entryType`) plus `relatedMemories`, keeping existing return fields backward compatible.
+  - `useAskChat.sendMessage(text, options?: { memoryIds })` accepts optional `memoryIds` and forwards them to `AskApiClient.sendMessage` only when non-empty. It returns a result status (`'sent' | 'insufficient_credits' | 'error'`) so callers know when to clear pending context.
+  - `PendingAskContextProvider` / `usePendingAskContext` in `packages/ui/src/api/` stores `pendingContextIds` with `setPendingContext` and `clearPendingContext`. The context survives the Self-Talk → Ask tab switch and is not persisted.
+- **Related Memories card:** State is local to `SelfTalkScreen` and driven by the `createMemory` response. The card appears only when `relatedMemories.length > 0`. A card with no matches, a dismissed card, or a new Save with no matches clears it.
+- **Ask about these handoff:** Sets pending context to the deduplicated list `[savedNoteId, ...shownMemoryIds]`, switches the app mode to `ask`, and focuses the Ask input. Normal `ModeSwitch` changes do not set pending context.
+- **Pending context lifecycle:**
+  - Show a pending-context indicator with a cancel control in `AskScreen` while `pendingContextIds` is non-empty.
+  - Send `memoryIds` with the next Ask message and clear pending context only after a successful send.
+  - Keep pending context after insufficient-credit or request failures so a retry reuses it.
+  - Clear pending context on explicit cancel.
+- **Session behavior:** Ask turns remain in-session state. Switching tabs already unmounts `AskScreen` in the current apps; a follow-up from Self-Talk starts a fresh Ask session. If an Ask session is active in the mounted screen, context attaches to its next message.
+- **Testing:** `packages/ui` needs Vitest, jsdom, and `@testing-library/react` configured with a real `test` script before hook tests can run.
 
 ### Technical decisions
 
 - **Reuse the inline embedding vector:** In `inline` mode, `MemoriesService.create()` already embeds `request.content` before writing. Passing that same vector into `searchByVector()` avoids a second embedding call, cutting latency and API cost.
 - **Graceful handling for `worker` mode:** In `worker` mode, embeddings are queued asynchronously via the outbox. Returning `relatedMemories: []` keeps saves fast and avoids extra synchronous embedding calls.
 - **Dedicated `CONTEXT_MIN_SCORE` threshold:** `MIN_SEARCH_SCORE` currently defaults to `0`. Using a separate default (`0.35`, matching Ask Service's `CONFIDENCE_THRESHOLD`) makes Case 1 reachable instead of surfacing unrelated notes.
-- **Hide empty Context Card:** Resolves the ambiguity between Case 1 and the original acceptance criteria. Hiding the card keeps capture quiet when nothing relevant exists.
+- **Hide empty Related Memories card:** Hiding the card keeps capture quiet when nothing relevant exists.
+- **Trigger on Save, not on leaving Self-Talk:** The reminder is most useful right after Save, while the reflection is fresh. Leaving-page triggers are ambiguous (tab switch, Settings, sign-out) and can interrupt unrelated Ask flows.
 - **Explicit UI controls instead of overloaded labels:**
-  - Current `AskScreen` already labels `POST /v1/ask/end` as **Save**. Rename that session action to **Summarize & Close** (and `closeSession` to **Discard**) so **Save** unambiguously means "save a note".
-  - Saving a note while an Ask session is active does **not** close or overwrite the Ask session. The note simply appends to the feed and can trigger a Context Card.
-  - If the user clicks **Ask about these** while an Ask session is already active, attach the context to the next message in that session.
-- **Hook composition over one monolithic hook:** Keep `useNoteCapture` and `useAskChat` focused in `packages/ui/src/api/`. Add a small `useChat` coordinator hook for the merged feed and transient Context Card state.
+  - Current `AskScreen` labels `POST /v1/ask/end` as **Save**. Rename that session action to **Summarize & Close** (and `closeSession` to **Discard**) so **Save** unambiguously means "save a note".
+  - Self-Talk's primary action is labeled **Save**.
+  - Normal tab switches carry no pending context.
+- **Separate screens with a thin handoff provider:** Keep `ModeSwitch`, `SelfTalkScreen`, and `AskScreen`. Avoid a unified `ChatScreen` and `useChat` coordinator so capture and Ask keep separate responsibilities.
 - **Alternatives considered:**
+  - *Unified Self-Talk/Ask ChatScreen with merged feed:* Requires chronological merging, client timestamps, dedupe, and a larger coordinator hook without being needed for the core reminder + follow-up goal.
+  - *Show reminder when leaving Self-Talk:* Delays feedback and fires on unrelated navigation. Post-save inline card is more direct and dismissible.
+  - *Dedicated ask-2 screen vs existing Ask tab:* Reusing Ask tab with a pending-context indicator avoids duplicating the Ask UI.
   - *Separate `POST /v1/memories/related` call vs combined `POST /v1/memories`:* A separate call keeps Save non-blocking and works better with async `worker` mode, but adds a round-trip and re-embeds the note in `inline` mode. Combined inline response is simpler for the primary `inline` deployment.
   - *Client-supplied raw text vs `memoryIds` on Ask:* Sending raw text avoids the new internal endpoint, but trusts client-provided content and bloats payloads. `memoryIds` keeps authorization and source-of-truth inside Memory Service.
-  - *Monolithic `useChat` vs composed `useChat`:* Putting everything in one hook would mix credits, capture, session summaries, and Context Card state. Composing existing hooks follows repo modularity guidelines.
 
 ### Verification and rollout
 
@@ -186,7 +210,7 @@ sequenceDiagram
   - Post-commit search failure still returns `201` with `relatedMemories: []`.
   - `POST /internal/v1/memories/by-ids` ignores unknown IDs and other users' IDs.
   - Long injected reflections are not truncated to 200 chars in the Ask prompt.
-  - Both web and mobile verify Cases 1–4, cancelling pending context, and active session actions (**Summarize & Close** / **Discard**).
+  - Both web and mobile verify Cases 1–4, cancelling pending context, normal tab switches without context, retry after failed Ask, and active session actions (**Summarize & Close** / **Discard**).
 
 ## Tasks
 
@@ -215,22 +239,24 @@ sequenceDiagram
 - [x] Update `buildSystemPrompt()` in `prompts.ts` to separate injected reference context from the user question and cap injected memory text at a dedicated budget (e.g., `2000` chars) instead of 200 chars.
 - [x] Verify with `ask-service` unit tests covering injected context on turn 1, fallback on missing/unauthorized IDs, long reflection preservation, citations feeding into `ask/end` summary `sourceReferences`, and normal `searchMemories()` on turn 2.
 
-### 002-4 Add `useChat` coordinator and context state in `packages/ui`
+### 002-4 Add pending-context handoff and capture context state in `packages/ui`
 
-- [ ] Create a focused `useChat` hook in `packages/ui/src/api/` that composes `useNoteCapture` and `useAskChat`.
-- [ ] Track a chronological in-session feed combining saved notes and current-session Ask turns (without modifying `useNoteCapture` or `useAskChat` responsibilities unnecessarily).
-- [ ] Track transient `contextCard` state (saved note ID + `relatedMemories`) and `pendingContextIds` state with helpers to **Ask about these**, dismiss the card, and cancel pending context.
-- [ ] Verify state transitions with unit tests for Cases 1–4, credit errors, and saving a note during an active Ask session.
+- [ ] Provision hook test infrastructure in `packages/ui`: add Vitest, jsdom, and `@testing-library/react` (check latest stable versions), configure `testEnvironment: 'jsdom'`, support TSX in the package tsconfig, and replace the placeholder `test` script with a real runner.
+- [ ] Extend `useNoteCapture` to send `includeContext: true` and return the created note (`id`, `createdAt`, `content`, `entryType`) plus `relatedMemories`. Keep existing return fields backward compatible.
+- [ ] Extend `useAskChat.sendMessage(text, options?: { memoryIds })` to forward non-empty `memoryIds` to `AskApiClient.sendMessage` and return `'sent' | 'insufficient_credits' | 'error'` (or `void` when ignored) so callers can clear pending context only after success.
+- [ ] Add `PendingAskContextProvider` and `usePendingAskContext` in `packages/ui/src/api/` exposing `pendingContextIds`, `setPendingContext`, and `clearPendingContext`. Do not persist pending context.
+- [ ] Export the new provider, types, and updated hook types from `packages/ui/src/index.ts` and run `pnpm build:packages`.
+- [ ] Verify with unit tests: `useNoteCapture` sends `includeContext` and returns related memories; `useAskChat` forwards/dedupes `memoryIds` and omits them when empty; pending context can be set and cancelled; context clears after a successful Ask and remains after request or insufficient-credit failure; Save and Ask credit errors are reported separately.
 
 ### 002-5 Update web and mobile clients
 
-- [ ] Replace `ModeSwitch`, `SelfTalkScreen`, and `AskScreen` with `ChatScreen` in both `apps/web` and `apps/mobile`.
-- [ ] Render distinct **Save** and **Ask** actions on the input bar, plus **Summarize & Close** and **Discard** when an Ask session is active.
-- [ ] Render the transient **Context Card** only when `relatedMemories.length > 0`, with **Ask about these** and dismiss controls.
-- [ ] Show a clear pending-context indicator with a cancel button when **Ask about these** focuses the input.
-- [ ] Verify Cases 1–4, empty-context hiding, credit error handling, and keyboard/scroll behavior on both web and mobile.
+- [ ] Keep `ModeSwitch`, `SelfTalkScreen`, and `AskScreen` in both `apps/web` and `apps/mobile`; wrap `AuthenticatedView` with `PendingAskContextProvider`.
+- [ ] In `SelfTalkScreen`, label the primary action **Save** and show an inline **Related Memories** card after a successful Save only when `relatedMemories.length > 0`. Hide it when empty or dismissed, and clear it on a new Save with no matches.
+- [ ] Wire **Ask about these** to set pending context to the deduplicated `[savedNoteId, ...shownMemoryIds]`, switch `mode` to `ask`, and focus the Ask input. Normal `ModeSwitch` changes must not attach context.
+- [ ] In `AskScreen`, rename **Save** to **Summarize & Close** and **Close** to **Discard**. Show a clear pending-context indicator with a cancel button, send `memoryIds` with the next Ask message, clear only after success, and retain on failure or insufficient credits.
+- [ ] Verify Cases 1–4, empty-context hiding, card dismissal, cancelling pending context, retry after failed Ask, credit error handling, and keyboard/focus/scroll behavior on both web and mobile.
 
 ### 002-6 Update documentation and run workspace checks
 
-- [ ] Update affected `README.md` files (root, `services/memory-service`, `services/ask-service`, `apps/web`, `apps/mobile`) to reflect the unified screen, new env vars, and API contract changes.
+- [ ] Update affected `README.md` files (root, `services/memory-service`, `services/ask-service`, `apps/web`, `apps/mobile`) to reflect the separate Self-Talk and Ask tabs, post-save Related Memories card, pending-context handoff, new env vars, and API contract changes.
 - [ ] Run `pnpm check`, `pnpm build`, `pnpm format:check`, and `pnpm --filter @second-memory/memory-service test:e2e`.
