@@ -57,6 +57,7 @@ See the [AWS architecture](docs/architecture/aws-architecture.md) for service bo
 ## Root Scripts
 
 - `pnpm dev` runs `turbo run dev --parallel` (excludes `worker-embeddings`; start it separately when needed)
+- `pnpm web:dev` runs the web app dev server only (`@second-memory/web`)
 - `pnpm build` runs `turbo run build`
 - `pnpm lint` runs `turbo run lint`
 - `pnpm test` runs `turbo run test`
@@ -77,9 +78,11 @@ pnpm --filter @second-memory/user-service dev
 pnpm --filter @second-memory/memory-service dev
 pnpm --filter @second-memory/ask-service dev
 
-pnpm --filter @second-memory/web dev
+pnpm web:dev # or pnpm --filter @second-memory/web dev; serves https://localhost:3000
 pnpm --filter @second-memory/mobile dev
 ```
+
+The web dev server uses HTTPS (`next dev --experimental-https`) so local requests to deployed AWS Lambda endpoints pass CORS. Allow `https://localhost:3000` in `CORS_ORIGINS` when calling deployed services from the local web app.
 
 Or run everything in parallel from the repo root (TypeScript apps only):
 

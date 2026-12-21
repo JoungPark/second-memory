@@ -2,21 +2,17 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-First, run the development server:
+Start the development server from the repository root or from `apps/web`:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm web:dev
+# or from apps/web
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The dev script runs `next dev --experimental-https`. Open [https://localhost:3000](https://localhost:3000) in your browser. Local development uses HTTPS because deployed AWS Lambda endpoints only allow HTTPS origins in `CORS_ORIGINS`; plain `http://localhost:3000` is rejected. Accept or trust the local development certificate when the browser prompts you.
 
-Copy `.env.example` to `.env.local` and configure Firebase and the backend URLs. `NEXT_PUBLIC_USER_API_URL` serves the daily Note and Ask balances and defaults to `http://localhost:3003`. For a deployed build, set it to the `PublicUserServiceUrl` stack output and include the deployed web origin in User Service's `CORS_ORIGINS`. [User Service setup](../../services/user-service/README.md)
+Copy `.env.example` to `.env.local` and configure Firebase and the backend URLs. `NEXT_PUBLIC_USER_API_URL` serves the daily Note and Ask balances and defaults to `http://localhost:3003`. For a deployed build, set it to the `PublicUserServiceUrl` stack output and include the deployed web origin in User Service's `CORS_ORIGINS`. When testing against deployed AWS services from localhost, allow `https://localhost:3000` in `CORS_ORIGINS`. [User Service setup](../../services/user-service/README.md)
 
 The signed-in header shows both credit balances and the next reset in your local time. You can retry an action directly after credits become available.
 
