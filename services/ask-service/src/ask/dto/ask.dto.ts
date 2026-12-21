@@ -1,6 +1,8 @@
 import { EntryType } from '@second-memory/shared-types';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsIn,
   IsISO8601,
   IsOptional,
@@ -42,6 +44,12 @@ export class AskMessageDto {
   @ValidateNested()
   @Type(() => AskFiltersDto)
   filters?: AskFiltersDto;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  memoryIds?: string[];
 }
 
 export class AskEndDto {

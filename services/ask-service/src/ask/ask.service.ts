@@ -67,17 +67,28 @@ export class AskService {
     onSave: () => void,
   ): Promise<AskMessageResponse> {
     const topK = Math.min(Math.max(request.topK ?? DEFAULT_TOP_K, 1), 50);
+    const injectedMemories = await this.resolveInjectedMemories(context, request.memoryIds);
+    const usingInjectedContext = injectedMemories !== null;
+    const memories =
+      injectedMemories ??
+      (
+        await this.memoryClient.searchMemories(context, {
+          query: request.message,
+          topK,
+          filters: request.filters,
+        })
+      ).results;
 
-    const searchResponse = await this.memoryClient.searchMemories(context, {
-      query: request.message,
-      topK,
-      filters: request.filters,
-    });
-
-    const confidence = this.computeConfidence(searchResponse.results);
-    const lowConfidenceFlag = confidence < this.confidenceThreshold;
-    const citations = this.buildCitations(searchResponse.results);
-    const messages = this.buildChatMessages(state.turns, request.message, searchResponse.results, lowConfidenceFlag);
+    const confidence = usingInjectedContext ? 1 : this.computeConfidence(memories);
+    const lowConfidenceFlag = usingInjectedContext ? false : confidence < this.confidenceThreshold;
+    const citations = this.buildCitations(memories);
+    const messages = this.buildChatMessages(
+      state.turns,
+      request.message,
+      memories,
+      lowConfidenceFlag,
+      usingInjectedContext,
+    );
 
     const completion = await this.llmService.chat(messages);
 
@@ -200,6 +211,23 @@ export class AskService {
     return [...references];
   }
 
+  private async resolveInjectedMemories(
+    context: RequestContext,
+    memoryIds: string[] | undefined,
+  ): Promise<SearchMemoryResult[] | null> {
+    const uniqueIds = [...new Set(memoryIds ?? [])];
+    if (uniqueIds.length === 0) {
+      return null;
+    }
+
+    const { memories } = await this.memoryClient.getMemoriesByIds(context, uniqueIds);
+    if (memories.length === 0) {
+      return null;
+    }
+
+    return memories.map((memory) => ({ ...memory, score: 1 }));
+  }
+
   private computeConfidence(results: SearchMemoryResult[]): number {
     if (results.length === 0) {
       return 0;
@@ -222,11 +250,12 @@ export class AskService {
     userMessage: string,
     memories: SearchMemoryResult[],
     lowConfidence: boolean,
+    injectedContext: boolean,
   ): ChatMessage[] {
     const messages: ChatMessage[] = [
       {
         role: 'system',
-        content: buildSystemPrompt({ memories, lowConfidence }),
+        content: buildSystemPrompt({ memories, lowConfidence, injectedContext }),
       },
     ];
 

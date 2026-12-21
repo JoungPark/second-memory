@@ -4,6 +4,7 @@ import type {
   AskEndResponse,
   CreateInternalMemoryRequest,
   CreateMemoryResponse,
+  FetchMemoriesByIdsResponse,
   RequestContext,
   SearchMemoriesRequest,
   SearchMemoriesResponse,
@@ -37,6 +38,10 @@ export class MemoryClientService {
 
   createInternalMemory(context: RequestContext, request: CreateInternalMemoryRequest): Promise<CreateMemoryResponse> {
     return this.post('/internal/v1/memories', request, context);
+  }
+
+  getMemoriesByIds(context: RequestContext, memoryIds: string[]): Promise<FetchMemoriesByIdsResponse> {
+    return this.post('/internal/v1/memories/by-ids', { memoryIds }, context);
   }
 
   async summaryBySession(context: RequestContext, sessionId: string): Promise<AskEndResponse | null> {

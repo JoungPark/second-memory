@@ -34,6 +34,7 @@ describe('AskService', () => {
   beforeEach(async () => {
     memoryClient = {
       searchMemories: jest.fn(),
+      getMemoriesByIds: jest.fn(),
       createInternalMemory: jest.fn(),
       summaryBySession: jest.fn().mockResolvedValue(null),
     } as unknown as jest.Mocked<MemoryClientService>;
@@ -179,6 +180,131 @@ describe('AskService', () => {
           content: 'Follow up question',
         }),
       ]),
+    );
+  });
+
+  it('uses user-injected memories on the first turn without running search', async () => {
+    const longContent = `I reflected at length about ${'my morning routine and what it means for my week. '.repeat(8)}`;
+    expect(longContent.length).toBeGreaterThan(200);
+    memoryClient.getMemoriesByIds.mockResolvedValue({
+      memories: [
+        {
+          id: 'memory-1',
+          entryType: 'self_talk',
+          content: longContent,
+          occurredAt: '2026-03-02T00:00:00.000Z',
+        },
+        {
+          id: 'memory-2',
+          entryType: 'note',
+          content: 'I want to run a marathon next year.',
+          occurredAt: '2026-03-01T00:00:00.000Z',
+        },
+      ],
+    });
+    llmService.chat.mockResolvedValue({ content: 'Grounded answer.' });
+
+    const response = await service.sendMessage(context, {
+      message: 'What did I notice?',
+      memoryIds: ['memory-1', 'memory-1', 'memory-2'],
+    });
+
+    expect(memoryClient.getMemoriesByIds).toHaveBeenCalledWith(context, ['memory-1', 'memory-2']);
+    expect(memoryClient.searchMemories).not.toHaveBeenCalled();
+    expect(response.confidence).toBe(1);
+    expect(response.lowConfidenceFlag).toBe(false);
+    expect(response.citations.map((citation) => citation.memoryId)).toEqual(['memory-1', 'memory-2']);
+    expect(response.citations[0]?.excerpt.length).toBeLessThanOrEqual(203);
+    expect(state.turns).toEqual([
+      { role: 'user', content: 'What did I notice?' },
+      { role: 'assistant', content: 'Grounded answer.', citedMemoryIds: ['memory-1', 'memory-2'] },
+    ]);
+    expect(JSON.stringify(state)).not.toContain('memoryIds');
+
+    const systemPrompt = llmService.chat.mock.calls[0]?.[0]?.[0]?.content ?? '';
+    expect(systemPrompt).toContain('User-selected reference memories:');
+    expect(systemPrompt).toContain('(self_talk, 2026-03-02)');
+    expect(systemPrompt).toContain(longContent.trim());
+  });
+
+  it('falls back to searchMemories when injected memory IDs do not resolve', async () => {
+    memoryClient.getMemoriesByIds.mockResolvedValue({ memories: [] });
+    memoryClient.searchMemories.mockResolvedValue({
+      results: [
+        {
+          id: 'memory-3',
+          entryType: 'note',
+          content: 'I visited Kyoto in spring.',
+          occurredAt: '2026-01-15T00:00:00.000Z',
+          score: 0.2,
+        },
+      ],
+    });
+    llmService.chat.mockResolvedValue({ content: 'Fallback answer.' });
+
+    const response = await service.sendMessage(context, {
+      message: 'Where did I travel?',
+      memoryIds: ['missing-1', 'missing-2'],
+    });
+
+    expect(memoryClient.getMemoriesByIds).toHaveBeenCalledWith(context, ['missing-1', 'missing-2']);
+    expect(memoryClient.searchMemories).toHaveBeenCalledWith(context, {
+      query: 'Where did I travel?',
+      topK: 5,
+      filters: undefined,
+    });
+    expect(response.confidence).toBe(0.2);
+    expect(response.lowConfidenceFlag).toBe(true);
+    expect(response.citations.map((citation) => citation.memoryId)).toEqual(['memory-3']);
+  });
+
+  it('uses normal search on follow-up turns without memoryIds', async () => {
+    state = {
+      ...session,
+      turns: [{ role: 'user', content: 'Earlier question' }],
+    };
+    memoryClient.searchMemories.mockResolvedValue({ results: [] });
+    llmService.chat.mockResolvedValue({ content: 'Follow-up answer.' });
+
+    await service.sendMessage(context, {
+      sessionId: 'session-1',
+      message: 'Follow up question',
+    });
+
+    expect(memoryClient.getMemoriesByIds).not.toHaveBeenCalled();
+    expect(memoryClient.searchMemories).toHaveBeenCalledWith(context, {
+      query: 'Follow up question',
+      topK: 5,
+      filters: undefined,
+    });
+  });
+
+  it('includes injected memory citations in ask/end source references', async () => {
+    memoryClient.getMemoriesByIds.mockResolvedValue({
+      memories: [
+        {
+          id: 'memory-1',
+          entryType: 'self_talk',
+          content: 'A reflection.',
+          occurredAt: '2026-03-02T00:00:00.000Z',
+        },
+      ],
+    });
+    llmService.chat
+      .mockResolvedValueOnce({ content: 'Answer referencing memory-1.' })
+      .mockResolvedValueOnce({ content: 'Conversation summary.' });
+    memoryClient.createInternalMemory.mockResolvedValue({
+      id: 'summary-1',
+      createdAt: '2026-03-03T00:00:00.000Z',
+    });
+
+    await service.sendMessage(context, { message: 'Tell me more.', memoryIds: ['memory-1'] });
+    const ended = await service.endSession(context, { sessionId: 'session-1' });
+
+    expect(ended.references).toEqual(['memory-1']);
+    expect(memoryClient.createInternalMemory).toHaveBeenCalledWith(
+      context,
+      expect.objectContaining({ sourceReferences: ['memory-1'] }),
     );
   });
 

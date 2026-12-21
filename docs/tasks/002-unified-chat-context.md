@@ -209,11 +209,11 @@ sequenceDiagram
 
 ### 002-3 Update Ask Service
 
-- [ ] Add `getMemoriesByIds(context, memoryIds)` to `MemoryClientService`.
-- [ ] Add optional `memoryIds?: string[]` validation to `AskMessageDto` (`ArrayMaxSize(10)`, `IsUUID('all', { each: true })`).
-- [ ] Update `AskService.reply()` to deduplicate and fetch `memoryIds` when provided, fall back to `searchMemories()` if none resolve, set `confidence: 1` / `lowConfidenceFlag: false` when injected memories are used, and populate `citations` from them.
-- [ ] Update `buildSystemPrompt()` in `prompts.ts` to separate injected reference context from the user question and cap injected memory text at a dedicated budget (e.g., `2000` chars) instead of 200 chars.
-- [ ] Verify with `ask-service` unit tests covering injected context on turn 1, fallback on missing/unauthorized IDs, long reflection preservation, citations feeding into `ask/end` summary `sourceReferences`, and normal `searchMemories()` on turn 2.
+- [x] Add `getMemoriesByIds(context, memoryIds)` to `MemoryClientService`.
+- [x] Add optional `memoryIds?: string[]` validation to `AskMessageDto` (`ArrayMaxSize(10)`, `IsUUID('all', { each: true })`).
+- [x] Update `AskService.reply()` to deduplicate and fetch `memoryIds` when provided, fall back to `searchMemories()` if none resolve, set `confidence: 1` / `lowConfidenceFlag: false` when injected memories are used, and populate `citations` from them.
+- [x] Update `buildSystemPrompt()` in `prompts.ts` to separate injected reference context from the user question and cap injected memory text at a dedicated budget (e.g., `2000` chars) instead of 200 chars.
+- [x] Verify with `ask-service` unit tests covering injected context on turn 1, fallback on missing/unauthorized IDs, long reflection preservation, citations feeding into `ask/end` summary `sourceReferences`, and normal `searchMemories()` on turn 2.
 
 ### 002-4 Add `useChat` coordinator and context state in `packages/ui`
 
