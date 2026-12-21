@@ -1,14 +1,6 @@
-import { useAskChat, type ChatMessage } from '@second-memory/ui';
+import { useAskChat, usePendingAskContext, type ChatMessage } from '@second-memory/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  FlatList,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { KeyboardAwareScreen } from '@/components/KeyboardAwareScreen';
@@ -24,16 +16,13 @@ function AssistantMessageMeta({ message }: { message: ChatMessage }) {
   return (
     <>
       {message.lowConfidenceFlag ? (
-        <Text style={styles.lowConfidenceText}>
-          Low confidence — answer may be incomplete
-        </Text>
+        <Text style={styles.lowConfidenceText}>Low confidence — answer may be incomplete</Text>
       ) : null}
       {citations.length > 0 ? (
         <View style={styles.citationsContainer}>
           {citations.map((citation) => (
             <Text key={citation.memoryId} style={styles.citationText}>
-              <Text style={styles.citationLabel}>{citation.entryType}</Text>{' '}
-              {citation.excerpt}
+              <Text style={styles.citationLabel}>{citation.entryType}</Text> {citation.excerpt}
             </Text>
           ))}
         </View>
@@ -56,29 +45,37 @@ export function AskScreen() {
     summaryText,
   } = useAskChat();
   const [text, setText] = useState('');
+  const { pendingContext, pendingContextIds, clearPendingContext } = usePendingAskContext();
   const listRef = useRef<FlatList<ChatMessage>>(null);
+  const inputRef = useRef<TextInput>(null);
   const insets = useSafeAreaInsets();
   const keyboardBottomInset = useKeyboardBottomInset();
-  const bottomPadding =
-    Platform.OS === 'android'
-      ? 16 + keyboardBottomInset
-      : Math.max(insets.bottom, 16);
+  const bottomPadding = Platform.OS === 'android' ? 16 + keyboardBottomInset : Math.max(insets.bottom, 16);
   const sessionActionsEnabled = hasConversation && !submitting && !saving;
   const isSummaryPhase = phase === 'summary';
 
-  const scrollToLatest = useCallback((animated = true) => {
-    if (messages.length === 0 && !isSummaryPhase) {
-      return;
-    }
+  const scrollToLatest = useCallback(
+    (animated = true) => {
+      if (messages.length === 0 && !isSummaryPhase) {
+        return;
+      }
 
-    requestAnimationFrame(() => {
-      listRef.current?.scrollToEnd({ animated });
-    });
-  }, [isSummaryPhase, messages.length]);
+      requestAnimationFrame(() => {
+        listRef.current?.scrollToEnd({ animated });
+      });
+    },
+    [isSummaryPhase, messages.length],
+  );
 
   useEffect(() => {
     scrollToLatest();
   }, [messages, scrollToLatest, summaryText]);
+
+  useEffect(() => {
+    if (pendingContextIds.length > 0) {
+      inputRef.current?.focus();
+    }
+  }, [pendingContextIds.length]);
 
   async function handleSend() {
     const trimmed = text.trim();
@@ -87,31 +84,64 @@ export function AskScreen() {
     }
 
     setText('');
-    if ((await sendMessage(trimmed)) === 'insufficient_credits') setText(text);
+    const result = await sendMessage(
+      trimmed,
+      pendingContextIds.length > 0 ? { memoryIds: pendingContextIds } : undefined,
+    );
+    if (result === 'sent') {
+      clearPendingContext();
+    } else if (result === 'insufficient_credits') {
+      setText(text);
+    }
   }
 
   return (
     <KeyboardAwareScreen>
       <View style={styles.messagesSection}>
+        {!isSummaryPhase && pendingContext.length > 0 ? (
+          <View style={styles.attachedContext}>
+            <View style={styles.attachedContextHeader}>
+              <Text style={styles.attachedContextTitle}>Attached memories</Text>
+              <Pressable onPress={clearPendingContext}>
+                <Text style={styles.attachedContextCancel}>Cancel</Text>
+              </Pressable>
+            </View>
+            <ScrollView style={styles.attachedContextScroll} keyboardShouldPersistTaps="handled">
+              {pendingContext.map((memory) => (
+                <View
+                  key={memory.id}
+                  style={[
+                    styles.attachedContextRow,
+                    memory.kind === 'new_message' && styles.attachedContextNewMessageRow,
+                  ]}
+                >
+                  <View style={styles.memoryMeta}>
+                    <Text style={styles.memoryDate}>{new Date(memory.occurredAt).toLocaleString()}</Text>
+                    <Text
+                      style={memory.kind === 'new_message' ? styles.attachedContextNewMessageLabel : styles.memoryType}
+                    >
+                      {memory.kind === 'new_message' ? 'Your message' : memory.entryType}
+                    </Text>
+                  </View>
+                  <Text style={styles.memoryContent}>{memory.content}</Text>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
         <FlatList
           ref={listRef}
           data={messages}
           keyExtractor={(item) => item.id}
           style={styles.messagesScroll}
           contentContainerStyle={
-            messages.length === 0 && !isSummaryPhase
-              ? styles.messagesEmpty
-              : styles.messagesContent
+            messages.length === 0 && !isSummaryPhase ? styles.messagesEmpty : styles.messagesContent
           }
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => scrollToLatest(false)}
           onLayout={() => scrollToLatest(false)}
           ListEmptyComponent={
-            !isSummaryPhase ? (
-              <Text style={styles.emptyText}>
-                Ask a question about your memories.
-              </Text>
-            ) : null
+            !isSummaryPhase ? <Text style={styles.emptyText}>Ask a question about your memories.</Text> : null
           }
           ListFooterComponent={
             isSummaryPhase && summaryText ? (
@@ -123,28 +153,11 @@ export function AskScreen() {
           }
           renderItem={({ item }) => (
             <View
-              style={[
-                styles.messageRow,
-                item.role === 'user'
-                  ? styles.messageRowUser
-                  : styles.messageRowAssistant,
-              ]}
+              style={[styles.messageRow, item.role === 'user' ? styles.messageRowUser : styles.messageRowAssistant]}
             >
-              <View
-                style={[
-                  styles.bubble,
-                  item.role === 'user'
-                    ? styles.bubbleUser
-                    : styles.bubbleAssistant,
-                ]}
-              >
+              <View style={[styles.bubble, item.role === 'user' ? styles.bubbleUser : styles.bubbleAssistant]}>
                 <Text
-                  style={[
-                    styles.bubbleText,
-                    item.role === 'user'
-                      ? styles.bubbleTextUser
-                      : styles.bubbleTextAssistant,
-                  ]}
+                  style={[styles.bubbleText, item.role === 'user' ? styles.bubbleTextUser : styles.bubbleTextAssistant]}
                 >
                   {item.content}
                 </Text>
@@ -159,53 +172,50 @@ export function AskScreen() {
         <View style={styles.actionRow}>
           {!isSummaryPhase ? (
             <Pressable
-              style={[
-                styles.actionButton,
-                !sessionActionsEnabled && styles.actionButtonDisabled,
-              ]}
+              style={[styles.actionButton, !sessionActionsEnabled && styles.actionButtonDisabled]}
               disabled={!sessionActionsEnabled}
               onPress={() => void saveSession()}
             >
-              <Text style={styles.actionButtonText}>
-                {saving ? 'Saving…' : 'Save'}
-              </Text>
+              <Text style={styles.actionButtonText}>{saving ? 'Saving…' : 'Summarize & Close'}</Text>
             </Pressable>
           ) : null}
           <Pressable
-            style={[
-              styles.actionButton,
-              !isSummaryPhase &&
-                !sessionActionsEnabled &&
-                styles.actionButtonDisabled,
-            ]}
+            style={[styles.actionButton, !isSummaryPhase && !sessionActionsEnabled && styles.actionButtonDisabled]}
             disabled={isSummaryPhase ? false : !sessionActionsEnabled}
             onPress={() => void closeSession()}
           >
-            <Text style={styles.actionButtonText}>Close</Text>
+            <Text style={styles.actionButtonText}>Discard</Text>
           </Pressable>
         </View>
         {!isSummaryPhase ? (
-          <View style={styles.inputRow}>
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              placeholder="Type a message…"
-              placeholderTextColor="#a1a1aa"
-              style={styles.input}
-              editable={!submitting && !saving}
-              onSubmitEditing={() => void handleSend()}
-              returnKeyType="send"
-            />
-            <Pressable
-              style={[styles.sendButton, (!text.trim() || submitting || saving) && styles.sendButtonDisabled]}
-              disabled={!text.trim() || submitting || saving}
-              onPress={() => void handleSend()}
-            >
-              <Text style={styles.sendButtonText}>{submitting ? 'Sending…' : 'Send'}</Text>
-            </Pressable>
-          </View>
+          <>
+            <View style={styles.inputRow}>
+              <TextInput
+                ref={inputRef}
+                value={text}
+                onChangeText={setText}
+                placeholder="Type a message…"
+                placeholderTextColor="#a1a1aa"
+                style={styles.input}
+                editable={!submitting && !saving}
+                onSubmitEditing={() => void handleSend()}
+                returnKeyType="send"
+              />
+              <Pressable
+                style={[styles.sendButton, (!text.trim() || submitting || saving) && styles.sendButtonDisabled]}
+                disabled={!text.trim() || submitting || saving}
+                onPress={() => void handleSend()}
+              >
+                <Text style={styles.sendButtonText}>{submitting ? 'Sending…' : 'Send'}</Text>
+              </Pressable>
+            </View>
+          </>
         ) : null}
-        {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
+        {error ? (
+          <Text accessibilityRole="alert" style={styles.errorText}>
+            {error}
+          </Text>
+        ) : null}
       </View>
     </KeyboardAwareScreen>
   );
@@ -227,6 +237,29 @@ const styles = StyleSheet.create({
   },
   messagesScroll: {
     flex: 1,
+  },
+  memoryMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
+  memoryDate: {
+    fontSize: 12,
+    color: '#71717a',
+  },
+  memoryType: {
+    fontSize: 12,
+    color: '#3f3f46',
+    backgroundColor: '#e4e4e7',
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    overflow: 'hidden',
+  },
+  memoryContent: {
+    fontSize: 14,
+    color: '#18181b',
   },
   messagesContent: {
     padding: 12,
@@ -340,6 +373,58 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#18181b',
+  },
+  attachedContext: {
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#fde68a',
+    backgroundColor: '#fffbeb',
+    padding: 12,
+    maxHeight: 200,
+  },
+  attachedContextHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  attachedContextTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#78350f',
+    textTransform: 'uppercase',
+  },
+  attachedContextCancel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#92400e',
+    textDecorationLine: 'underline',
+  },
+  attachedContextScroll: {
+    flexGrow: 0,
+  },
+  attachedContextRow: {
+    borderWidth: 1,
+    borderColor: '#fef3c7',
+    backgroundColor: '#ffffff',
+    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 4,
+    marginBottom: 8,
+  },
+  attachedContextNewMessageRow: {
+    borderColor: '#fcd34d',
+  },
+  attachedContextNewMessageLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#78350f',
+    backgroundColor: '#fde68a',
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    overflow: 'hidden',
   },
   inputRow: {
     flexDirection: 'row',

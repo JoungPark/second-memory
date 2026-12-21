@@ -1,29 +1,59 @@
 'use client';
 
+import type { EntryType } from '@second-memory/shared-types';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
+export interface PendingAskMemory {
+  id: string;
+  entryType: EntryType;
+  content: string;
+  occurredAt: string;
+  kind: 'memory' | 'new_message';
+}
+
 type PendingAskContextValue = {
+  pendingContext: PendingAskMemory[];
   pendingContextIds: string[];
-  setPendingContext: (memoryIds: string[]) => void;
+  setPendingContext: (memories: PendingAskMemory[]) => void;
   clearPendingContext: () => void;
 };
 
 const PendingAskContext = createContext<PendingAskContextValue | null>(null);
 
-export function PendingAskContextProvider({ children }: { children: ReactNode }) {
-  const [pendingContextIds, setPendingContextIds] = useState<string[]>([]);
+function dedupeMemories(memories: PendingAskMemory[]): PendingAskMemory[] {
+  const seen = new Set<string>();
+  const unique: PendingAskMemory[] = [];
 
-  const setPendingContext = useCallback((memoryIds: string[]) => {
-    setPendingContextIds([...new Set(memoryIds)]);
+  for (const memory of memories) {
+    if (seen.has(memory.id)) {
+      continue;
+    }
+    seen.add(memory.id);
+    unique.push(memory);
+  }
+
+  return unique;
+}
+
+export function PendingAskContextProvider({ children }: { children: ReactNode }) {
+  const [pendingContext, setPendingContextState] = useState<PendingAskMemory[]>([]);
+
+  const setPendingContext = useCallback((memories: PendingAskMemory[]) => {
+    setPendingContextState(dedupeMemories(memories));
   }, []);
 
   const clearPendingContext = useCallback(() => {
-    setPendingContextIds([]);
+    setPendingContextState([]);
   }, []);
 
   const value = useMemo(
-    () => ({ pendingContextIds, setPendingContext, clearPendingContext }),
-    [pendingContextIds, setPendingContext, clearPendingContext],
+    () => ({
+      pendingContext,
+      pendingContextIds: pendingContext.map((memory) => memory.id),
+      setPendingContext,
+      clearPendingContext,
+    }),
+    [clearPendingContext, pendingContext, setPendingContext],
   );
 
   return <PendingAskContext.Provider value={value}>{children}</PendingAskContext.Provider>;

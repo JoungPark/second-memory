@@ -5,7 +5,11 @@ export { AskApiProvider, useAskApi } from './api/AskApiProvider';
 export { CreditsProvider, useCredits } from './api/CreditsProvider';
 export { subscribeToBrowserFocus } from './api/subscribeToBrowserFocus';
 export { useAskChat, type AskChatPhase, type AskSendOptions, type AskSendResult } from './api/useAskChat';
-export { PendingAskContextProvider, usePendingAskContext } from './api/PendingAskContextProvider';
+export {
+  PendingAskContextProvider,
+  usePendingAskContext,
+  type PendingAskMemory,
+} from './api/PendingAskContextProvider';
 export { formatCreditReset } from './api/useCreditAction';
 export { useNoteCapture, type CapturedNote } from './api/useNoteCapture';
 export { useRecentMemories } from './api/useRecentMemories';

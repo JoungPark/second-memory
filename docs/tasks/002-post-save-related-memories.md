@@ -157,7 +157,7 @@ sequenceDiagram
   - Return citations for the loaded memories so `POST /v1/ask/end` automatically includes them in `sourceReferences`.
 - **Prompt framing & truncation:**
   - Clearly separate user-selected reference context from the user's new question in `buildSystemPrompt()`.
-  - Preserve the input order (e.g., newly saved note first, then related memories) and label each item with its date and entry type.
+  - Preserve the input order (e.g., older related memories first, then the newly saved note) and label each item with its date and entry type.
   - Do **not** apply the 200-character `truncateExcerpt()` to injected memories. Use a dedicated cap (e.g., `2000` chars per memory, keeping citations truncated to 200 chars).
 - **Multi-turn behavior:** Do **not** persist `memoryIds` in `SessionState`. This avoids changing session schema and respects DynamoDB's 384 KB payload cap. A message uses injected memories only when the client attaches context on that request; follow-up turns without `memoryIds` use conversation history plus normal `searchMemories()`.
 
@@ -167,10 +167,10 @@ sequenceDiagram
   - `useNoteCapture` sends `includeContext: true` and returns the created note (`id`, `createdAt`, `content`, `entryType`) plus `relatedMemories`, keeping existing return fields backward compatible.
   - `useAskChat.sendMessage(text, options?: { memoryIds })` accepts optional `memoryIds` and forwards them to `AskApiClient.sendMessage` only when non-empty. It returns a result status (`'sent' | 'insufficient_credits' | 'error'`) so callers know when to clear pending context.
   - `PendingAskContextProvider` / `usePendingAskContext` in `packages/ui/src/api/` stores `pendingContextIds` with `setPendingContext` and `clearPendingContext`. The context survives the Self-Talk → Ask tab switch and is not persisted.
-- **Related Memories card:** State is local to `SelfTalkScreen` and driven by the `createMemory` response. The card appears only when `relatedMemories.length > 0`. A card with no matches, a dismissed card, or a new Save with no matches clears it.
-- **Ask about these handoff:** Sets pending context to the deduplicated list `[savedNoteId, ...shownMemoryIds]`, switches the app mode to `ask`, and focuses the Ask input. Normal `ModeSwitch` changes do not set pending context.
+- **Related Memories card:** State is local to `SelfTalkScreen` and driven by the `createMemory` response. The card appears only when `relatedMemories.length > 0`; the newly saved note renders in a separate block directly above the Related Memories card. A card with no matches, a dismissed card, or a new Save with no matches clears it.
+- **Ask about these handoff:** Sets pending context to the deduplicated memories `[...relatedMemories (oldest first), savedNote]`, switches the app mode to `ask`, and focuses the Ask input. Normal `ModeSwitch` changes do not set pending context.
 - **Pending context lifecycle:**
-  - Show a pending-context indicator with a cancel control in `AskScreen` while `pendingContextIds` is non-empty.
+  - Show the attached memories at the top of the chat in `AskScreen` with a cancel control while pending context is non-empty. Label the last attached item as the user's new message (`kind: 'new_message'`) so it is not mistaken for a past memory.
   - Send `memoryIds` with the next Ask message and clear pending context only after a successful send.
   - Keep pending context after insufficient-credit or request failures so a retry reuses it.
   - Clear pending context on explicit cancel.
@@ -250,11 +250,11 @@ sequenceDiagram
 
 ### 002-5 Update web and mobile clients
 
-- [ ] Keep `ModeSwitch`, `SelfTalkScreen`, and `AskScreen` in both `apps/web` and `apps/mobile`; wrap `AuthenticatedView` with `PendingAskContextProvider`.
-- [ ] In `SelfTalkScreen`, label the primary action **Save** and show an inline **Related Memories** card after a successful Save only when `relatedMemories.length > 0`. Hide it when empty or dismissed, and clear it on a new Save with no matches.
-- [ ] Wire **Ask about these** to set pending context to the deduplicated `[savedNoteId, ...shownMemoryIds]`, switch `mode` to `ask`, and focus the Ask input. Normal `ModeSwitch` changes must not attach context.
-- [ ] In `AskScreen`, rename **Save** to **Summarize & Close** and **Close** to **Discard**. Show a clear pending-context indicator with a cancel button, send `memoryIds` with the next Ask message, clear only after success, and retain on failure or insufficient credits.
-- [ ] Verify Cases 1–4, empty-context hiding, card dismissal, cancelling pending context, retry after failed Ask, credit error handling, and keyboard/focus/scroll behavior on both web and mobile.
+- [x] Keep `ModeSwitch`, `SelfTalkScreen`, and `AskScreen` in both `apps/web` and `apps/mobile`; wrap `AuthenticatedView` with `PendingAskContextProvider`.
+- [x] In `SelfTalkScreen`, label the primary action **Save** and show an inline **Related Memories** card after a successful Save only when `relatedMemories.length > 0`. Hide it when empty or dismissed, and clear it on a new Save with no matches.
+- [x] Wire **Ask about these** to set pending context to the deduplicated `[savedNoteId, ...shownMemoryIds]`, switch `mode` to `ask`, and focus the Ask input. Normal `ModeSwitch` changes must not attach context.
+- [x] In `AskScreen`, rename **Save** to **Summarize & Close** and **Close** to **Discard**. Show a clear pending-context indicator with a cancel button, send `memoryIds` with the next Ask message, clear only after success, and retain on failure or insufficient credits.
+- [x] Verify Cases 1–4, empty-context hiding, card dismissal, cancelling pending context, retry after failed Ask, credit error handling, and keyboard/focus/scroll behavior on both web and mobile.
 
 ### 002-6 Update documentation and run workspace checks
 

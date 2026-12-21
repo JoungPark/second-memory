@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type AppMode, useAuth } from '@second-memory/ui';
+import { type AppMode, PendingAskContextProvider, useAuth } from '@second-memory/ui';
 import type { User } from 'firebase/auth';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -37,27 +37,31 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <Text style={styles.title}>Second Memory</Text>
-      <View style={styles.account}>
-        <View style={styles.header}>
-          <Text style={styles.userName}>{displayName}</Text>
-          <View style={styles.headerActions}>
-            <Pressable style={styles.headerButton} onPress={() => setScreen('settings')}>
-              <Text style={styles.headerButtonText}>Settings</Text>
-            </Pressable>
-            <Pressable style={styles.headerButton} onPress={() => void handleSignOut()}>
-              <Text style={styles.headerButtonText}>Sign out</Text>
-            </Pressable>
+    <PendingAskContextProvider>
+      <SafeAreaView style={styles.container}>
+        <Text style={styles.title}>Second Memory</Text>
+        <View style={styles.account}>
+          <View style={styles.header}>
+            <Text style={styles.userName}>{displayName}</Text>
+            <View style={styles.headerActions}>
+              <Pressable style={styles.headerButton} onPress={() => setScreen('settings')}>
+                <Text style={styles.headerButtonText}>Settings</Text>
+              </Pressable>
+              <Pressable style={styles.headerButton} onPress={() => void handleSignOut()}>
+                <Text style={styles.headerButtonText}>Sign out</Text>
+              </Pressable>
+            </View>
           </View>
+          <CreditsHeader />
         </View>
-        <CreditsHeader />
-      </View>
 
-      <ModeSwitch mode={mode} onModeChange={setMode} />
+        <ModeSwitch mode={mode} onModeChange={setMode} />
 
-      <View style={styles.content}>{mode === 'self-talk' ? <SelfTalkScreen /> : <AskScreen />}</View>
-    </SafeAreaView>
+        <View style={styles.content}>
+          {mode === 'self-talk' ? <SelfTalkScreen onAskAboutThese={() => setMode('ask')} /> : <AskScreen />}
+        </View>
+      </SafeAreaView>
+    </PendingAskContextProvider>
   );
 }
 

@@ -1,27 +1,64 @@
-import { useNoteCapture } from '@second-memory/ui';
-import {
-  ActivityIndicator,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { type CapturedNote, useNoteCapture, usePendingAskContext } from '@second-memory/ui';
+import { useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { KeyboardAwareScreen } from '@/components/KeyboardAwareScreen';
 import { useKeyboardBottomInset } from '@/lib/useKeyboardBottomInset';
 
-export function SelfTalkScreen() {
+type RelatedMemoriesCard = {
+  savedNote: CapturedNote;
+};
+
+export function SelfTalkScreen({ onAskAboutThese }: { onAskAboutThese: () => void }) {
   const { recent, text, setText, submitting, error, sendNote } = useNoteCapture();
+  const { setPendingContext } = usePendingAskContext();
+  const [relatedCard, setRelatedCard] = useState<RelatedMemoriesCard | null>(null);
   const insets = useSafeAreaInsets();
   const keyboardBottomInset = useKeyboardBottomInset();
-  const bottomPadding =
-    Platform.OS === 'android'
-      ? 16 + keyboardBottomInset
-      : Math.max(insets.bottom, 16);
+  const bottomPadding = Platform.OS === 'android' ? 16 + keyboardBottomInset : Math.max(insets.bottom, 16);
+
+  async function handleSave() {
+    const saved = await sendNote();
+    if (!saved) {
+      return;
+    }
+
+    if (saved.relatedMemories.length > 0) {
+      setRelatedCard({ savedNote: saved });
+    } else {
+      setRelatedCard(null);
+    }
+  }
+
+  function handleAskAboutThese() {
+    if (!relatedCard) {
+      return;
+    }
+
+    const relatedMemories = [...relatedCard.savedNote.relatedMemories]
+      .sort((left, right) => Date.parse(left.occurredAt) - Date.parse(right.occurredAt))
+      .map((memory) => ({
+        id: memory.id,
+        entryType: memory.entryType,
+        content: memory.content,
+        occurredAt: memory.occurredAt,
+        kind: 'memory' as const,
+      }));
+
+    setPendingContext([
+      ...relatedMemories,
+      {
+        id: relatedCard.savedNote.id,
+        entryType: relatedCard.savedNote.entryType,
+        content: relatedCard.savedNote.content,
+        occurredAt: relatedCard.savedNote.createdAt,
+        kind: 'new_message',
+      },
+    ]);
+    setRelatedCard(null);
+    onAskAboutThese();
+  }
 
   return (
     <KeyboardAwareScreen>
@@ -49,10 +86,7 @@ export function SelfTalkScreen() {
                 <View style={styles.paginationFooter}>
                   {recent.hasMore ? (
                     <Pressable
-                      style={[
-                        styles.loadOlderButton,
-                        recent.loadingMore && styles.loadOlderButtonDisabled,
-                      ]}
+                      style={[styles.loadOlderButton, recent.loadingMore && styles.loadOlderButtonDisabled]}
                       disabled={recent.loadingMore}
                       onPress={() => void recent.loadOlder()}
                     >
@@ -70,9 +104,7 @@ export function SelfTalkScreen() {
                   {recent.items.map((memory) => (
                     <View key={memory.id} style={styles.memoryRow}>
                       <View style={styles.memoryMeta}>
-                        <Text style={styles.memoryDate}>
-                          {new Date(memory.occurredAt).toLocaleString()}
-                        </Text>
+                        <Text style={styles.memoryDate}>{new Date(memory.occurredAt).toLocaleString()}</Text>
                         <Text style={styles.memoryType}>{memory.entryType}</Text>
                       </View>
                       <Text style={styles.memoryContent}>{memory.content}</Text>
@@ -81,6 +113,45 @@ export function SelfTalkScreen() {
                 </View>
               </ScrollView>
             )}
+          </View>
+        ) : null}
+
+        {relatedCard ? (
+          <View style={styles.relatedSection}>
+            <View style={styles.savedNoteRow}>
+              <View style={styles.memoryMeta}>
+                <Text style={styles.savedNoteLabel}>Saved</Text>
+                <Text style={styles.memoryDate}>{new Date(relatedCard.savedNote.createdAt).toLocaleString()}</Text>
+                <Text style={styles.memoryType}>{relatedCard.savedNote.entryType}</Text>
+              </View>
+              <Text style={styles.memoryContent}>{relatedCard.savedNote.content}</Text>
+            </View>
+            <View style={styles.relatedCard} accessibilityLabel="Related memories">
+              <View style={styles.relatedHeader}>
+                <Text style={styles.relatedTitle}>Related memories</Text>
+                <Pressable accessibilityLabel="Dismiss related memories" onPress={() => setRelatedCard(null)}>
+                  <Text style={styles.relatedDismiss}>Dismiss</Text>
+                </Pressable>
+              </View>
+              <ScrollView
+                style={styles.relatedScroll}
+                contentContainerStyle={styles.relatedList}
+                keyboardShouldPersistTaps="handled"
+              >
+                {relatedCard.savedNote.relatedMemories.map((memory) => (
+                  <View key={memory.id} style={styles.relatedRow}>
+                    <View style={styles.memoryMeta}>
+                      <Text style={styles.memoryDate}>{new Date(memory.occurredAt).toLocaleString()}</Text>
+                      <Text style={styles.memoryType}>{memory.entryType}</Text>
+                    </View>
+                    <Text style={styles.memoryContent}>{memory.content}</Text>
+                  </View>
+                ))}
+              </ScrollView>
+              <Pressable style={styles.askAboutButton} onPress={handleAskAboutThese}>
+                <Text style={styles.askAboutButtonText}>Ask about these</Text>
+              </Pressable>
+            </View>
           </View>
         ) : null}
       </View>
@@ -94,17 +165,21 @@ export function SelfTalkScreen() {
           multiline
           style={styles.input}
         />
-        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        {error ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
+          </Text>
+        ) : null}
         <View style={styles.actions}>
           <Pressable
             style={[styles.button, (!text.trim() || submitting) && styles.buttonDisabled]}
             disabled={!text.trim() || submitting}
-            onPress={() => void sendNote()}
+            onPress={() => void handleSave()}
           >
             {submitting ? (
               <ActivityIndicator size="small" color="#ffffff" />
             ) : (
-              <Text style={styles.buttonText}>Send</Text>
+              <Text style={styles.buttonText}>Save</Text>
             )}
           </Pressable>
         </View>
@@ -191,6 +266,76 @@ const styles = StyleSheet.create({
   memoryContent: {
     fontSize: 14,
     color: '#18181b',
+  },
+  relatedSection: {
+    gap: 8,
+  },
+  relatedCard: {
+    borderWidth: 1,
+    borderColor: '#fde68a',
+    backgroundColor: '#fffbeb',
+    borderRadius: 8,
+    padding: 12,
+    gap: 8,
+    maxHeight: 260,
+  },
+  relatedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  relatedTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#78350f',
+  },
+  relatedDismiss: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#92400e',
+    textDecorationLine: 'underline',
+  },
+  relatedScroll: {
+    flexGrow: 0,
+  },
+  relatedList: {
+    gap: 8,
+  },
+  relatedRow: {
+    borderWidth: 1,
+    borderColor: '#fef3c7',
+    backgroundColor: '#ffffff',
+    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 4,
+  },
+  savedNoteRow: {
+    borderWidth: 1,
+    borderColor: '#e4e4e7',
+    backgroundColor: '#ffffff',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 4,
+  },
+  savedNoteLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#3f3f46',
+  },
+  askAboutButton: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#78350f',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  askAboutButtonText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '600',
   },
   paginationFooter: {
     paddingBottom: 4,
