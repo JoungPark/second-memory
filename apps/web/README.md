@@ -1,4 +1,16 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+This is a [Next.js](https://nextjs.org) client for Second Memory.
+
+## Self-Talk, Ask, and Search flows
+
+- The signed-in app has three tabs: **Self-talk**, **Ask**, and **Search**.
+- **Self-Talk** keeps its existing flow: **Save** creates a `self_talk` memory with `includeContext: true` using one Note credit, shows the inline **Related Memories** card, and keeps recent memories with pagination. **Ask about these** hands related memories to Ask with pending context.
+- **Ask** keeps pending context, **Summarize & Close** (`POST /v1/ask/end`), and **Discard** (`POST /v1/ask/close`). Ask turns and pending context remain in-memory only.
+- **Search** submits explicitly with Enter or the **Search** button, disables and ignores blank submissions, and sends `{ query, topK: 20 }` through `useMemorySearch` to `POST /v1/memories/search`.
+- Search charges one Note (`capture`) credit before embedding. Successful searches, including zero results, keep the charge. Insufficient Note credits show an error with the reset time and refresh balances. Embedding-unavailable searches fall back to keyword matching and refund the Note credit.
+- Vector results below `MIN_SEARCH_SCORE` (default `0.35`) are excluded; keyword fallback scores are not filtered by the vector threshold. Results display content, date, entry type, and the raw match score (for example, `Score 0.82`) with no result actions.
+- Empty or cleared search input shows neutral guidance, hides prior results, and makes no request or charge. A completed search keeps the query in the input and shows a distinct no-results message naming the query when nothing matches.
+
+Shared hooks and providers live in `@second-memory/ui`; run their tests with `pnpm --filter @second-memory/ui test`.
 
 ## Getting Started
 

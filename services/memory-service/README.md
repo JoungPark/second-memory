@@ -41,7 +41,7 @@ Run `pnpm --filter @second-memory/memory-service test:e2e` from the repository r
 Swagger UI is available at `/docs` in the local and public Lambda Web profiles. Fetch `/docs-json` for the OpenAPI document. [Local Swagger UI](http://localhost:3001/docs)
 
 - Use **Authorize** with a Firebase ID token to call `/v1/memories`.
-- The public Lambda Web docs cover `/health` and `/v1/memories`. The standalone development profile also exposes the internal routes for trusted callers using `x-tenant-id` and `x-user-id` headers.
+- The public Lambda Web docs cover `/health`, `/v1/memories`, and `/v1/memories/search`. The standalone development profile also exposes the internal routes for trusted callers using `x-tenant-id` and `x-user-id` headers.
 - The AWS internal routes are described in the [internal Memory verification guide](../../infra/aws/README.md#verify-internal-memory).
 
 ## API
@@ -87,6 +87,46 @@ Response (`201`):
 ### `GET /v1/memories`
 
 List memories with optional filters (requires Firebase auth). Listing uses no credit.
+
+### `POST /v1/memories/search`
+
+Search memories by meaning with Firebase auth. Charges one Note credit (`capture` kind) before calling the embedding API.
+
+Request body (camelCase):
+
+```json
+{
+  "query": "feeling overwhelmed at work",
+  "topK": 20
+}
+```
+
+- `query` is required, trimmed, and must be 1–2000 characters.
+- `topK` is optional and must be an integer from 1 to 50; it defaults to `20`.
+- Filters and unknown fields are rejected with `400`.
+
+Response (`200`):
+
+```json
+{
+  "results": [
+    {
+      "id": "uuid",
+      "entryType": "self_talk",
+      "content": "...",
+      "occurredAt": "2026-12-19T06:00:00.000Z",
+      "score": 0.82
+    }
+  ]
+}
+```
+
+- Results include all entry types and are scoped to the caller's `tenantId` and `userId`.
+- Vector results below `MIN_SEARCH_SCORE` (default `0.35`) are excluded before `LIMIT`.
+- Successful searches keep the Note credit charge, including zero results and keyword fallback after a successful embedding call returned no vector matches.
+- When embedding is unavailable, the route refunds the Note credit and falls back to keyword matching. Keyword fallback scores are independent and are not filtered by `MIN_SEARCH_SCORE`.
+- Unexpected failures after charging but before returning results refund the credit.
+- Invalid or blank queries return `400` before charging. Insufficient Note credits return `429` with `INSUFFICIENT_CREDITS`, both balances, and the reset time without calling the embedding API. A missing credits client returns `503`.
 
 ### `POST /internal/v1/memories`
 

@@ -227,5 +227,5 @@ sequenceDiagram
 
 ### 003-7 Update documentation and run workspace checks
 
-- [ ] Update affected `README.md` files (root, `services/memory-service`, `apps/web`, `apps/mobile`) to describe the Search tab, public search route, `MIN_SEARCH_SCORE` filtering, keyword fallback, Note credit charging, refund behavior, and unchanged Self-Talk flow.
-- [ ] Run `pnpm check`, `pnpm build`, `pnpm format:check`, and `pnpm --filter @second-memory/memory-service test:e2e`.
+- [x] Update affected `README.md` files (root, `services/memory-service`, `apps/web`, `apps/mobile`) to describe the Search tab, public search route, `MIN_SEARCH_SCORE` filtering, keyword fallback, Note credit charging, refund behavior, and unchanged Self-Talk flow.
+- [x] Run `pnpm check`, `pnpm build`, `pnpm format:check`, and `pnpm --filter @second-memory/memory-service test:e2e`.
