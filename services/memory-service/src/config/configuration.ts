@@ -33,7 +33,7 @@ export default () => ({
     timeoutMs: process.env.AWS_LAMBDA_HTTP_ENDPOINT ? 15_000 : undefined,
   },
   search: {
-    minScore: parseFloat(process.env.MIN_SEARCH_SCORE ?? '0'),
+    minScore: parseFloat(process.env.MIN_SEARCH_SCORE ?? '0.35'),
     contextTopK: parseInt(process.env.CONTEXT_TOP_K ?? '5', 10),
     contextMinScore: parseFloat(process.env.CONTEXT_MIN_SCORE ?? '0.35'),
   },

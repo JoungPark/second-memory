@@ -23,7 +23,7 @@ Set these in `.env` (see `.env.example`):
 | Variable                 | Default  | Purpose                                                                              |
 | ------------------------ | -------- | ------------------------------------------------------------------------------------ |
 | `EMBEDDING_STORAGE_MODE` | `inline` | `inline` embeds synchronously; `worker` indexes asynchronously via BullMQ            |
-| `MIN_SEARCH_SCORE`       | `0`      | Minimum similarity for internal memory search                                        |
+| `MIN_SEARCH_SCORE`       | `0.35`   | Minimum cosine similarity for public and internal vector memory search               |
 | `CONTEXT_TOP_K`          | `5`      | Maximum related memories returned after a save with `includeContext: true`           |
 | `CONTEXT_MIN_SCORE`      | `0.35`   | Minimum similarity for post-save related memories (separate from `MIN_SEARCH_SCORE`) |
 
@@ -130,7 +130,7 @@ Read a saved summary by session ID. Requires the same account headers. Returns H
 
 ### `POST /internal/v1/memories/search`
 
-Search memories by vector similarity (requires `x-tenant-id` and `x-user-id` headers). Ask includes this work in the message charge.
+Search memories by vector similarity (requires `x-tenant-id` and `x-user-id` headers). Ask includes this work in the message charge. Results below `MIN_SEARCH_SCORE` (default `0.35`) are excluded; keyword fallback scores are not filtered by this vector threshold.
 
 ### `GET /health`
 

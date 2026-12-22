@@ -115,6 +115,17 @@ describe('MemoriesRepository search', () => {
     expect(serializedCall).toContain('3');
   });
 
+  it('uses the configured minimum score for vector search results', async () => {
+    minSearchScore = 0.35;
+    repository = await createModule();
+    prisma.$queryRaw.mockResolvedValue([]);
+
+    await repository.searchByVector(context, { query: 'unrelated', topK: 5 }, [1, 0, 0]);
+
+    const serializedCall = JSON.stringify(prisma.$queryRaw.mock.calls[0]);
+    expect(serializedCall).toContain('0.35');
+  });
+
   it('fetches owned memories by ids in requested order and omits missing ids', async () => {
     prisma.entry.findMany.mockResolvedValue([
       {
@@ -189,7 +200,7 @@ describe('MemoriesRepository search', () => {
     expect(prisma.entry.findMany).toHaveBeenCalled();
   });
 
-  it('excludes keyword results below the configured minimum score', async () => {
+  it('does not apply the vector minimum score to keyword fallback results', async () => {
     minSearchScore = 0.5;
     repository = await createModule();
     prisma.entry.findMany.mockResolvedValue([
@@ -206,7 +217,9 @@ describe('MemoriesRepository search', () => {
       topK: 5,
     });
 
-    expect(response.results).toEqual([]);
+    expect(response.results).toHaveLength(1);
+    expect(response.results[0]?.content).toBe('A short calm note');
+    expect(response.results[0]?.score).toBeLessThan(0.5);
   });
 });
 

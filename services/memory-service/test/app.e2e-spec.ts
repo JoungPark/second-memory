@@ -165,6 +165,7 @@ describe('MemoryService inline storage mode (e2e)', () => {
 
   beforeEach(async () => {
     process.env.EMBEDDING_STORAGE_MODE = 'inline';
+    process.env.MIN_SEARCH_SCORE = '0.35';
     await resetDatabase();
     testCredits.charge.mockClear();
     testCredits.refund.mockClear();
@@ -191,6 +192,7 @@ describe('MemoryService inline storage mode (e2e)', () => {
   afterEach(async () => {
     await app.close();
     delete process.env.EMBEDDING_STORAGE_MODE;
+    delete process.env.MIN_SEARCH_SCORE;
   });
 
   it('stores embeddings directly without writing outbox events', async () => {
@@ -622,6 +624,47 @@ describe('MemoryService inline storage mode (e2e)', () => {
     expect(response.body).toEqual({ results: [] });
     expect(testCredits.charge).toHaveBeenCalledWith(owner, 'capture');
     expect(testCredits.refund).not.toHaveBeenCalled();
+  });
+
+  it('filters vector results below MIN_SEARCH_SCORE for public and internal search', async () => {
+    const owner = createTestAccount('search-min-score');
+    const lowSimilarityVector = axisVector(0).map((_, index) =>
+      index === 0 ? 0.13 : index === 1 ? Math.sqrt(1 - 0.13 ** 2) : 0,
+    );
+    await seedMemory(owner, 'note', 'Unrelated content', axisVector(0));
+    jest.mocked(app.get(EmbeddingService).embedText).mockResolvedValue(lowSimilarityVector);
+
+    const publicResponse = await request(app.getHttpServer())
+      .post('/v1/memories/search')
+      .set('Authorization', 'Bearer search-min-score')
+      .send({ query: 'distant words', topK: 20 })
+      .expect(200);
+
+    expect(publicResponse.body).toEqual({ results: [] });
+    expect(testCredits.charge).toHaveBeenCalledWith(owner, 'capture');
+    expect(testCredits.refund).not.toHaveBeenCalled();
+
+    const internalModule = await Test.createTestingModule({
+      imports: [AppModule.forProfile('lambda-web-internal')],
+    })
+      .overrideProvider(EmbeddingService)
+      .useValue({ embedText: jest.fn().mockResolvedValue(lowSimilarityVector) })
+      .compile();
+    const internalApp = internalModule.createNestApplication();
+    configureHttp(internalApp, 'lambda-web-internal');
+    await internalApp.init();
+    try {
+      const internalResponse = await request(internalApp.getHttpServer())
+        .post('/internal/v1/memories/search')
+        .set('x-tenant-id', owner.tenantId)
+        .set('x-user-id', owner.userId)
+        .send({ query: 'distant words', topK: 20 })
+        .expect(201);
+
+      expect(internalResponse.body).toEqual({ results: [] });
+    } finally {
+      await internalApp.close();
+    }
   });
 
   it('refunds the Note credit when embedding is unavailable and returns keyword fallback results', async () => {

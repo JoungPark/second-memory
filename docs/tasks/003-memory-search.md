@@ -43,9 +43,10 @@ Semantic search lets users ask for memories by topic or concept and see the most
 - [ ] A zero-result search keeps the submitted query in the input and shows a distinct no-results state naming that query.
 - [ ] Search submits explicitly (Enter or Search button), not on every keystroke, and requests `topK: 20`. Blank submissions do nothing.
 - [ ] Results include all entry types and display content, date, entry type, and match score without result actions.
+- [ ] Vector search results below `MIN_SEARCH_SCORE` (default `0.35`) are excluded for both public and internal search. Keyword fallback results are not filtered by the vector threshold.
 - [ ] Each search consumes one Note credit before calling the embedding API. Blank UI submissions, invalid API requests, and insufficient credits do not consume a credit or call the embedding API.
 - [ ] Embedding-unavailable fallback to keyword search refunds the Note credit.
-- [ ] Ask Service search remains unchanged and is not charged a separate Note credit.
+- [ ] Ask Service search shares the Memory Service vector threshold and is not charged a separate Note credit.
 - [ ] Search never returns memories belonging to another tenant or user.
 
 ## Design document
@@ -137,11 +138,12 @@ sequenceDiagram
   - If embedding is unavailable, refund the charge and fall back to keyword search.
   - Unexpected failures after charging and before returning results refund the charge.
   - Missing/unavailable credits client returns `503`.
+- **Threshold:** Vector results with cosine similarity below `MIN_SEARCH_SCORE` (default `0.35`) are excluded in SQL before `LIMIT`. Public and internal search share this threshold; keyword fallback results are not filtered by the vector threshold.
 - **Scoping:** Every query filters by `tenantId` and `userId`.
 
-#### Existing internal search (unchanged)
+#### Existing internal search (shared vector threshold)
 
-`POST /internal/v1/memories/search` keeps its current behavior and does not charge credits. Ask Service charges through `ask_message`.
+`POST /internal/v1/memories/search` keeps its current charging behavior and does not charge credits. Ask Service charges through `ask_message`. Internal search shares the `MIN_SEARCH_SCORE` vector threshold and keyword fallback behavior with public search.
 
 ### Client state model (`packages/ui`)
 
@@ -162,6 +164,7 @@ sequenceDiagram
 - **Explicit submit over live search:** Each request costs one Note credit and an embedding call, so typing must not trigger searches.
 - **Single-purpose Search tab:** Search keeps one responsibility. The idle/guidance state and the no-results state are explicit and separate, and zero-result searches keep the submitted query visible with a clear next step.
 - **Fixed `topK: 20`, no pagination:** Vector search returns a bounded ranked list; 20 balances usefulness and response size within the service max of 50.
+- **Reuse `MIN_SEARCH_SCORE` with default `0.35`:** Vector search filters low-similarity matches for both public and internal search, matching Ask Service's confidence threshold. Keyword fallback uses a different score scale (query length ÷ content length), so it keeps its independent scoring and is not filtered by `MIN_SEARCH_SCORE`.
 - **Keyword fallback preserved:** Maintains current availability behavior when embeddings are unavailable, with a refund because no embedding call succeeded.
 
 ### Verification and rollout
@@ -172,6 +175,7 @@ sequenceDiagram
   2. Build shared packages and deploy `apps/web` and `apps/mobile`.
 - **Key checks:**
   - Search charges one Note credit and returns ranked results across all entry types.
+  - Vector results below `MIN_SEARCH_SCORE` (default `0.35`) are excluded for public and internal search, while keyword fallback results keep independent scoring.
   - Blank UI submissions, invalid request bodies, and insufficient credits make no embedding call and do not charge.
   - Embedding-unavailable keyword fallback refunds the credit.
   - Tenant/user isolation holds for public search.
@@ -208,7 +212,14 @@ sequenceDiagram
 - [x] Render `SearchScreen` from both `AuthenticatedView` components. Leave the related-memories card and Ask handoff in `SelfTalkScreen` unchanged.
 - [x] Verify search with results, distinct query-named zero-results state, empty/cleared query guidance and blank-submit no-op, insufficient Note credits with balance refresh, normal Ask flow, existing Self-Talk behavior, and keyboard/focus/scroll behavior on both web and mobile.
 
-### 003-5 Update documentation and run workspace checks
+### 003-5 Filter low-scoring vector search results
 
-- [ ] Update affected `README.md` files (root, `services/memory-service`, `apps/web`, `apps/mobile`) to describe the Search tab, public search route, Note credit charging, refund behavior, and unchanged Self-Talk flow.
+- [x] Change `MIN_SEARCH_SCORE` default from `0` to `0.35` in `configuration.ts` and `.env.example`, and use `0.35` as the repository fallback.
+- [x] Apply `MIN_SEARCH_SCORE` to vector search for both public and internal search, excluding results below the threshold before `LIMIT`.
+- [x] Keep keyword fallback scoring independent from `MIN_SEARCH_SCORE` so embedding-unavailable fallback matches are not dropped.
+- [x] Verify with unit and e2e tests: low-similarity vectors are filtered for public and internal search while keyword fallback results below the vector threshold remain available.
+
+### 003-6 Update documentation and run workspace checks
+
+- [ ] Update affected `README.md` files (root, `services/memory-service`, `apps/web`, `apps/mobile`) to describe the Search tab, public search route, `MIN_SEARCH_SCORE` filtering, keyword fallback, Note credit charging, refund behavior, and unchanged Self-Talk flow.
 - [ ] Run `pnpm check`, `pnpm build`, `pnpm format:check`, and `pnpm --filter @second-memory/memory-service test:e2e`.

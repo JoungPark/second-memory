@@ -44,15 +44,15 @@ export class MemoryWriteRejectedError extends Error {
 
 @Injectable()
 export class MemoriesRepository {
-  private readonly minSearchScore: number;
+  private readonly minVectorScore: number;
 
   constructor(
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
     private readonly entryEmbeddingStore: EntryEmbeddingStore,
   ) {
-    const configured = this.configService.get<number>('search.minScore', 0);
-    this.minSearchScore = Math.min(Math.max(configured, 0), 1);
+    const configured = this.configService.get<number>('search.minScore', 0.35);
+    this.minVectorScore = Math.min(Math.max(configured, 0), 1);
   }
 
   async create(
@@ -195,7 +195,7 @@ export class MemoriesRepository {
     const topK = Math.min(Math.max(request.topK ?? 5, 1), 50);
     const vectorLiteral = this.formatVectorLiteral(queryVector);
     const filterClauses = this.buildVectorFilterClauses(request);
-    const minScore = options.minScore === undefined ? this.minSearchScore : Math.min(Math.max(options.minScore, 0), 1);
+    const minScore = options.minScore === undefined ? this.minVectorScore : Math.min(Math.max(options.minScore, 0), 1);
     const exclusionClause = options.excludeEntryId
       ? Prisma.sql`AND e.id <> ${options.excludeEntryId}::uuid`
       : Prisma.empty;
@@ -288,7 +288,6 @@ export class MemoriesRepository {
         occurredAt: entry.occurredAt.toISOString(),
         score: this.scoreMemory(entry.content, normalizedQuery),
       }))
-      .filter((result) => result.score >= this.minSearchScore)
       .sort((left, right) => right.score - left.score)
       .slice(0, topK);
 

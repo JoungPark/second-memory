@@ -137,7 +137,9 @@ Note: the worker currently uses local `sentence-transformers/all-MiniLM-L6-v2` (
 
 Internal memory search (`POST /internal/v1/memories/search`) embeds the query and ranks entries by cosine similarity using pgvector. By default, memory-service uses **inline mode** with OpenAI (`text-embedding-3-small`, 1536 dims). Set `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, and `EMBEDDING_MODEL` in memory-service `.env`. If the embedding service is down or entries are not yet embedded, search falls back to keyword matching.
 
-Post-save related memories reuse the inline embedding vector and exclude the newly saved entry. Tune them with `CONTEXT_TOP_K` (default `5`) and `CONTEXT_MIN_SCORE` (default `0.35`, separate from `MIN_SEARCH_SCORE=0`). In `worker` mode no vector exists synchronously, so saves return `relatedMemories: []`.
+Post-save related memories reuse the inline embedding vector and exclude the newly saved entry. Tune them with `CONTEXT_TOP_K` (default `5`) and `CONTEXT_MIN_SCORE` (default `0.35`, separate from `MIN_SEARCH_SCORE=0.35`). In `worker` mode no vector exists synchronously, so saves return `relatedMemories: []`.
+
+Vector memory search applies `MIN_SEARCH_SCORE` (default `0.35`) to both public and internal search to exclude low-similarity matches. Keyword fallback matching keeps its own scoring and is not filtered by this vector threshold.
 
 ### Embedding storage modes
 
