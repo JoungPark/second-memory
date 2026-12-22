@@ -169,12 +169,13 @@ describe('Lambda Web HTTP profile', () => {
     const response = await http.get('/docs-json').expect(200).expect('Content-Type', /json/);
     const document = response.body as OpenAPIObject;
 
-    expect(Object.keys(document.paths).sort()).toEqual(['/health', '/v1/memories']);
+    expect(Object.keys(document.paths).sort()).toEqual(['/health', '/v1/memories', '/v1/memories/search']);
     expect(document.components?.securitySchemes).toEqual({
       firebase: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
     });
     expect(document.paths['/v1/memories']?.get?.security).toEqual([{ firebase: [] }]);
     expect(document.paths['/v1/memories']?.post?.security).toEqual([{ firebase: [] }]);
+    expect(document.paths['/v1/memories/search']?.post?.security).toEqual([{ firebase: [] }]);
   });
 });
 

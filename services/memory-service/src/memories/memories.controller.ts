@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { RequestContext } from '@second-memory/shared-types';
 import { ReqContext, UserServiceAuthGuard } from '@second-memory/nest-auth';
-import { CreateMemoryDto, ListMemoriesQueryDto } from './dto/memory.dto';
+import { CreateMemoryDto, ListMemoriesQueryDto, PublicSearchMemoriesDto } from './dto/memory.dto';
 import { MemoriesService } from './memories.service';
 
 @ApiTags('memories')
@@ -22,5 +22,15 @@ export class MemoriesController {
   @ApiOperation({ summary: 'List memories' })
   list(@ReqContext() context: RequestContext, @Query() query: ListMemoriesQueryDto) {
     return this.memoriesService.listMemories(context, query);
+  }
+
+  @Post('search')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Search memories' })
+  search(@ReqContext() context: RequestContext, @Body() body: PublicSearchMemoriesDto) {
+    return this.memoriesService.searchPublicMemories(context, {
+      query: body.query,
+      topK: body.topK ?? 20,
+    });
   }
 }

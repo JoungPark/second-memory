@@ -1,4 +1,4 @@
-import { Logger, ServiceUnavailableException } from '@nestjs/common';
+import { HttpException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CreditsClientService } from '@second-memory/nest-credits';
@@ -23,7 +23,7 @@ describe('MemoriesService', () => {
     userId: 'user-1',
   };
 
-  const createService = async (storageMode: 'worker' | 'inline') => {
+  const createService = async (storageMode: 'worker' | 'inline', options: { withCredits?: boolean } = {}) => {
     repository = {
       create: jest.fn(),
       findByIdempotencyKey: jest.fn(),
@@ -43,7 +43,7 @@ describe('MemoriesService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MemoriesService,
-        { provide: CreditsClientService, useValue: credits },
+        ...(options.withCredits === false ? [] : [{ provide: CreditsClientService, useValue: credits }]),
         {
           provide: MemoriesRepository,
           useValue: repository,
@@ -401,6 +401,7 @@ describe('MemoriesService', () => {
     expect(response.results).toHaveLength(1);
     expect(embeddingService.embedText).toHaveBeenCalledWith('travel plans');
     expect(repository.searchByKeyword).not.toHaveBeenCalled();
+    expect(credits.charge).not.toHaveBeenCalled();
   });
 
   it('falls back to keyword search when embedding API is unavailable', async () => {
@@ -459,6 +460,122 @@ describe('MemoriesService', () => {
     });
 
     expect(response.results).toEqual([]);
+    expect(embeddingService.embedText).not.toHaveBeenCalled();
+    expect(repository.searchByVector).not.toHaveBeenCalled();
+    expect(repository.searchByKeyword).not.toHaveBeenCalled();
+  });
+
+  it('charges one Note credit before embedding and keeps it on public search success', async () => {
+    service = await createService('inline');
+    embeddingService.embedText.mockResolvedValue([1, 0, 0]);
+    repository.searchByVector.mockResolvedValue([
+      {
+        id: 'memory-1',
+        entryType: 'note',
+        content: 'Trip to Kyoto',
+        occurredAt: '2026-08-11T00:00:00.000Z',
+        score: 0.92,
+      },
+    ]);
+
+    const response = await service.searchPublicMemories(context, { query: '  travel plans  ' });
+
+    expect(response.results).toHaveLength(1);
+    expect(credits.charge).toHaveBeenCalledTimes(1);
+    expect(credits.charge).toHaveBeenCalledWith(context, 'capture');
+    expect(credits.charge.mock.invocationCallOrder[0]).toBeLessThan(
+      embeddingService.embedText.mock.invocationCallOrder[0],
+    );
+    expect(embeddingService.embedText).toHaveBeenCalledWith('travel plans');
+    expect(repository.searchByVector).toHaveBeenCalledWith(context, { query: 'travel plans', topK: 20 }, [1, 0, 0]);
+    expect(credits.refund).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Note credit charged for public search zero results', async () => {
+    service = await createService('inline');
+    embeddingService.embedText.mockResolvedValue([1, 0, 0]);
+    repository.searchByVector.mockResolvedValue([]);
+    repository.searchByKeyword.mockResolvedValue({ results: [] });
+
+    const response = await service.searchPublicMemories(context, { query: 'missing memory', topK: 20 });
+
+    expect(response).toEqual({ results: [] });
+    expect(credits.charge).toHaveBeenCalledTimes(1);
+    expect(repository.searchByKeyword).toHaveBeenCalledWith(context, { query: 'missing memory', topK: 20 });
+    expect(credits.refund).not.toHaveBeenCalled();
+  });
+
+  it('refunds the Note credit when public search falls back because embedding is unavailable', async () => {
+    service = await createService('inline');
+    embeddingService.embedText.mockRejectedValue(new EmbeddingUnavailableError('Could not reach embedding API'));
+    repository.searchByKeyword.mockResolvedValue({
+      results: [
+        {
+          id: 'memory-3',
+          entryType: 'self_talk',
+          content: 'I felt calm today',
+          occurredAt: '2026-08-11T00:00:00.000Z',
+          score: 0.5,
+        },
+      ],
+    });
+
+    const response = await service.searchPublicMemories(context, { query: 'calm', topK: 20 });
+
+    expect(response.results).toHaveLength(1);
+    expect(credits.charge).toHaveBeenCalledWith(context, 'capture');
+    expect(credits.refund).toHaveBeenCalledWith(context, 'note-charge');
+    expect(repository.searchByVector).not.toHaveBeenCalled();
+    expect(repository.searchByKeyword).toHaveBeenCalled();
+  });
+
+  it('refunds the Note credit when public search fails unexpectedly after charging', async () => {
+    service = await createService('inline');
+    embeddingService.embedText.mockResolvedValue([1, 0, 0]);
+    repository.searchByVector.mockRejectedValue(new Error('Database unavailable'));
+
+    await expect(service.searchPublicMemories(context, { query: 'travel plans', topK: 20 })).rejects.toThrow(
+      'Database unavailable',
+    );
+
+    expect(credits.charge).toHaveBeenCalledWith(context, 'capture');
+    expect(credits.refund).toHaveBeenCalledWith(context, 'note-charge');
+  });
+
+  it('propagates insufficient credits without embedding or refunding', async () => {
+    service = await createService('inline');
+    const insufficientCredits = new HttpException({ code: 'INSUFFICIENT_CREDITS', creditType: 'note' }, 429);
+    credits.charge.mockRejectedValue(insufficientCredits);
+
+    await expect(service.searchPublicMemories(context, { query: 'travel plans', topK: 20 })).rejects.toBe(
+      insufficientCredits,
+    );
+
+    expect(embeddingService.embedText).not.toHaveBeenCalled();
+    expect(repository.searchByVector).not.toHaveBeenCalled();
+    expect(repository.searchByKeyword).not.toHaveBeenCalled();
+    expect(credits.refund).not.toHaveBeenCalled();
+  });
+
+  it('returns 503 for public search when the credits client is unavailable', async () => {
+    service = await createService('inline', { withCredits: false });
+
+    await expect(service.searchPublicMemories(context, { query: 'travel plans', topK: 20 })).rejects.toThrow(
+      ServiceUnavailableException,
+    );
+
+    expect(embeddingService.embedText).not.toHaveBeenCalled();
+    expect(repository.searchByVector).not.toHaveBeenCalled();
+    expect(repository.searchByKeyword).not.toHaveBeenCalled();
+  });
+
+  it('does not charge or embed public searches with blank queries', async () => {
+    service = await createService('inline');
+
+    const response = await service.searchPublicMemories(context, { query: '   ', topK: 20 });
+
+    expect(response.results).toEqual([]);
+    expect(credits.charge).not.toHaveBeenCalled();
     expect(embeddingService.embedText).not.toHaveBeenCalled();
     expect(repository.searchByVector).not.toHaveBeenCalled();
     expect(repository.searchByKeyword).not.toHaveBeenCalled();

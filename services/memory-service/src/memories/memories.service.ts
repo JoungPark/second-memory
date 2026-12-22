@@ -119,18 +119,55 @@ export class MemoriesService {
   }
 
   async searchMemories(context: RequestContext, request: SearchMemoriesRequest): Promise<SearchMemoriesResponse> {
+    const { response } = await this.executeSearch(context, request);
+    return response;
+  }
+
+  async searchPublicMemories(context: RequestContext, request: SearchMemoriesRequest): Promise<SearchMemoriesResponse> {
+    if (!request.query.trim()) {
+      return { results: [] };
+    }
+    if (!this.credits) throw new ServiceUnavailableException('Credits unavailable');
+
+    const searchRequest: SearchMemoriesRequest = {
+      query: request.query.trim(),
+      topK: request.topK ?? 20,
+    };
+    const chargeId = await this.credits.charge(context, 'capture');
+    let result: { response: SearchMemoriesResponse; embeddingUnavailable: boolean };
+
+    try {
+      result = await this.executeSearch(context, searchRequest);
+    } catch (error) {
+      await this.credits.refund(context, chargeId);
+      throw error;
+    }
+
+    if (result.embeddingUnavailable) {
+      await this.credits.refund(context, chargeId);
+    }
+
+    return result.response;
+  }
+
+  private async executeSearch(
+    context: RequestContext,
+    request: SearchMemoriesRequest,
+  ): Promise<{ response: SearchMemoriesResponse; embeddingUnavailable: boolean }> {
     const normalizedQuery = request.query.trim();
 
     if (!normalizedQuery) {
-      return { results: [] };
+      return { response: { results: [] }, embeddingUnavailable: false };
     }
 
     let queryVector: number[] | undefined;
+    let embeddingUnavailable = false;
 
     try {
       queryVector = await this.embeddingService.embedText(normalizedQuery);
     } catch (error) {
       if (error instanceof EmbeddingUnavailableError) {
+        embeddingUnavailable = true;
         this.logger.warn(
           JSON.stringify({
             event: 'memory_search_fallback',
@@ -149,7 +186,7 @@ export class MemoriesService {
       const vectorResults = await this.repository.searchByVector(context, request, queryVector);
 
       if (vectorResults.length > 0) {
-        return { results: vectorResults };
+        return { response: { results: vectorResults }, embeddingUnavailable: false };
       }
 
       this.logger.warn(
@@ -162,7 +199,7 @@ export class MemoriesService {
       );
     }
 
-    return this.repository.searchByKeyword(context, request);
+    return { response: await this.repository.searchByKeyword(context, request), embeddingUnavailable };
   }
 
   private async findExisting(context: RequestContext, key?: string) {

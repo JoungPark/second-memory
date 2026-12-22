@@ -182,11 +182,11 @@ sequenceDiagram
 
 ### 003-1 Add public semantic search endpoint to Memory Service
 
-- [ ] Add request DTO for `POST /v1/memories/search` with `query` (1–2000 chars) and optional `topK` (integer 1–50), no filters, rejecting unknown fields.
-- [ ] Add authenticated `POST /v1/memories/search` controller route using `UserServiceAuthGuard`, defaulting `topK` to `20`.
-- [ ] Add a public search service method that charges one Note credit (`capture` kind) before embedding, refunds on embedding-unavailable keyword fallback or unexpected failure before returning results, keeps the charge on success/zero results, and handles missing credits client with `503`.
-- [ ] Keep `POST /internal/v1/memories/search` behavior and charging unchanged.
-- [ ] Verify with unit and e2e tests: auth, validation, charge/refund paths, 429 insufficient credits, embedding failure fallback, zero results, `topK`, all entry types, and cross-tenant/user isolation.
+- [x] Add request DTO for `POST /v1/memories/search` with `query` (1–2000 chars) and optional `topK` (integer 1–50), no filters, rejecting unknown fields.
+- [x] Add authenticated `POST /v1/memories/search` controller route using `UserServiceAuthGuard`, defaulting `topK` to `20`.
+- [x] Add a public search service method that charges one Note credit (`capture` kind) before embedding, refunds on embedding-unavailable keyword fallback or unexpected failure before returning results, keeps the charge on success/zero results, and handles missing credits client with `503`.
+- [x] Keep `POST /internal/v1/memories/search` behavior and charging unchanged.
+- [x] Verify with unit and e2e tests: auth, validation, charge/refund paths, 429 insufficient credits, embedding failure fallback, zero results, `topK`, all entry types, and cross-tenant/user isolation.
 
 ### 003-2 Add SDK search method
 

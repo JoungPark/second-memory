@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { HttpException, INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { IdentityClientService } from '@second-memory/nest-auth';
 import { CreditsClientService } from '@second-memory/nest-credits';
@@ -141,9 +141,33 @@ describe('MemoryService inline storage mode (e2e)', () => {
   const axisVector = (axis: number) => Array.from({ length: 1536 }, (_, index) => (index === axis ? 1 : 0));
   const inlineVector = axisVector(0);
 
+  const seedMemory = async (
+    account: { tenantId: string; userId: string },
+    entryType: 'note' | 'self_talk' | 'conversation_summary',
+    content: string,
+    vector: number[] = inlineVector,
+  ) => {
+    const entry = await prisma.entry.create({
+      data: {
+        ...account,
+        entryType,
+        content,
+        occurredAt: new Date('2026-08-11T00:00:00.000Z'),
+      },
+    });
+    const vectorLiteral = `[${vector.join(',')}]`;
+    await prisma.$executeRaw`
+      INSERT INTO entry_embeddings (entry_id, embedding, model, embedded_at)
+      VALUES (${entry.id}::uuid, ${vectorLiteral}::vector, 'test-model', NOW())
+    `;
+    return entry;
+  };
+
   beforeEach(async () => {
     process.env.EMBEDDING_STORAGE_MODE = 'inline';
     await resetDatabase();
+    testCredits.charge.mockClear();
+    testCredits.refund.mockClear();
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule.forProfile('lambda-web')],
@@ -161,6 +185,7 @@ describe('MemoryService inline storage mode (e2e)', () => {
     app = moduleFixture.createNestApplication();
     configureHttp(app, 'lambda-web');
     await app.init();
+    jest.mocked(app.get(EmbeddingService).embedText).mockClear();
   });
 
   afterEach(async () => {
@@ -426,6 +451,8 @@ describe('MemoryService inline storage mode (e2e)', () => {
         .expect(200, { items: [] });
     }
 
+    testCredits.charge.mockClear();
+    testCredits.refund.mockClear();
     const internalModule = await Test.createTestingModule({
       imports: [AppModule.forProfile('lambda-web-internal')],
     })
@@ -465,9 +492,201 @@ describe('MemoryService inline storage mode (e2e)', () => {
           .send({ sessionId });
       await lookup(owner).expect(200, { summary: { summaryId: summary.body.id, summaryText, references: [] } });
       for (const account of otherAccounts) await lookup(account).expect(200, { summary: null });
+      expect(testCredits.charge).not.toHaveBeenCalled();
+      expect(testCredits.refund).not.toHaveBeenCalled();
     } finally {
       await internalApp.close();
     }
+  });
+
+  it('rejects unauthenticated public search requests without charging or embedding', async () => {
+    await request(app.getHttpServer()).post('/v1/memories/search').send({ query: 'travel plans' }).expect(401);
+    await request(app.getHttpServer())
+      .post('/v1/memories/search')
+      .set('Authorization', 'Bearer unknown-firebase-user')
+      .send({ query: 'travel plans' })
+      .expect(401);
+
+    expect(testCredits.charge).not.toHaveBeenCalled();
+    expect(testCredits.refund).not.toHaveBeenCalled();
+    expect(jest.mocked(app.get(EmbeddingService).embedText)).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid public search payloads before charging or embedding', async () => {
+    const token = 'firebase-search-validation';
+    createTestAccount(token);
+    const invalidPayloads = [
+      {},
+      { query: '' },
+      { query: '   ' },
+      { query: 123 },
+      { query: 'a'.repeat(2001) },
+      { query: 'valid', topK: 0 },
+      { query: 'valid', topK: 51 },
+      { query: 'valid', topK: 1.5 },
+      { query: 'valid', topK: '5' },
+      { query: 'valid', filters: { entryType: 'note' } },
+      { query: 'valid', extra: true },
+    ];
+
+    for (const payload of invalidPayloads) {
+      await request(app.getHttpServer())
+        .post('/v1/memories/search')
+        .set('Authorization', `Bearer ${token}`)
+        .send(payload)
+        .expect(400);
+    }
+
+    expect(testCredits.charge).not.toHaveBeenCalled();
+    expect(testCredits.refund).not.toHaveBeenCalled();
+    expect(jest.mocked(app.get(EmbeddingService).embedText)).not.toHaveBeenCalled();
+  });
+
+  it('charges one Note credit per public search and returns only the caller memories across all entry types', async () => {
+    const owner = createTestAccount('search-owner');
+    const otherTenant = createTestAccount('search-other-tenant');
+    const sameTenantOtherUser = createTestAccount('search-same-tenant', owner.tenantId);
+    const note = await seedMemory(owner, 'note', 'Trip to Kyoto');
+    const reflection = await seedMemory(owner, 'self_talk', 'I felt calm on the train to Kyoto');
+    const summary = await seedMemory(owner, 'conversation_summary', 'Summary about the Kyoto travel plan');
+    const foreignTenant = await seedMemory(otherTenant, 'self_talk', 'Other tenant Kyoto memory');
+    const foreignUser = await seedMemory(sameTenantOtherUser, 'self_talk', 'Other user Kyoto memory');
+
+    const response = await request(app.getHttpServer())
+      .post('/v1/memories/search')
+      .set('Authorization', 'Bearer search-owner')
+      .send({ query: 'Kyoto travel' })
+      .expect(200);
+
+    expect(response.body.results).toHaveLength(3);
+    expect(response.body.results.map((result: { id: string }) => result.id).sort()).toEqual(
+      [note.id, reflection.id, summary.id].sort(),
+    );
+    expect(response.body.results).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: note.id, entryType: 'note', content: 'Trip to Kyoto' }),
+        expect.objectContaining({
+          id: reflection.id,
+          entryType: 'self_talk',
+          content: 'I felt calm on the train to Kyoto',
+        }),
+        expect.objectContaining({
+          id: summary.id,
+          entryType: 'conversation_summary',
+          content: 'Summary about the Kyoto travel plan',
+        }),
+      ]),
+    );
+    expect(testCredits.charge).toHaveBeenCalledTimes(1);
+    expect(testCredits.charge).toHaveBeenCalledWith(owner, 'capture');
+    expect(testCredits.refund).not.toHaveBeenCalled();
+    expect(jest.mocked(app.get(EmbeddingService).embedText)).toHaveBeenCalledWith('Kyoto travel');
+
+    const limited = await request(app.getHttpServer())
+      .post('/v1/memories/search')
+      .set('Authorization', 'Bearer search-owner')
+      .send({ query: 'Kyoto travel', topK: 1 })
+      .expect(200);
+
+    expect(limited.body.results).toHaveLength(1);
+    expect(testCredits.charge).toHaveBeenCalledTimes(2);
+
+    const otherTenantResponse = await request(app.getHttpServer())
+      .post('/v1/memories/search')
+      .set('Authorization', 'Bearer search-other-tenant')
+      .send({ query: 'Kyoto travel' })
+      .expect(200);
+    expect(otherTenantResponse.body.results.map((result: { id: string }) => result.id)).toEqual([foreignTenant.id]);
+
+    const sameTenantResponse = await request(app.getHttpServer())
+      .post('/v1/memories/search')
+      .set('Authorization', 'Bearer search-same-tenant')
+      .send({ query: 'Kyoto travel' })
+      .expect(200);
+    expect(sameTenantResponse.body.results.map((result: { id: string }) => result.id)).toEqual([foreignUser.id]);
+  });
+
+  it('keeps the Note credit when a public search returns zero results', async () => {
+    const owner = createTestAccount('search-zero-results');
+    const storedVector = axisVector(0);
+    const oppositeVector = storedVector.map((value) => -value);
+    await seedMemory(owner, 'note', 'Trip to Kyoto', storedVector);
+    jest.mocked(app.get(EmbeddingService).embedText).mockResolvedValue(oppositeVector);
+
+    const response = await request(app.getHttpServer())
+      .post('/v1/memories/search')
+      .set('Authorization', 'Bearer search-zero-results')
+      .send({ query: 'unmatched phrase', topK: 20 })
+      .expect(200);
+
+    expect(response.body).toEqual({ results: [] });
+    expect(testCredits.charge).toHaveBeenCalledWith(owner, 'capture');
+    expect(testCredits.refund).not.toHaveBeenCalled();
+  });
+
+  it('refunds the Note credit when embedding is unavailable and returns keyword fallback results', async () => {
+    const owner = createTestAccount('search-embedding-fallback');
+    await seedMemory(owner, 'note', 'I felt calm today', axisVector(0));
+    jest
+      .mocked(app.get(EmbeddingService).embedText)
+      .mockRejectedValueOnce(new EmbeddingUnavailableError('Provider unavailable'));
+
+    const response = await request(app.getHttpServer())
+      .post('/v1/memories/search')
+      .set('Authorization', 'Bearer search-embedding-fallback')
+      .send({ query: 'calm', topK: 20 })
+      .expect(200);
+
+    expect(response.body.results).toEqual([
+      expect.objectContaining({
+        id: expect.any(String),
+        entryType: 'note',
+        content: 'I felt calm today',
+      }),
+    ]);
+    expect(testCredits.charge).toHaveBeenCalledWith(owner, 'capture');
+    expect(testCredits.refund).toHaveBeenCalledWith(owner, 'note-charge');
+  });
+
+  it('refunds the Note credit when public search fails unexpectedly after charging', async () => {
+    const owner = createTestAccount('search-unexpected-failure');
+    await seedMemory(owner, 'note', 'Trip to Kyoto', axisVector(0));
+    jest.mocked(app.get(EmbeddingService).embedText).mockResolvedValue(axisVector(0));
+    const searchSpy = jest
+      .spyOn(app.get(MemoriesRepository), 'searchByVector')
+      .mockRejectedValueOnce(new Error('Search unavailable'));
+
+    await request(app.getHttpServer())
+      .post('/v1/memories/search')
+      .set('Authorization', 'Bearer search-unexpected-failure')
+      .send({ query: 'Kyoto', topK: 20 })
+      .expect(500);
+
+    expect(searchSpy).toHaveBeenCalledTimes(1);
+    expect(testCredits.charge).toHaveBeenCalledWith(owner, 'capture');
+    expect(testCredits.refund).toHaveBeenCalledWith(owner, 'note-charge');
+  });
+
+  it('returns 429 for insufficient Note credits without calling the embedding API', async () => {
+    createTestAccount('search-insufficient-credits');
+    const insufficientCredits = {
+      code: 'INSUFFICIENT_CREDITS',
+      creditType: 'note',
+      noteRemaining: 0,
+      askRemaining: 3,
+      resetsAt: '2026-12-23T00:00:00.000Z',
+    };
+    testCredits.charge.mockRejectedValueOnce(new HttpException(insufficientCredits, 429));
+
+    const response = await request(app.getHttpServer())
+      .post('/v1/memories/search')
+      .set('Authorization', 'Bearer search-insufficient-credits')
+      .send({ query: 'Kyoto', topK: 20 })
+      .expect(429);
+
+    expect(response.body).toEqual(insufficientCredits);
+    expect(jest.mocked(app.get(EmbeddingService).embedText)).not.toHaveBeenCalled();
+    expect(testCredits.refund).not.toHaveBeenCalled();
   });
 
   it('returns 503 without writing an entry when embeddings are unavailable', async () => {
