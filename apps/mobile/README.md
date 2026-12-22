@@ -76,6 +76,7 @@ The mobile client mirrors the web flows using shared hooks from `@second-memory/
 - Search charges one Note (`capture`) credit before embedding. Successful searches, including zero results, keep the charge. Insufficient Note credits show an error with the reset time and refresh balances. Embedding-unavailable searches fall back to keyword matching and refund the Note credit.
 - Vector results below `MIN_SEARCH_SCORE` (default `0.35`) are excluded; keyword fallback scores are not filtered by the vector threshold. Results display content, date, entry type, and the raw match score (for example, `Score 0.82`) with no result actions.
 - Empty or cleared search input shows neutral guidance, hides prior results, and makes no request or charge. A completed search keeps the query in the input and shows a distinct no-results message naming the query when nothing matches.
+- Switching tabs or opening Settings keeps each tab's contents in memory for the session. Restarting the app clears them.
 
 `AuthenticatedView` wraps the signed-in main screen with `PendingAskContextProvider`. Run shared hook tests with `pnpm --filter @second-memory/ui test`.
 

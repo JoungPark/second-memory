@@ -106,6 +106,7 @@ Both clients keep **Self-Talk**, **Ask**, and **Search** as separate tabs.
 - **Search** submits explicitly (Enter or **Search** button) with `topK: 20`; blank submissions are disabled and ignored. Empty or cleared queries show neutral guidance and make no request or charge. A completed search keeps the query in the input and shows a distinct no-results message naming the query when nothing matches.
 - Each search charges one Note (`capture`) credit before embedding, then calls `POST /v1/memories/search`. Successful searches, including zero results, keep the charge. Insufficient Note credits show an error with the reset time and refresh balances. If embeddings are unavailable, search falls back to keyword matching and refunds the Note credit.
 - Search result cards show content, date, entry type, and the raw match score (for example, `Score 0.82`) with no result actions. Vector results below `MIN_SEARCH_SCORE` (default `0.35`) are excluded. Keyword fallback keeps its own scoring and is not filtered by the vector threshold. Ask's internal search shares the same vector threshold.
+- Switching tabs or opening Settings keeps the current Self-Talk, Ask, and Search contents in memory for the session. Reloading the page or restarting the app clears them.
 
 ### Optional: embedding worker (async BullMQ mode)
 

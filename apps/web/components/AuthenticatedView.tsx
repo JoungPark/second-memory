@@ -22,13 +22,9 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
   const [mode, setMode] = useState<AppMode>('self-talk');
   const displayName = user.displayName ?? user.email ?? 'User';
 
-  if (screen === 'settings') {
-    return <SettingsScreen user={user} onBack={() => setScreen('main')} />;
-  }
-
   return (
     <PendingAskContextProvider>
-      <div className="flex flex-col gap-6">
+      <div hidden={screen !== 'main'} className={screen === 'main' ? 'flex flex-col gap-6' : 'hidden'}>
         <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm font-medium text-zinc-900">{displayName}</p>
@@ -53,14 +49,17 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
 
         <ModeSwitch mode={mode} onModeChange={setMode} />
 
-        {mode === 'self-talk' ? (
+        <div hidden={mode !== 'self-talk'} className={mode === 'self-talk' ? undefined : 'hidden'}>
           <SelfTalkScreen onAskAboutThese={() => setMode('ask')} />
-        ) : mode === 'ask' ? (
+        </div>
+        <div hidden={mode !== 'ask'} className={mode === 'ask' ? undefined : 'hidden'}>
           <AskScreen />
-        ) : (
+        </div>
+        <div hidden={mode !== 'search'} className={mode === 'search' ? undefined : 'hidden'}>
           <SearchScreen />
-        )}
+        </div>
       </div>
+      {screen === 'settings' ? <SettingsScreen user={user} onBack={() => setScreen('main')} /> : null}
     </PendingAskContextProvider>
   );
 }

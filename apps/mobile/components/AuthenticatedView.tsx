@@ -28,17 +28,15 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
     await signOutUser();
   }
 
-  if (screen === 'settings') {
-    return (
-      <SafeAreaView style={styles.container}>
-        <SettingsScreen user={user} onBack={() => setScreen('main')} />
-      </SafeAreaView>
-    );
-  }
+  const isMain = screen === 'main';
 
   return (
     <PendingAskContextProvider>
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView
+        style={[styles.container, !isMain && styles.hidden]}
+        accessibilityElementsHidden={!isMain}
+        importantForAccessibility={isMain ? 'auto' : 'no-hide-descendants'}
+      >
         <Text style={styles.title}>Second Memory</Text>
         <View style={styles.account}>
           <View style={styles.header}>
@@ -57,15 +55,34 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
         <ModeSwitch mode={mode} onModeChange={setMode} />
 
         <View style={styles.content}>
-          {mode === 'self-talk' ? (
+          <View
+            style={[styles.tab, mode !== 'self-talk' && styles.hidden]}
+            accessibilityElementsHidden={mode !== 'self-talk'}
+            importantForAccessibility={mode === 'self-talk' ? 'auto' : 'no-hide-descendants'}
+          >
             <SelfTalkScreen onAskAboutThese={() => setMode('ask')} />
-          ) : mode === 'ask' ? (
+          </View>
+          <View
+            style={[styles.tab, mode !== 'ask' && styles.hidden]}
+            accessibilityElementsHidden={mode !== 'ask'}
+            importantForAccessibility={mode === 'ask' ? 'auto' : 'no-hide-descendants'}
+          >
             <AskScreen />
-          ) : (
+          </View>
+          <View
+            style={[styles.tab, mode !== 'search' && styles.hidden]}
+            accessibilityElementsHidden={mode !== 'search'}
+            importantForAccessibility={mode === 'search' ? 'auto' : 'no-hide-descendants'}
+          >
             <SearchScreen />
-          )}
+          </View>
         </View>
       </SafeAreaView>
+      {screen === 'settings' ? (
+        <SafeAreaView style={styles.container}>
+          <SettingsScreen user={user} onBack={() => setScreen('main')} />
+        </SafeAreaView>
+      ) : null}
     </PendingAskContextProvider>
   );
 }
@@ -119,5 +136,12 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     minHeight: 0,
+  },
+  tab: {
+    flex: 1,
+    minHeight: 0,
+  },
+  hidden: {
+    display: 'none',
   },
 });
