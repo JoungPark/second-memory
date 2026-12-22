@@ -11,6 +11,7 @@ export {
   type PendingAskMemory,
 } from './api/PendingAskContextProvider';
 export { formatCreditReset } from './api/useCreditAction';
+export { useMemorySearch, type UseMemorySearchResult } from './api/useMemorySearch';
 export { useNoteCapture, type CapturedNote } from './api/useNoteCapture';
 export { useRecentMemories } from './api/useRecentMemories';
 export { signInCopy } from './signInCopy';

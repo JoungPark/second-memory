@@ -195,10 +195,10 @@ sequenceDiagram
 
 ### 003-3 Add search hook in `packages/ui`
 
-- [ ] Add `useMemorySearch` in `packages/ui/src/api/` with explicit `search()`, `query`/`setQuery`, `results`, `loading`, `error`, `searchedQuery`, `clear()`, blank-submit guard, Note credit error handling/refresh, and `topK: 20`.
-- [ ] Keep existing `useNoteCapture` and Self-Talk behavior unchanged.
-- [ ] Export `useMemorySearch` and its types from `packages/ui/src/index.ts` and run `pnpm build:packages`.
-- [ ] Verify with unit tests: explicit search call shape (`topK: 20`), blank-submit no-op, loading/results/error states, insufficient Note credit handling, zero-result `searchedQuery`, clear() returning to the guidance state, and existing UI tests still passing.
+- [x] Add `useMemorySearch` in `packages/ui/src/api/` with explicit `search()`, `query`/`setQuery`, `results`, `loading`, `error`, `searchedQuery`, `clear()`, blank-submit guard, Note credit error handling/refresh, and `topK: 20`.
+- [x] Keep existing `useNoteCapture` and Self-Talk behavior unchanged.
+- [x] Export `useMemorySearch` and its types from `packages/ui/src/index.ts` and run `pnpm build:packages`.
+- [x] Verify with unit tests: explicit search call shape (`topK: 20`), blank-submit no-op, loading/results/error states, insufficient Note credit handling, zero-result `searchedQuery`, clear() returning to the guidance state, and existing UI tests still passing.
 
 ### 003-4 Add Search tab to web and mobile
 
