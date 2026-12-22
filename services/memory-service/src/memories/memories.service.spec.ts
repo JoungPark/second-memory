@@ -72,10 +72,6 @@ describe('MemoriesService', () => {
                 return 2;
               }
 
-              if (key === 'search.contextMinScore') {
-                return 0.5;
-              }
-
               return defaultValue;
             }),
           },
@@ -223,7 +219,6 @@ describe('MemoriesService', () => {
     expect(embeddingService.embedText).toHaveBeenCalledTimes(1);
     expect(repository.searchByVector).toHaveBeenCalledWith(context, { query: 'New reflection', topK: 2 }, vector, {
       excludeEntryId: 'memory-1',
-      minScore: 0.5,
     });
     expect(response).toEqual({ ...memory, relatedMemories: related });
     expect(credits.charge).toHaveBeenCalledTimes(1);

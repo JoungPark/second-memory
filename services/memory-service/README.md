@@ -20,12 +20,11 @@ Memory listens on port `3001` by default.
 
 Set these in `.env` (see `.env.example`):
 
-| Variable                 | Default  | Purpose                                                                              |
-| ------------------------ | -------- | ------------------------------------------------------------------------------------ |
-| `EMBEDDING_STORAGE_MODE` | `inline` | `inline` embeds synchronously; `worker` indexes asynchronously via BullMQ            |
-| `MIN_SEARCH_SCORE`       | `0.35`   | Minimum cosine similarity for public and internal vector memory search               |
-| `CONTEXT_TOP_K`          | `5`      | Maximum related memories returned after a save with `includeContext: true`           |
-| `CONTEXT_MIN_SCORE`      | `0.35`   | Minimum similarity for post-save related memories (separate from `MIN_SEARCH_SCORE`) |
+| Variable                 | Default  | Purpose                                                                            |
+| ------------------------ | -------- | ---------------------------------------------------------------------------------- |
+| `EMBEDDING_STORAGE_MODE` | `inline` | `inline` embeds synchronously; `worker` indexes asynchronously via BullMQ          |
+| `MIN_SEARCH_SCORE`       | `0.35`   | Minimum cosine similarity for public search, internal search, and related memories |
+| `CONTEXT_TOP_K`          | `5`      | Maximum related memories returned after a save with `includeContext: true`         |
 
 ## Deploy to AWS
 
@@ -81,7 +80,7 @@ Response (`201`):
 
 - `includeContext` is optional and defaults to `false`. Fetching related memories uses no extra Ask or LLM credit.
 - `relatedMemories` uses `SearchMemoryResult` items. It is omitted when `includeContext` is false or on an idempotency replay.
-- When `includeContext` is true, the response returns `relatedMemories: []` if no past entry passes `CONTEXT_MIN_SCORE`, if `EMBEDDING_STORAGE_MODE=worker`, or if the post-commit search fails. Post-commit search errors are logged as warnings and never fail the save.
+- When `includeContext` is true, the response returns `relatedMemories: []` if no past entry passes `MIN_SEARCH_SCORE`, if `EMBEDDING_STORAGE_MODE=worker`, or if the post-commit search fails. Post-commit search errors are logged as warnings and never fail the save.
 - Inline mode reuses the saved entry's embedding vector for the search and excludes the newly saved entry ID before `LIMIT`, so up to `CONTEXT_TOP_K` past entries are returned.
 - `entryType` accepts `note` or `self_talk`. Self-Talk saves send `self_talk`.
 

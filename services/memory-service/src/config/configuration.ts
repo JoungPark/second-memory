@@ -35,6 +35,5 @@ export default () => ({
   search: {
     minScore: parseFloat(process.env.MIN_SEARCH_SCORE ?? '0.35'),
     contextTopK: parseInt(process.env.CONTEXT_TOP_K ?? '5', 10),
-    contextMinScore: parseFloat(process.env.CONTEXT_MIN_SCORE ?? '0.35'),
   },
 });

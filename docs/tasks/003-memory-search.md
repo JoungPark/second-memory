@@ -164,7 +164,7 @@ sequenceDiagram
 - **Explicit submit over live search:** Each request costs one Note credit and an embedding call, so typing must not trigger searches.
 - **Single-purpose Search tab:** Search keeps one responsibility. The idle/guidance state and the no-results state are explicit and separate, and zero-result searches keep the submitted query visible with a clear next step.
 - **Fixed `topK: 20`, no pagination:** Vector search returns a bounded ranked list; 20 balances usefulness and response size within the service max of 50.
-- **Reuse `MIN_SEARCH_SCORE` with default `0.35`:** Vector search filters low-similarity matches for both public and internal search, matching Ask Service's confidence threshold. Keyword fallback uses a different score scale (query length ÷ content length), so it keeps its independent scoring and is not filtered by `MIN_SEARCH_SCORE`.
+- **Reuse `MIN_SEARCH_SCORE` with default `0.35`:** Vector search filters low-similarity matches for public search, internal search, and post-save related memories, matching Ask Service's confidence threshold. Keyword fallback uses a different score scale (query length ÷ content length), so it keeps its independent scoring and is not filtered by `MIN_SEARCH_SCORE`.
 - **Keyword fallback preserved:** Maintains current availability behavior when embeddings are unavailable, with a refund because no embedding call succeeded.
 
 ### Verification and rollout
@@ -219,7 +219,13 @@ sequenceDiagram
 - [x] Keep keyword fallback scoring independent from `MIN_SEARCH_SCORE` so embedding-unavailable fallback matches are not dropped.
 - [x] Verify with unit and e2e tests: low-similarity vectors are filtered for public and internal search while keyword fallback results below the vector threshold remain available.
 
-### 003-6 Update documentation and run workspace checks
+### 003-6 Merge `CONTEXT_MIN_SCORE` into `MIN_SEARCH_SCORE`
+
+- [x] Remove `search.contextMinScore` from Memory Service configuration and stop passing a `minScore` override for post-save related memories so they share `MIN_SEARCH_SCORE`.
+- [x] Remove `CONTEXT_MIN_SCORE` from `.env.example`, README files, and tests.
+- [x] Verify with Memory Service unit and e2e tests that related memories still filter by the shared vector threshold.
+
+### 003-7 Update documentation and run workspace checks
 
 - [ ] Update affected `README.md` files (root, `services/memory-service`, `apps/web`, `apps/mobile`) to describe the Search tab, public search route, `MIN_SEARCH_SCORE` filtering, keyword fallback, Note credit charging, refund behavior, and unchanged Self-Talk flow.
 - [ ] Run `pnpm check`, `pnpm build`, `pnpm format:check`, and `pnpm --filter @second-memory/memory-service test:e2e`.

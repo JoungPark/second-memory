@@ -27,7 +27,6 @@ export class MemoriesService {
   private readonly storageMode: EmbeddingStorageMode;
   private readonly embeddingModel: string;
   private readonly contextTopK: number;
-  private readonly contextMinScore: number;
 
   constructor(
     private readonly repository: MemoriesRepository,
@@ -39,7 +38,6 @@ export class MemoriesService {
     this.storageMode = this.configService.get<EmbeddingStorageMode>('embedding.storageMode', 'inline');
     this.embeddingModel = this.configService.get<string>('embedding.model', 'text-embedding-3-small');
     this.contextTopK = this.configService.get<number>('search.contextTopK', 5);
-    this.contextMinScore = this.configService.get<number>('search.contextMinScore', 0.35);
   }
 
   async createMemory(context: RequestContext, request: CreateMemoryRequest): Promise<CreateMemoryResponse> {
@@ -222,7 +220,7 @@ export class MemoriesService {
         context,
         { query: content, topK: this.contextTopK },
         embedding.vector,
-        { excludeEntryId: entryId, minScore: this.contextMinScore },
+        { excludeEntryId: entryId },
       );
     } catch (error) {
       this.logger.warn(
