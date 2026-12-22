@@ -258,7 +258,7 @@ All public config uses the `EXPO_PUBLIC_` prefix (see `.env.example`):
 
 For EAS cloud builds, set these via `eas env:create` (see [EAS Build](#eas-build-cloud)). For local dev, use `apps/mobile/.env`.
 
-`EXPO_PUBLIC_USER_API_URL` defaults to `http://localhost:3003`. The Android emulator uses `10.0.2.2` to reach the host. For preview and production builds, use the `PublicUserServiceUrl` stack output. The signed-in header shows both balances and the next reset in your local time. [User Service setup](../../services/user-service/README.md)
+`EXPO_PUBLIC_USER_API_URL` defaults to `http://localhost:3003`. The Android emulator uses `10.0.2.2` to reach the host. For preview and production builds, use the `PublicUserServiceUrl` stack output. The Settings screen shows both balances and the next reset in your local time. [User Service setup](../../services/user-service/README.md)
 
 Do not commit `.env` or Firebase service files with real credentials.
 

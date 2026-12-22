@@ -92,7 +92,7 @@ Or run everything in parallel from the repo root (TypeScript apps only):
 pnpm dev
 ```
 
-The web and mobile headers show Note and Ask credits from User Service. Configure the app URLs in their environment files for a shared or deployed backend. [Web setup](apps/web/README.md) · [Mobile setup](apps/mobile/README.md)
+The Settings screen in the web and mobile apps shows Note and Ask credits from User Service. Configure the app URLs in their environment files for a shared or deployed backend. [Web setup](apps/web/README.md) · [Mobile setup](apps/mobile/README.md)
 
 ## Self-Talk, Ask, and Search
 

@@ -2,7 +2,7 @@
 
 import { formatCreditReset, useCredits } from '@second-memory/ui';
 
-export function CreditsHeader() {
+export function CreditBalances() {
   const { balance, failed, refresh } = useCredits();
 
   return (

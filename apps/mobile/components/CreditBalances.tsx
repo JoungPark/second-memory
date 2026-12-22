@@ -1,7 +1,7 @@
 import { formatCreditReset, useCredits } from '@second-memory/ui';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-export function CreditsHeader() {
+export function CreditBalances() {
   const { balance, failed, refresh } = useCredits();
 
   return (

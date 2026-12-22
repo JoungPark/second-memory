@@ -5,7 +5,6 @@ import { type AppMode, PendingAskContextProvider, useAuth } from '@second-memory
 import type { User } from 'firebase/auth';
 
 import { AskScreen } from '@/components/AskScreen';
-import { CreditsHeader } from '@/components/CreditsHeader';
 import { ModeSwitch } from '@/components/ModeSwitch';
 import { SearchScreen } from '@/components/SearchScreen';
 import { SelfTalkScreen } from '@/components/SelfTalkScreen';
@@ -50,7 +49,6 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
               </button>
             </div>
           </div>
-          <CreditsHeader />
         </div>
 
         <ModeSwitch mode={mode} onModeChange={setMode} />

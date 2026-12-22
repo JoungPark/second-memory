@@ -26,7 +26,7 @@ The dev script runs `next dev --experimental-https`. Open [https://localhost:300
 
 Copy `.env.example` to `.env.local` and configure Firebase and the backend URLs. `NEXT_PUBLIC_USER_API_URL` serves the daily Note and Ask balances and defaults to `http://localhost:3003`. For a deployed build, set it to the `PublicUserServiceUrl` stack output and include the deployed web origin in User Service's `CORS_ORIGINS`. When testing against deployed AWS services from localhost, allow `https://localhost:3000` in `CORS_ORIGINS`. [User Service setup](../../services/user-service/README.md)
 
-The signed-in header shows both credit balances and the next reset in your local time. You can retry an action directly after credits become available.
+The Settings screen shows both credit balances and the next reset in your local time. You can retry an action directly after credits become available.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

@@ -1,6 +1,7 @@
 import type { User } from 'firebase/auth';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { CreditBalances } from '@/components/CreditBalances';
 import { SettingsSection } from '@/components/settings/SettingsSection';
 
 type SettingsScreenProps = {
@@ -28,6 +29,9 @@ export function SettingsScreen({ user, onBack }: SettingsScreenProps) {
         <SettingsSection title="Account">
           <Text style={styles.accountName}>{displayName}</Text>
           {user.email ? <Text style={styles.accountEmail}>{user.email}</Text> : null}
+        </SettingsSection>
+        <SettingsSection title="Credits">
+          <CreditBalances />
         </SettingsSection>
       </ScrollView>
     </View>

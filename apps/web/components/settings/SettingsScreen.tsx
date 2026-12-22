@@ -2,6 +2,7 @@
 
 import type { User } from 'firebase/auth';
 
+import { CreditBalances } from '@/components/CreditBalances';
 import { SettingsSection } from '@/components/settings/SettingsSection';
 
 type SettingsScreenProps = {
@@ -29,6 +30,9 @@ export function SettingsScreen({ user, onBack }: SettingsScreenProps) {
         <SettingsSection title="Account">
           <p className="text-sm font-medium text-zinc-900">{displayName}</p>
           {user.email ? <p className="mt-0.5 text-sm text-zinc-500">{user.email}</p> : null}
+        </SettingsSection>
+        <SettingsSection title="Credits">
+          <CreditBalances />
         </SettingsSection>
       </div>
     </div>

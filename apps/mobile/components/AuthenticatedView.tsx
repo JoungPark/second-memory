@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AskScreen } from '@/components/AskScreen';
-import { CreditsHeader } from '@/components/CreditsHeader';
 import { ModeSwitch } from '@/components/ModeSwitch';
 import { SearchScreen } from '@/components/SearchScreen';
 import { SelfTalkScreen } from '@/components/SelfTalkScreen';
@@ -53,7 +52,6 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
               </Pressable>
             </View>
           </View>
-          <CreditsHeader />
         </View>
 
         <ModeSwitch mode={mode} onModeChange={setMode} />
