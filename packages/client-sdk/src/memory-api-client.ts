@@ -3,6 +3,8 @@ import type {
   CreateMemoryResponse,
   ListMemoriesQuery,
   ListMemoriesResponse,
+  SearchMemoriesRequest,
+  SearchMemoriesResponse,
 } from '@second-memory/shared-types';
 
 import { authenticatedRequest } from './request.js';
@@ -29,6 +31,15 @@ export class MemoryApiClient {
     });
 
     return response.json() as Promise<CreateMemoryResponse>;
+  }
+
+  async searchMemories(body: SearchMemoriesRequest): Promise<SearchMemoriesResponse> {
+    const response = await this.request('/v1/memories/search', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+
+    return response.json() as Promise<SearchMemoriesResponse>;
   }
 
   async listMemories(query: ListMemoriesQuery = {}): Promise<ListMemoriesResponse> {

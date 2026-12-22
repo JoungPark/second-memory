@@ -190,8 +190,8 @@ sequenceDiagram
 
 ### 003-2 Add SDK search method
 
-- [ ] Add `MemoryApiClient.searchMemories(request: SearchMemoriesRequest): Promise<SearchMemoriesResponse>` posting to `/v1/memories/search`.
-- [ ] Verify with client-sdk tests or existing client test patterns and `pnpm build:packages`.
+- [x] Add `MemoryApiClient.searchMemories(request: SearchMemoriesRequest): Promise<SearchMemoriesResponse>` posting to `/v1/memories/search`.
+- [x] Verify with client-sdk tests or existing client test patterns and `pnpm build:packages`.
 
 ### 003-3 Add search hook in `packages/ui`
 
