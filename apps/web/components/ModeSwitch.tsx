@@ -28,6 +28,15 @@ export function ModeSwitch({ mode, onModeChange }: ModeSwitchProps) {
       >
         Ask
       </button>
+      <button
+        type="button"
+        onClick={() => onModeChange('search')}
+        className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
+          mode === 'search' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'
+        }`}
+      >
+        Search
+      </button>
     </div>
   );
 }

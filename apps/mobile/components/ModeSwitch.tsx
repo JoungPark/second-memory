@@ -18,6 +18,12 @@ export function ModeSwitch({ mode, onModeChange }: ModeSwitchProps) {
       <Pressable style={[styles.option, mode === 'ask' && styles.optionActive]} onPress={() => onModeChange('ask')}>
         <Text style={[styles.optionText, mode === 'ask' && styles.optionTextActive]}>Ask</Text>
       </Pressable>
+      <Pressable
+        style={[styles.option, mode === 'search' && styles.optionActive]}
+        onPress={() => onModeChange('search')}
+      >
+        <Text style={[styles.optionText, mode === 'search' && styles.optionTextActive]}>Search</Text>
+      </Pressable>
     </View>
   );
 }

@@ -7,6 +7,7 @@ import type { User } from 'firebase/auth';
 import { AskScreen } from '@/components/AskScreen';
 import { CreditsHeader } from '@/components/CreditsHeader';
 import { ModeSwitch } from '@/components/ModeSwitch';
+import { SearchScreen } from '@/components/SearchScreen';
 import { SelfTalkScreen } from '@/components/SelfTalkScreen';
 import { SettingsScreen } from '@/components/settings/SettingsScreen';
 
@@ -54,7 +55,13 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
 
         <ModeSwitch mode={mode} onModeChange={setMode} />
 
-        {mode === 'self-talk' ? <SelfTalkScreen onAskAboutThese={() => setMode('ask')} /> : <AskScreen />}
+        {mode === 'self-talk' ? (
+          <SelfTalkScreen onAskAboutThese={() => setMode('ask')} />
+        ) : mode === 'ask' ? (
+          <AskScreen />
+        ) : (
+          <SearchScreen />
+        )}
       </div>
     </PendingAskContextProvider>
   );

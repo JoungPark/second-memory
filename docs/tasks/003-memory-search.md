@@ -42,7 +42,7 @@ Semantic search lets users ask for memories by topic or concept and see the most
 - [ ] The Search tab shows neutral search guidance when the query is empty and semantic results after a query is submitted.
 - [ ] A zero-result search keeps the submitted query in the input and shows a distinct no-results state naming that query.
 - [ ] Search submits explicitly (Enter or Search button), not on every keystroke, and requests `topK: 20`. Blank submissions do nothing.
-- [ ] Results include all entry types and display content, date, and entry type without scores or result actions.
+- [ ] Results include all entry types and display content, date, entry type, and match score without result actions.
 - [ ] Each search consumes one Note credit before calling the embedding API. Blank UI submissions, invalid API requests, and insufficient credits do not consume a credit or call the embedding API.
 - [ ] Embedding-unavailable fallback to keyword search refunds the Note credit.
 - [ ] Ask Service search remains unchanged and is not charged a separate Note credit.
@@ -152,7 +152,7 @@ sequenceDiagram
   - Uses `useCreditAction` to surface insufficient-credit errors and refresh balances.
   - Clearing the query (via `clear()` or deleting the input to empty) hides prior results and returns the screen to the neutral search guidance state.
   - A completed search keeps `searchedQuery` until the next search or clear. The screen uses it to distinguish “no search submitted yet” (guidance) from “search completed with zero results” (no-results state naming `searchedQuery`).
-- **Search results UI:** Shows guidance, loading, error, no-results, and result states. Each result shows content, date, and entry type. No score display and no actions.
+- **Search results UI:** Shows guidance, loading, error, no-results, and result states. Each result shows content, date, entry type, and the raw match score to two decimal places (for example, `Score 0.82`). No actions.
 - **No-results state:** Names the submitted query and tells the user to try different words or clear the search. It must remain visually distinct from the guidance state shown when the input is empty.
 
 ### Technical decisions
@@ -202,11 +202,11 @@ sequenceDiagram
 
 ### 003-4 Add Search tab to web and mobile
 
-- [ ] Extend `AppMode` with `'search'` and update `ModeSwitch` in both apps to render **Self-talk**, **Ask**, and **Search** tabs.
-- [ ] Add `SearchScreen` in both `apps/web` and `apps/mobile` with a search input, explicit submit (Enter/button) disabled for blank input, neutral guidance when empty, loading/error states, and result cards showing content, date, and entry type (no score or actions).
-- [ ] In `SearchScreen`, keep the submitted query in the input and show a distinct query-named no-results state when the search returns zero matches.
-- [ ] Render `SearchScreen` from both `AuthenticatedView` components. Leave the related-memories card and Ask handoff in `SelfTalkScreen` unchanged.
-- [ ] Verify search with results, distinct query-named zero-results state, empty/cleared query guidance and blank-submit no-op, insufficient Note credits with balance refresh, normal Ask flow, existing Self-Talk behavior, and keyboard/focus/scroll behavior on both web and mobile.
+- [x] Extend `AppMode` with `'search'` and update `ModeSwitch` in both apps to render **Self-talk**, **Ask**, and **Search** tabs.
+- [x] Add `SearchScreen` in both `apps/web` and `apps/mobile` with a search input, explicit submit (Enter/button) disabled for blank input, neutral guidance when empty, loading/error states, and result cards showing content, date, entry type, and match score (no actions).
+- [x] In `SearchScreen`, keep the submitted query in the input and show a distinct query-named no-results state when the search returns zero matches.
+- [x] Render `SearchScreen` from both `AuthenticatedView` components. Leave the related-memories card and Ask handoff in `SelfTalkScreen` unchanged.
+- [x] Verify search with results, distinct query-named zero-results state, empty/cleared query guidance and blank-submit no-op, insufficient Note credits with balance refresh, normal Ask flow, existing Self-Talk behavior, and keyboard/focus/scroll behavior on both web and mobile.
 
 ### 003-5 Update documentation and run workspace checks
 

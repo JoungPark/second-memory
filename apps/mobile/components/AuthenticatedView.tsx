@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AskScreen } from '@/components/AskScreen';
 import { CreditsHeader } from '@/components/CreditsHeader';
 import { ModeSwitch } from '@/components/ModeSwitch';
+import { SearchScreen } from '@/components/SearchScreen';
 import { SelfTalkScreen } from '@/components/SelfTalkScreen';
 import { SettingsScreen } from '@/components/settings/SettingsScreen';
 import { signOutGoogle } from '@/lib/firebase/sign-in';
@@ -58,7 +59,13 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
         <ModeSwitch mode={mode} onModeChange={setMode} />
 
         <View style={styles.content}>
-          {mode === 'self-talk' ? <SelfTalkScreen onAskAboutThese={() => setMode('ask')} /> : <AskScreen />}
+          {mode === 'self-talk' ? (
+            <SelfTalkScreen onAskAboutThese={() => setMode('ask')} />
+          ) : mode === 'ask' ? (
+            <AskScreen />
+          ) : (
+            <SearchScreen />
+          )}
         </View>
       </SafeAreaView>
     </PendingAskContextProvider>
