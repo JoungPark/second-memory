@@ -24,6 +24,12 @@ export function ModeSwitch({ mode, onModeChange }: ModeSwitchProps) {
       >
         <Text style={[styles.optionText, mode === 'search' && styles.optionTextActive]}>Search</Text>
       </Pressable>
+      <Pressable
+        style={[styles.option, mode === 'recent' && styles.optionActive]}
+        onPress={() => onModeChange('recent')}
+      >
+        <Text style={[styles.optionText, mode === 'recent' && styles.optionTextActive]}>Recent</Text>
+      </Pressable>
     </View>
   );
 }
@@ -40,7 +46,7 @@ const styles = StyleSheet.create({
   },
   option: {
     borderRadius: 6,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 8,
   },
   optionActive: {

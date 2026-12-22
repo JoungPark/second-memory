@@ -6,6 +6,7 @@ import type { User } from 'firebase/auth';
 
 import { AskScreen } from '@/components/AskScreen';
 import { ModeSwitch } from '@/components/ModeSwitch';
+import { RecentScreen } from '@/components/RecentScreen';
 import { SearchScreen } from '@/components/SearchScreen';
 import { SelfTalkScreen } from '@/components/SelfTalkScreen';
 import { SettingsScreen } from '@/components/settings/SettingsScreen';
@@ -57,6 +58,9 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
         </div>
         <div hidden={mode !== 'search'} className={mode === 'search' ? undefined : 'hidden'}>
           <SearchScreen />
+        </div>
+        <div hidden={mode !== 'recent'} className={mode === 'recent' ? undefined : 'hidden'}>
+          <RecentScreen active={mode === 'recent'} />
         </div>
       </div>
       {screen === 'settings' ? <SettingsScreen user={user} onBack={() => setScreen('main')} /> : null}

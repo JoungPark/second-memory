@@ -65,12 +65,13 @@ Or start from the monorepo dev task runner:
 pnpm dev
 ```
 
-## Self-Talk, Ask, and Search flows
+## Self-Talk, Ask, Search, and Recent flows
 
 The mobile client mirrors the web flows using shared hooks from `@second-memory/ui`.
 
-- The signed-in app has three tabs: **Self-talk**, **Ask**, and **Search**.
-- **Self-Talk** keeps its existing flow: **Save** creates a `self_talk` memory with `includeContext: true` using one Note credit, shows the inline **Related Memories** card, and keeps recent memories with pagination. **Ask about these** hands related memories to Ask with pending context.
+- The signed-in app has four tabs: **Self-talk**, **Ask**, **Search**, and **Recent**.
+- **Self-Talk** keeps its capture flow: **Save** creates a `self_talk` memory with `includeContext: true` using one Note credit and shows the inline **Related Memories** card. **Ask about these** hands related memories to Ask with pending context.
+- **Recent** shows recent memories with pagination and **Load older memories**. It refreshes when opened and uses no credits.
 - **Ask** keeps pending context, **Summarize & Close** (`POST /v1/ask/end`), and **Discard** (`POST /v1/ask/close`). Ask turns and pending context remain in-memory only.
 - **Search** submits explicitly with the keyboard search action or the **Search** button, disables and ignores blank submissions, and sends `{ query, topK: 20 }` through `useMemorySearch` to `POST /v1/memories/search`.
 - Search charges one Note (`capture`) credit before embedding. Successful searches, including zero results, keep the charge. Insufficient Note credits show an error with the reset time and refresh balances. Embedding-unavailable searches fall back to keyword matching and refund the Note credit.

@@ -10,7 +10,7 @@ This repository is a pnpm + Turborepo monorepo aligned with the V1 architecture 
 
 | Workspace                    | Status   | Description                                                                                                    |
 | ---------------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
-| `apps/web`                   | Done     | Next.js web client — auth, Self-Talk capture with post-save Related Memories, Ask handoff/chat, and Search     |
+| `apps/web`                   | Done     | Next.js web client - auth, Self-Talk capture with post-save Related Memories, Ask handoff/chat, Search, Recent |
 | `apps/mobile`                | Done     | Expo mobile client — same flows as web                                                                         |
 | `services/memory-service`    | Done     | NestJS memory API — capture, list, public/internal search (keyword fallback), related context, outbox → BullMQ |
 | `services/worker-embeddings` | Optional | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`)   |
@@ -94,19 +94,20 @@ pnpm dev
 
 The Settings screen in the web and mobile apps shows Note and Ask credits from User Service. Configure the app URLs in their environment files for a shared or deployed backend. [Web setup](apps/web/README.md) · [Mobile setup](apps/mobile/README.md)
 
-## Self-Talk, Ask, and Search
+## Self-Talk, Ask, Search, and Recent
 
-Both clients keep **Self-Talk**, **Ask**, and **Search** as separate tabs.
+Both clients keep **Self-Talk**, **Ask**, **Search**, and **Recent** as separate tabs.
 
 - **Save** in Self-Talk creates a `self_talk` memory and uses one `capture` (Note) credit. When `includeContext: true` is sent, the response may include up to `CONTEXT_TOP_K` related past memories. Fetching them uses no extra Ask or LLM credit.
-- Self-Talk shows an inline **Related Memories** card only when related memories pass `MIN_SEARCH_SCORE`. The card can be dismissed and clears when a new Save has no matches. Self-Talk also keeps its existing recent-memories panel and pagination.
+- Self-Talk shows an inline **Related Memories** card only when related memories pass `MIN_SEARCH_SCORE`. The card can be dismissed and clears when a new Save has no matches.
+- **Recent** shows recent memories with existing pagination and **Load older memories**. It refreshes when the tab becomes active and uses no credits.
 - **Ask about these** switches to the Ask tab and attaches the shown past memories plus the newly saved note as pending context. The Ask input is focused for the next question.
 - The Ask tab shows pending context with a **Cancel** control. Context is sent as `memoryIds` with the next message and cleared only after a successful send. Normal tab switches attach no context.
 - Ask session actions are **Summarize & Close** (`POST /v1/ask/end`, saves a summary) and **Discard** (`POST /v1/ask/close`). Ask turns and pending context are in-memory only and are not persisted across reloads.
 - **Search** submits explicitly (Enter or **Search** button) with `topK: 20`; blank submissions are disabled and ignored. Empty or cleared queries show neutral guidance and make no request or charge. A completed search keeps the query in the input and shows a distinct no-results message naming the query when nothing matches.
 - Each search charges one Note (`capture`) credit before embedding, then calls `POST /v1/memories/search`. Successful searches, including zero results, keep the charge. Insufficient Note credits show an error with the reset time and refresh balances. If embeddings are unavailable, search falls back to keyword matching and refunds the Note credit.
 - Search result cards show content, date, entry type, and the raw match score (for example, `Score 0.82`) with no result actions. Vector results below `MIN_SEARCH_SCORE` (default `0.35`) are excluded. Keyword fallback keeps its own scoring and is not filtered by the vector threshold. Ask's internal search shares the same vector threshold.
-- Switching tabs or opening Settings keeps the current Self-Talk, Ask, and Search contents in memory for the session. Reloading the page or restarting the app clears them.
+- Switching tabs or opening Settings keeps the current Self-Talk, Ask, Search, and Recent contents in memory for the session. Reloading the page or restarting the app clears them.
 
 ### Optional: embedding worker (async BullMQ mode)
 

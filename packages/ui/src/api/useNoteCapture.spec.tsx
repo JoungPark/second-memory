@@ -63,6 +63,7 @@ describe('useNoteCapture', () => {
     });
     expect(result.current.text).toBe('');
     expect(result.current.error).toBeNull();
+    expect(mocks.memoryApi.listMemories).not.toHaveBeenCalled();
   });
 
   it('defaults related memories to an empty array when omitted', async () => {

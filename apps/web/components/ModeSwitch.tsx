@@ -37,6 +37,15 @@ export function ModeSwitch({ mode, onModeChange }: ModeSwitchProps) {
       >
         Search
       </button>
+      <button
+        type="button"
+        onClick={() => onModeChange('recent')}
+        className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
+          mode === 'recent' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'
+        }`}
+      >
+        Recent
+      </button>
     </div>
   );
 }

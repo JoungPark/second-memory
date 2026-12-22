@@ -4,7 +4,6 @@ import type { EntryType, SearchMemoryResult } from '@second-memory/shared-types'
 import { useState } from 'react';
 import { useMemoryApi } from './MemoryApiProvider';
 import { useCreditAction } from './useCreditAction';
-import { useRecentMemories } from './useRecentMemories';
 
 export interface CapturedNote {
   id: string;
@@ -16,7 +15,6 @@ export interface CapturedNote {
 
 export function useNoteCapture() {
   const memoryApi = useMemoryApi();
-  const recent = useRecentMemories();
   const { clearCreditError, creditError, finishCreditAction } = useCreditAction();
   const [text, setText] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -38,7 +36,6 @@ export function useNoteCapture() {
       });
       finishCreditAction();
       setText('');
-      await recent.refresh();
       return {
         id: response.id,
         createdAt: response.createdAt,
@@ -56,5 +53,5 @@ export function useNoteCapture() {
     }
   }
 
-  return { recent, text, setText, submitting, error: creditError ?? error, sendNote };
+  return { text, setText, submitting, error: creditError ?? error, sendNote };
 }

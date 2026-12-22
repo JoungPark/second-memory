@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AskScreen } from '@/components/AskScreen';
 import { ModeSwitch } from '@/components/ModeSwitch';
+import { RecentScreen } from '@/components/RecentScreen';
 import { SearchScreen } from '@/components/SearchScreen';
 import { SelfTalkScreen } from '@/components/SelfTalkScreen';
 import { SettingsScreen } from '@/components/settings/SettingsScreen';
@@ -75,6 +76,13 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
             importantForAccessibility={mode === 'search' ? 'auto' : 'no-hide-descendants'}
           >
             <SearchScreen />
+          </View>
+          <View
+            style={[styles.tab, mode !== 'recent' && styles.hidden]}
+            accessibilityElementsHidden={mode !== 'recent'}
+            importantForAccessibility={mode === 'recent' ? 'auto' : 'no-hide-descendants'}
+          >
+            <RecentScreen active={mode === 'recent'} />
           </View>
         </View>
       </SafeAreaView>
