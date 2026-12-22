@@ -1,4 +1,4 @@
-import { buildSystemPrompt, formatInjectedContextBlock, truncateExcerpt } from './prompts';
+import { buildSystemPrompt, formatGroundingBlock, formatInjectedContextBlock, truncateExcerpt } from './prompts';
 
 describe('prompts', () => {
   it('labels injected context separately from retrieved memories', () => {
@@ -21,7 +21,7 @@ describe('prompts', () => {
     expect(systemPrompt).toContain('- [id=memory-1] (self_talk, 2026-03-02): "I want to sleep earlier."');
   });
 
-  it('caps injected memory text at 2000 characters instead of 200', () => {
+  it('caps injected memory text at the shared prompt limit of 2000 characters', () => {
     const longContent = 'a'.repeat(2500);
     const block = formatInjectedContextBlock([
       {
@@ -38,7 +38,24 @@ describe('prompts', () => {
     expect(block).toContain('...');
   });
 
-  it('keeps the default excerpt truncation at 200 characters', () => {
+  it('caps grounding memory text at the shared prompt limit of 2000 characters', () => {
+    const longContent = 'c'.repeat(2500);
+    const block = formatGroundingBlock([
+      {
+        id: 'memory-2',
+        entryType: 'note',
+        content: longContent,
+        occurredAt: '2026-03-02T00:00:00.000Z',
+        score: 0.9,
+      },
+    ]);
+
+    expect(block).toContain('c'.repeat(1997));
+    expect(block).not.toContain('c'.repeat(2000));
+    expect(block).toContain('...');
+  });
+
+  it('keeps the default citation excerpt truncation at 200 characters', () => {
     expect(truncateExcerpt('b'.repeat(300))).toHaveLength(200);
   });
 });

@@ -2,7 +2,7 @@ import type { SearchMemoryResult } from '@second-memory/shared-types';
 import type { SessionTurn } from '../sessions/session-store';
 
 const EXCERPT_MAX_LENGTH = 200;
-const INJECTED_MEMORY_MAX_LENGTH = 2000;
+const PROMPT_MEMORY_MAX_LENGTH = 2000;
 
 export function buildSystemPrompt(options: {
   memories: SearchMemoryResult[];
@@ -37,7 +37,7 @@ export function formatInjectedContextBlock(memories: SearchMemoryResult[]): stri
 
   const lines = memories.map((memory) => {
     const date = memory.occurredAt.slice(0, 10);
-    return `- [id=${memory.id}] (${memory.entryType}, ${date}): "${truncateExcerpt(memory.content, INJECTED_MEMORY_MAX_LENGTH)}"`;
+    return `- [id=${memory.id}] (${memory.entryType}, ${date}): "${truncateExcerpt(memory.content, PROMPT_MEMORY_MAX_LENGTH)}"`;
   });
 
   return ['User-selected reference memories:', ...lines].join('\n');
@@ -50,7 +50,7 @@ export function formatGroundingBlock(memories: SearchMemoryResult[]): string {
 
   const lines = memories.map((memory) => {
     const date = memory.occurredAt.slice(0, 10);
-    return `- [id=${memory.id}] (${memory.entryType}, ${date}): "${truncateExcerpt(memory.content)}"`;
+    return `- [id=${memory.id}] (${memory.entryType}, ${date}): "${truncateExcerpt(memory.content, PROMPT_MEMORY_MAX_LENGTH)}"`;
   });
 
   return ['Retrieved memories:', ...lines].join('\n');
