@@ -43,7 +43,7 @@ packages/
 	client-sdk/          # Typed client helpers
 
 infra/
-	aws/                 # CDK stacks for Memory, Ask, and User Service on Lambda Web Functions
+	aws/                 # CDK stacks for Memory, Ask, User Service, and Integrations on Lambda Web Functions
 	docker/
 		docker-compose.yml # Redis + PostgreSQL (+ optional worker)
 ```

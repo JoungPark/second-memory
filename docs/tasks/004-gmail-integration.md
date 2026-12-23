@@ -404,11 +404,11 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 
 ### 004-4 Add integrations AWS stack and deployment wiring
 
-- [ ] Add `infra/aws/lib/integrations-service-stack.ts` with the `IntegrationData` table, KMS key, public Lambda Web Function, SSM secret access, internal endpoint invoke grants, alarms, and stack outputs.
-- [ ] Configure environment for table name, KMS key, Google client ID, client secret SSM parameter name, redirect URI, web return URL, User Service URL, Firebase project ID, and CORS origins.
-- [ ] Add `infra/aws/integrations-service.Dockerfile`, `build:zip:integrations` script, and `infra/aws/.env.example` settings.
-- [ ] Add the stack to `bin/second-memory.ts` and the GitHub Actions deployment workflow in dependency order.
-- [ ] Update `infra/aws/README.md` and `docs/architecture/aws-architecture.md`.
+- [x] Add `infra/aws/lib/integrations-service-stack.ts` with the `IntegrationData` table, KMS key, public Lambda Web Function, SSM secret access, internal endpoint invoke grants, alarms, and stack outputs.
+- [x] Configure environment for table name, KMS key, Google client ID, client secret SSM parameter name, redirect URI, web return URL, User Service URL, Firebase project ID, and CORS origins.
+- [x] Add `infra/aws/integrations-service.Dockerfile`, `build:zip:integrations` script, and `infra/aws/.env.example` settings.
+- [x] Add the stack to `bin/second-memory.ts` and the GitHub Actions deployment workflow in dependency order.
+- [x] Update `infra/aws/README.md` and `docs/architecture/aws-architecture.md`.
 - [ ] Verify with CDK synthesis and diff, ZIP build, and an unsigned request check returning 403 on the internal endpoint or browser preflight check on the public endpoint.
 
 ### 004-5 Add integrations client SDK

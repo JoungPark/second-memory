@@ -1,6 +1,6 @@
 # AWS deployment and operations
 
-One CDK app deploys three stacks. `SecondMemoryMemoryService` runs the public Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` exposes a Firebase-authenticated balance read and IAM-protected identity, charge, and refund routes. `SecondMemoryAskService` runs public Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
+One CDK app deploys four stacks. `SecondMemoryMemoryService` runs the public Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` exposes a Firebase-authenticated balance read and IAM-protected identity, charge, and refund routes. `SecondMemoryAskService` runs public Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. `SecondMemoryIntegrations` runs Google connection linking and owns encrypted OAuth connections and integration state in its own DynamoDB table. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
 
 The User Service stack outputs `PublicUserServiceUrl` for `GET /v1/credits`. Set `NOTE_DAILY_CREDIT_LIMIT` and `ASK_DAILY_CREDIT_LIMIT` to configure both User Service functions. The default settings are 100 and 10. [User Service setup](../../services/user-service/README.md)
 
@@ -10,15 +10,16 @@ Use Node.js, the pnpm version pinned in the root `package.json`, Docker Buildx w
 
 Copy `infra/aws/.env.example` to `infra/aws/.env` for a new workspace. Set the AWS account, Region, and exact HTTPS origins for browser clients. Set `ALARM_TOPIC_ARN` to an existing SNS topic if you want alarm notifications. [Example configuration](.env.example)
 
-CDK synthesizes all stacks even when you select one. Configure all three services and make their ZIPs available before running a diff or deploy. For subsequent updates, rebuild the ZIPs affected by your changes.
+CDK synthesizes all stacks even when you select one. Configure all four services and make their ZIPs available before running a diff or deploy. For subsequent updates, rebuild the ZIPs affected by your changes.
 
-Both providers require an HTTPS base URL without credentials, a query, or a fragment, and a nonempty model name. Before starting the functions, create three separate, nonempty SSM Parameter Store `SecureString` values in the target account and Region. The settings in `infra/aws/.env` identify existing parameters.
+Both providers require an HTTPS base URL without credentials, a query, or a fragment, and a nonempty model name. Before starting the functions, create four separate, nonempty SSM Parameter Store `SecureString` values in the target account and Region. The settings in `infra/aws/.env` identify existing parameters.
 
-| CDK setting                         | Parameter value            | Read at startup by    |
-| ----------------------------------- | -------------------------- | --------------------- |
-| `DATABASE_URL_PARAMETER_NAME`       | PostgreSQL connection URL  | Both Memory functions |
-| `EMBEDDING_API_KEY_PARAMETER_NAME`  | Embedding provider API key | Both Memory functions |
-| `ASK_OPENAI_API_KEY_PARAMETER_NAME` | Chat provider API key      | Ask                   |
+| CDK setting                                 | Parameter value                | Read at startup by    |
+| ------------------------------------------- | ------------------------------ | --------------------- |
+| `DATABASE_URL_PARAMETER_NAME`               | PostgreSQL connection URL      | Both Memory functions |
+| `EMBEDDING_API_KEY_PARAMETER_NAME`          | Embedding provider API key     | Both Memory functions |
+| `ASK_OPENAI_API_KEY_PARAMETER_NAME`         | Chat provider API key          | Ask                   |
+| `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME` | Google OAuth Web client secret | Integrations          |
 
 Run the commands in this README from the repository root. Install dependencies and confirm the active AWS identity.
 
@@ -49,7 +50,7 @@ pnpm --filter @second-memory/aws cdk diff --method=template
 pnpm --filter @second-memory/aws cdk deploy --all
 ```
 
-The diff compares the synthesized and deployed templates for all stacks. Use `--all` on deploy to select all three. CDK deploys User Service first, then Memory, then Ask. Each dependent stack uses the endpoint URL and ARN exports published by its upstream stacks.
+The diff compares the synthesized and deployed templates for all stacks. Use `--all` on deploy to select all stacks. CDK deploys User Service first, then Memory, then Ask and Integrations in dependency order. Each dependent stack uses the endpoint URL and ARN exports published by its upstream stacks.
 
 ## Memory service
 
@@ -126,6 +127,41 @@ Check the `lambda-web-error-type` response header and the serving Ask revision's
 
 If the log says `Unable to read the chat API key SecureString from SSM Parameter Store`, check the serving revision's `OPENAI_API_KEY_PARAMETER_NAME`. Verify the exact path exists in the same account and Region, contains a nonempty `SecureString`, and the execution role can read and decrypt it. If the parameter is missing, create it at the configured path and retry `GET /health`. A fresh environment reads it on startup. If the path or KMS key in the stack configuration changes, redeploy Ask.
 
+## Integrations service
+
+Set `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`, `GOOGLE_OAUTH_REDIRECT_URI`, and `WEB_CONNECTIONS_RETURN_URL`. Set `INTEGRATIONS_SSM_PARAMETER_KMS_KEY_ARN` if the Google client secret SSM parameter uses a customer-managed KMS key.
+
+Create a Google Cloud project and enable the Gmail API. Configure an OAuth consent screen in Testing mode with the Google accounts that will connect while developing. Create a **Web application** OAuth client and register `GOOGLE_OAUTH_REDIRECT_URI` as an authorized redirect URI. Store the client secret in `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME` as an SSM `SecureString`.
+
+`GOOGLE_OAUTH_REDIRECT_URI` must be the deployed callback URL: `<IntegrationsServiceUrl>/v1/connections/google/callback`. If the endpoint URL is not known yet, deploy once with a valid HTTPS placeholder URL, copy `IntegrationsServiceUrl` from the stack outputs, register the real callback in Google Cloud, update `infra/aws/.env`, and redeploy. `WEB_CONNECTIONS_RETURN_URL` is the web app URL where the browser returns after linking.
+
+The stack creates the `IntegrationData` DynamoDB table with point-in-time recovery and a customer-managed KMS key for refresh tokens. The function reads `FIREBASE_PROJECT_ID`, the User Service and internal Memory endpoints, and the table and key settings from CDK.
+
+### Deploy Integrations
+
+Build the ZIP and review the stack diff before deploying. CDK includes User Service and Memory when deploying Integrations. Once both dependencies have published their endpoint exports, add `--exclusively` to deploy only Integrations.
+
+```powershell
+pnpm --filter @second-memory/aws build:zip:integrations
+pnpm --filter @second-memory/aws build
+pnpm --filter @second-memory/aws cdk diff --method=template
+pnpm --filter @second-memory/aws cdk deploy SecondMemoryIntegrations
+```
+
+Record `IntegrationsServiceUrl`, `IntegrationsServiceRevision`, and `IntegrationDataTableName` from the stack outputs.
+
+### Verify Integrations
+
+Send `GET /health` to `IntegrationsServiceUrl` and check for HTTP 200 with `status: "ok"`. Confirm a CORS preflight request from an approved browser origin succeeds and rejects an unapproved origin. Verify `POST /v1/connections/google/start` returns HTTP 401 without a Firebase bearer token and that unsigned requests do not reach the service. Verify the OAuth callback with an unknown state redirects to `WEB_CONNECTIONS_RETURN_URL` with `gmail=invalid_state`.
+
+For the first end-to-end check, use a test Google account in the consent screen test users list. Link Gmail from the web app, confirm the connection appears with status `active`, and confirm no token values appear in responses or logs. Disconnect and confirm access is revoked in the Google account.
+
+### Troubleshoot an Integrations health check returning 502
+
+Check the `lambda-web-error-type` response header and the serving revision's CloudWatch logs. Integrations loads its Google OAuth client secret before opening the HTTP port, so a startup failure can also affect `/health`.
+
+If the log says `Unable to read the Google OAuth client secret SecureString from SSM Parameter Store`, check the serving revision's `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`. Verify the exact path exists in the same account and Region, contains a nonempty `SecureString`, and the execution role can read and decrypt it. If the parameter is missing, create it at the configured path and retry `GET /health`. A fresh environment reads it on startup. If the path or KMS key in the stack configuration changes, redeploy Integrations.
+
 ## Roll back a revision or rotate credentials
 
 Archive each verified ZIP and its CDK inputs. To roll back, set the corresponding artifact path in `infra/aws/.env` to the absolute path of the archived ZIP.
@@ -136,6 +172,7 @@ Archive each verified ZIP and its CDK inputs. To roll back, set the correspondin
 | Internal Memory | `INTERNAL_MEMORY_ARTIFACT_PATH` |
 | Ask             | `ASK_ARTIFACT_PATH`             |
 | User            | `USER_ARTIFACT_PATH`            |
+| Integrations    | `INTEGRATIONS_ARTIFACT_PATH`    |
 
 Restore compatible inputs. For a Memory rollback, use a ZIP with the CA that matches the database endpoint and keep the other function pointed at its serving ZIP. For Ask, use a ZIP compatible with the deployed DynamoDB session table. Review the diff for endpoint replacement before deploying, then verify the restored revision serves the same URL and passes its smoke checks.
 

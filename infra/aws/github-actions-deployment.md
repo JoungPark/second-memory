@@ -1,6 +1,6 @@
 # Deploy to AWS with GitHub Actions
 
-Every push to `main` queues an AWS deployment of that commit, including web-only and documentation changes. You can also start a deployment manually from `main`. Both triggers use the same production queue. GitHub Actions builds three Arm64 ZIPs, diffs all stacks, applies pending Memory Service Prisma migrations, and deploys the stacks. A migration failure stops deployment. Vercel handles the web app and mobile releases stay manual. [Deployment workflow](../../.github/workflows/deploy-aws.yml)
+Every push to `main` queues an AWS deployment of that commit, including web-only and documentation changes. You can also start a deployment manually from `main`. Both triggers use the same production queue. GitHub Actions builds four Arm64 ZIPs, diffs all stacks, applies pending Memory Service Prisma migrations, and deploys the stacks. A migration failure stops deployment. Vercel handles the web app and mobile releases stay manual. [Deployment workflow](../../.github/workflows/deploy-aws.yml)
 
 ## Run a deployment manually
 
@@ -26,16 +26,17 @@ See GitHub's guide for the provider setup, IAM trust conditions, and supported s
 
 Under **Settings → Secrets and variables → Actions**, add the following repository variables from the active deployment configuration. [CDK settings](.env.example)
 
-| Purpose    | Variable names                                                                  |
-| ---------- | ------------------------------------------------------------------------------- |
-| AWS target | `AWS_DEPLOY_ROLE_ARN`, `AWS_ACCOUNT`, `AWS_REGION`                              |
-| Shared     | `CORS_ORIGINS`, `FIREBASE_PROJECT_ID`, `DATABASE_URL_PARAMETER_NAME`            |
-| Memory     | `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, `EMBEDDING_API_KEY_PARAMETER_NAME`     |
-| Ask        | `ASK_OPENAI_BASE_URL`, `ASK_OPENAI_MODEL`, `ASK_OPENAI_API_KEY_PARAMETER_NAME`  |
-| Credits    | `NOTE_DAILY_CREDIT_LIMIT` (default 100), `ASK_DAILY_CREDIT_LIMIT` (default 10)  |
-| Optional   | `ALARM_TOPIC_ARN`, `SSM_PARAMETER_KMS_KEY_ARN`, `ASK_SSM_PARAMETER_KMS_KEY_ARN` |
+| Purpose      | Variable names                                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| AWS target   | `AWS_DEPLOY_ROLE_ARN`, `AWS_ACCOUNT`, `AWS_REGION`                                                                               |
+| Shared       | `CORS_ORIGINS`, `FIREBASE_PROJECT_ID`, `DATABASE_URL_PARAMETER_NAME`                                                             |
+| Memory       | `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, `EMBEDDING_API_KEY_PARAMETER_NAME`                                                      |
+| Ask          | `ASK_OPENAI_BASE_URL`, `ASK_OPENAI_MODEL`, `ASK_OPENAI_API_KEY_PARAMETER_NAME`                                                   |
+| Integrations | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`, `GOOGLE_OAUTH_REDIRECT_URI`, `WEB_CONNECTIONS_RETURN_URL` |
+| Credits      | `NOTE_DAILY_CREDIT_LIMIT` (default 100), `ASK_DAILY_CREDIT_LIMIT` (default 10)                                                   |
+| Optional     | `ALARM_TOPIC_ARN`, `SSM_PARAMETER_KMS_KEY_ARN`, `ASK_SSM_PARAMETER_KMS_KEY_ARN`, `INTEGRATIONS_SSM_PARAMETER_KMS_KEY_ARN`        |
 
-Add the contents of the production database CA PEM file as the multiline repository secret `DATABASE_CA_PEM`. The workflow restores it before building Memory. The database URL and provider API keys stay in the SSM SecureStrings identified by the three parameter names.
+Add the contents of the production database CA PEM file as the multiline repository secret `DATABASE_CA_PEM`. The workflow restores it before building Memory. The database URL, provider API keys, and Google OAuth client secret stay in the SSM SecureStrings identified by the four parameter names.
 
 The migration step uses the Memory Service Docker build image, which already contains Prisma and its engines. It reuses the database URL from SSM and mounts the same CA to verify PostgreSQL TLS. Before the first run, confirm the GitHub runner can reach PostgreSQL and the login in the URL can apply the pending schema changes.
 

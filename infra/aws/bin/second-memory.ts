@@ -2,6 +2,7 @@ import { App } from 'aws-cdk-lib';
 import { resolve } from 'node:path';
 import { MemoryServiceStack } from '../lib/memory-service-stack';
 import { AskServiceStack } from '../lib/ask-service-stack';
+import { IntegrationsServiceStack } from '../lib/integrations-service-stack';
 import { UserServiceStack } from '../lib/user-service-stack';
 
 function required(name: string): string {
@@ -16,6 +17,15 @@ function requiredProviderUrl(name: string): string {
   const url = URL.parse(required(name));
   if (url?.protocol !== 'https:' || url.username || url.password || /[?#]/.test(url.href)) {
     throw new Error(`${name} must be an HTTPS provider URL without credentials, a query, or a fragment`);
+  }
+  return url.href.replace(/\/$/, '');
+}
+
+function requiredHttpsUrl(name: string): string {
+  const value = required(name);
+  const url = URL.parse(value);
+  if (!url || url.protocol !== 'https:' || url.username || url.password || /[?#]/.test(value)) {
+    throw new Error(`${name} must be an HTTPS URL without credentials, a query, or a fragment`);
   }
   return url.href.replace(/\/$/, '');
 }
@@ -46,8 +56,23 @@ const embeddingApiKeyParameterName = requiredSsmParameterName('EMBEDDING_API_KEY
 const chatBaseUrl = requiredProviderUrl('ASK_OPENAI_BASE_URL');
 const chatModel = required('ASK_OPENAI_MODEL');
 const chatKeyParameterName = requiredSsmParameterName('ASK_OPENAI_API_KEY_PARAMETER_NAME');
-if (new Set([databaseUrlParameterName, embeddingApiKeyParameterName, chatKeyParameterName]).size !== 3) {
-  throw new Error('Database, embedding, and chat credentials require distinct SSM parameters');
+const googleClientSecretParameterName = requiredSsmParameterName('GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME');
+const googleClientId = required('GOOGLE_OAUTH_CLIENT_ID');
+const googleRedirectUri = requiredHttpsUrl('GOOGLE_OAUTH_REDIRECT_URI');
+if (new URL(googleRedirectUri).pathname !== '/v1/connections/google/callback') {
+  throw new Error('GOOGLE_OAUTH_REDIRECT_URI must use the /v1/connections/google/callback path');
+}
+const webConnectionsReturnUrl = requiredHttpsUrl('WEB_CONNECTIONS_RETURN_URL');
+const firebaseProjectId = required('FIREBASE_PROJECT_ID');
+if (
+  new Set([
+    databaseUrlParameterName,
+    embeddingApiKeyParameterName,
+    chatKeyParameterName,
+    googleClientSecretParameterName,
+  ]).size !== 4
+) {
+  throw new Error('Database, embedding, chat, and Google OAuth credentials require distinct SSM parameters');
 }
 
 const app = new App();
@@ -55,7 +80,7 @@ const app = new App();
 const user = new UserServiceStack(app, 'SecondMemoryUserService', {
   env,
   artifactPath: resolve(process.env.USER_ARTIFACT_PATH?.trim() || 'dist/assets/user-service.zip'),
-  firebaseProjectId: required('FIREBASE_PROJECT_ID'),
+  firebaseProjectId,
   corsOrigins,
   noteDailyCreditLimit: process.env.NOTE_DAILY_CREDIT_LIMIT?.trim() || '100',
   askDailyCreditLimit: process.env.ASK_DAILY_CREDIT_LIMIT?.trim() || '10',
@@ -87,16 +112,19 @@ const memory = new MemoryServiceStack(app, 'SecondMemoryMemoryService', {
 });
 memory.addStackDependency(user);
 
+const internalMemoryUrl = memory.exportValue(memory.internalUrl, {
+  name: `${memory.stackName}:InternalMemoryServiceUrl`,
+});
+const internalMemoryEndpointArn = memory.exportValue(memory.internalEndpointArn, {
+  name: `${memory.stackName}:InternalMemoryServiceEndpointArn`,
+});
+
 const ask = new AskServiceStack(app, 'SecondMemoryAskService', {
   env,
   artifactPath: resolve(process.env.ASK_ARTIFACT_PATH ?? 'dist/assets/ask-service.zip'),
   corsOrigins,
-  memoryUrl: memory.exportValue(memory.internalUrl, {
-    name: `${memory.stackName}:InternalMemoryServiceUrl`,
-  }),
-  memoryEndpointArn: memory.exportValue(memory.internalEndpointArn, {
-    name: `${memory.stackName}:InternalMemoryServiceEndpointArn`,
-  }),
+  memoryUrl: internalMemoryUrl,
+  memoryEndpointArn: internalMemoryEndpointArn,
   userServiceUrl,
   userServiceEndpointArn,
   chatBaseUrl,
@@ -107,3 +135,22 @@ const ask = new AskServiceStack(app, 'SecondMemoryAskService', {
 });
 ask.addStackDependency(memory);
 ask.addStackDependency(user);
+
+const integrations = new IntegrationsServiceStack(app, 'SecondMemoryIntegrations', {
+  env,
+  artifactPath: resolve(process.env.INTEGRATIONS_ARTIFACT_PATH?.trim() || 'dist/assets/integrations-service.zip'),
+  corsOrigins,
+  firebaseProjectId,
+  googleClientId,
+  googleClientSecretParameterName,
+  googleClientSecretKmsKeyArn: process.env.INTEGRATIONS_SSM_PARAMETER_KMS_KEY_ARN?.trim(),
+  googleRedirectUri,
+  webConnectionsReturnUrl,
+  userServiceUrl,
+  userServiceEndpointArn,
+  memoryUrl: internalMemoryUrl,
+  memoryEndpointArn: internalMemoryEndpointArn,
+  alarmTopicArn,
+});
+integrations.addStackDependency(memory);
+integrations.addStackDependency(user);
