@@ -143,7 +143,7 @@ New table owned by the integration service. Same `pk`/`sk` pattern as `UserData`
 | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `USER#<userId>` / `CONNECTION#<connectionId>`                  | Connection record: `connectionId`, `provider: "google"`, `providerAccountId` (Google `sub`), `email`, `scopes`, `refreshTokenCiphertext`, `refreshTokenKeyId`, `status`, `linkedAt`, `updatedAt`. Holds no access token.         |
 | `USER#<userId>` / `GOOGLE#<sub>`                               | User-scoped Google link item: `connectionId`. Written in the same transaction as the connection. Prevents duplicate connections for the same user and Google account. Other users can link the same Google account.              |
-| `STATE#<state>`                                                | OAuth state: `userId`, `tenantId`, `kind` (`link` or `reconnect`), optional `connectionId`, `codeVerifier`, `expiresAt`. DynamoDB TTL is set to `expiresAt`. The callback also checks expiry and deletes the item conditionally. |
+| `STATE#<state>` / `STATE`                                      | OAuth state: `userId`, `tenantId`, `kind` (`link` or `reconnect`), optional `connectionId`, `codeVerifier`, `expiresAt`. DynamoDB TTL is set to `expiresAt`. The callback also checks expiry and deletes the item conditionally. |
 | `USER#<userId>` / `ITEM#gmail#<providerAccountId>#<messageId>` | Gmail message processing record: `status` (`pending`, `summarized`, `done`, `failed`), `chargeId`, `generatedContent`, `memoryId`, `subject`, `sender`, `occurredAt`, `lastError`, `updatedAt`.                                  |
 | `USER#<userId>` / `SYNC#gmail#<providerAccountId>`             | Per-connection sync lease: `leaseId`, `expiresAt`. Prevents overlapping manual sync runs.                                                                                                                                        |
 
@@ -387,11 +387,11 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 
 ### 004-2 Add connection storage, state store, and token encryption
 
-- [ ] Add connection, user-scoped Google link, and OAuth state item types and strict DynamoDB encode/decode helpers in `connections/connection-record.ts` and `dynamo-connections-store.ts`.
-- [ ] Add `dynamo-state-store.ts` with create, expiry check, and conditional single-use delete.
-- [ ] Add transactional writes for the connection plus the user-scoped Google link item. Reuse the existing connection for the same user and allow separate connections when another user links the same Google account.
-- [ ] Add `connections/token-cipher.ts` using KMS Encrypt/Decrypt with encryption context for user, provider, Google account, and connection.
-- [ ] Verify with unit tests for decode validation, same-user duplicate link reuse, cross-user shared Gmail links, state reuse and expiry, encryption context usage, and reconnect updating the same connection ID.
+- [x] Add connection, user-scoped Google link, and OAuth state item types and strict DynamoDB encode/decode helpers in `connections/connection-record.ts` and `dynamo-connections-store.ts`.
+- [x] Add `dynamo-state-store.ts` with create, expiry check, and conditional single-use delete.
+- [x] Add transactional writes for the connection plus the user-scoped Google link item. Reuse the existing connection for the same user and allow separate connections when another user links the same Google account.
+- [x] Add `connections/token-cipher.ts` using KMS Encrypt/Decrypt with encryption context for user, provider, Google account, and connection.
+- [x] Verify with unit tests for decode validation, same-user duplicate link reuse, cross-user shared Gmail links, state reuse and expiry, encryption context usage, and reconnect updating the same connection ID.
 
 ### 004-3 Implement Google OAuth and connection routes
 
