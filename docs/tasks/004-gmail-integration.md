@@ -379,11 +379,11 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 
 ### 004-1 Scaffold integrations service
 
-- [ ] Create `services/integrations-service` as a NestJS workspace named `@second-memory/integrations-service`, following the structure of `services/ask-service`.
-- [ ] Add `main.ts`, `app.module.ts`, `app-http.ts`, `config/configuration.ts`, `config/lambda-web.ts`, and `health/health.controller.ts`.
-- [ ] Add dependency setup for `@second-memory/nest-auth`, `@second-memory/nest-internal-api`, `@second-memory/shared-types`, AWS SDK DynamoDB, KMS, and SSM.
-- [ ] Add `.env.example`, local default port `3004`, and a README covering local setup and required Google Cloud configuration.
-- [ ] Verify with `pnpm --filter @second-memory/integrations-service build`, lint, and the workspace health test.
+- [x] Create `services/integrations-service` as a NestJS workspace named `@second-memory/integrations-service`, following the structure of `services/ask-service`.
+- [x] Add `main.ts`, `app.module.ts`, `app-http.ts`, `config/configuration.ts`, `config/lambda-web.ts`, and `health/health.controller.ts`.
+- [x] Add dependency setup for `@second-memory/nest-auth`, `@second-memory/nest-internal-api`, `@second-memory/shared-types`, AWS SDK DynamoDB, KMS, and SSM.
+- [x] Add `.env.example`, local default port `3004`, and a README covering local setup and required Google Cloud configuration.
+- [x] Verify with `pnpm --filter @second-memory/integrations-service build`, lint, and the workspace health test.
 
 ### 004-2 Add connection storage, state store, and token encryption
 
