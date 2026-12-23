@@ -1,3 +1,4 @@
+export * from './connections';
 export * from './credits';
 
 export type MemoryId = string;

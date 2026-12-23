@@ -1,0 +1,119 @@
+export const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
+export const GOOGLE_OAUTH_SCOPES = ['openid', 'email', GMAIL_READONLY_SCOPE] as const;
+
+const AUTHORIZATION_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
+const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
+const REQUEST_TIMEOUT_MS = 5_000;
+
+export interface GoogleOAuthConfig {
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+}
+
+export interface GoogleTokenGrant {
+  accessToken: string;
+  refreshToken?: string;
+  scopes: string[];
+}
+
+export interface GoogleUserInfo {
+  providerAccountId: string;
+  email: string;
+}
+
+export class GoogleOAuthError extends Error {
+  constructor(message = 'Google OAuth request failed') {
+    super(message);
+    this.name = 'GoogleOAuthError';
+  }
+}
+
+export class GoogleOAuthClient {
+  constructor(private readonly config: GoogleOAuthConfig) {
+    if (!config.clientId.trim() || !config.clientSecret.trim() || !config.redirectUri.trim()) {
+      throw new Error('Google OAuth client ID, client secret, and redirect URI are required');
+    }
+  }
+
+  buildAuthorizationUrl(params: { state: string; codeChallenge: string }): string {
+    const url = new URL(AUTHORIZATION_URL);
+    url.searchParams.set('client_id', this.config.clientId);
+    url.searchParams.set('redirect_uri', this.config.redirectUri);
+    url.searchParams.set('response_type', 'code');
+    url.searchParams.set('scope', GOOGLE_OAUTH_SCOPES.join(' '));
+    url.searchParams.set('access_type', 'offline');
+    url.searchParams.set('prompt', 'consent');
+    url.searchParams.set('include_granted_scopes', 'true');
+    url.searchParams.set('state', params.state);
+    url.searchParams.set('code_challenge', params.codeChallenge);
+    url.searchParams.set('code_challenge_method', 'S256');
+    return url.toString();
+  }
+
+  async exchangeCode(code: string, codeVerifier: string): Promise<GoogleTokenGrant> {
+    const response = await this.request(TOKEN_URL, {
+      client_id: this.config.clientId,
+      client_secret: this.config.clientSecret,
+      code,
+      code_verifier: codeVerifier,
+      grant_type: 'authorization_code',
+      redirect_uri: this.config.redirectUri,
+    });
+    const payload = await this.readJson(response);
+    const accessToken = typeof payload.access_token === 'string' ? payload.access_token : '';
+    if (!accessToken) throw new GoogleOAuthError();
+    const refreshToken =
+      typeof payload.refresh_token === 'string' && payload.refresh_token ? payload.refresh_token : undefined;
+    const scopes = typeof payload.scope === 'string' ? payload.scope.split(/\s+/).filter(Boolean) : [];
+    return { accessToken, ...(refreshToken === undefined ? {} : { refreshToken }), scopes };
+  }
+
+  async getUserInfo(accessToken: string): Promise<GoogleUserInfo> {
+    const response = await fetch(USERINFO_URL, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      redirect: 'error',
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new GoogleOAuthError();
+    }
+    const payload = await this.readJson(response);
+    const providerAccountId = typeof payload.sub === 'string' ? payload.sub : '';
+    const email = typeof payload.email === 'string' ? payload.email : '';
+    if (!providerAccountId || !email) throw new GoogleOAuthError();
+    return { providerAccountId, email };
+  }
+
+  async revokeToken(token: string): Promise<void> {
+    const response = await this.request(REVOKE_URL, { token });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new GoogleOAuthError();
+    }
+  }
+
+  private async request(url: string, body: Record<string, string>): Promise<Response> {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(body).toString(),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      redirect: 'error',
+    });
+  }
+
+  private async readJson(response: Response): Promise<Record<string, unknown>> {
+    try {
+      const payload = (await response.json()) as unknown;
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error();
+      return payload as Record<string, unknown>;
+    } catch {
+      throw new GoogleOAuthError();
+    }
+  }
+}

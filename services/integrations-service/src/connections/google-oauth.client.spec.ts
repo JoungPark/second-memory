@@ -1,0 +1,128 @@
+import { GMAIL_READONLY_SCOPE, GOOGLE_OAUTH_SCOPES, GoogleOAuthClient, GoogleOAuthError } from './google-oauth.client';
+
+const config = {
+  clientId: 'client-id',
+  clientSecret: 'client-secret',
+  redirectUri: 'http://localhost:3004/v1/connections/google/callback',
+};
+
+function client() {
+  return new GoogleOAuthClient(config);
+}
+
+afterEach(() => jest.restoreAllMocks());
+
+describe('GoogleOAuthClient', () => {
+  it('builds an offline PKCE authorization URL with only the required scopes', () => {
+    const url = new URL(client().buildAuthorizationUrl({ state: 'state-1', codeChallenge: 'challenge-1' }));
+    expect(`${url.origin}${url.pathname}`).toBe('https://accounts.google.com/o/oauth2/v2/auth');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      client_id: config.clientId,
+      redirect_uri: config.redirectUri,
+      response_type: 'code',
+      scope: GOOGLE_OAUTH_SCOPES.join(' '),
+      access_type: 'offline',
+      prompt: 'consent',
+      include_granted_scopes: 'true',
+      state: 'state-1',
+      code_challenge: 'challenge-1',
+      code_challenge_method: 'S256',
+    });
+    expect(url.searchParams.get('scope')).toContain(GMAIL_READONLY_SCOPE);
+  });
+
+  it('exchanges an authorization code and returns the grant details', async () => {
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      Response.json({
+        access_token: 'access-token',
+        refresh_token: 'refresh-token',
+        scope: `openid email ${GMAIL_READONLY_SCOPE}`,
+        token_type: 'Bearer',
+        expires_in: 3600,
+      }),
+    );
+    await expect(client().exchangeCode('auth-code', 'code-verifier')).resolves.toEqual({
+      accessToken: 'access-token',
+      refreshToken: 'refresh-token',
+      scopes: ['openid', 'email', GMAIL_READONLY_SCOPE],
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe('https://oauth2.googleapis.com/token');
+    expect(init?.method).toBe('POST');
+    expect(init?.headers).toEqual({ 'Content-Type': 'application/x-www-form-urlencoded' });
+    expect(Object.fromEntries(new URLSearchParams(String(init?.body)))).toEqual({
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
+      code: 'auth-code',
+      code_verifier: 'code-verifier',
+      grant_type: 'authorization_code',
+      redirect_uri: config.redirectUri,
+    });
+  });
+
+  it('reports missing optional grant fields without inventing values', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ access_token: 'access-token', scope: '' }));
+    await expect(client().exchangeCode('auth-code', 'code-verifier')).resolves.toEqual({
+      accessToken: 'access-token',
+      scopes: [],
+    });
+  });
+
+  it('fails exchange and userinfo calls on invalid responses', async () => {
+    const fetchMock = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('unauthorized', { status: 401 }))
+      .mockResolvedValueOnce(Response.json({}))
+      .mockResolvedValueOnce(Response.json('not-an-object'));
+    await expect(client().exchangeCode('code', 'verifier')).rejects.toBeInstanceOf(GoogleOAuthError);
+    await expect(client().exchangeCode('code', 'verifier')).rejects.toBeInstanceOf(GoogleOAuthError);
+    await expect(client().exchangeCode('code', 'verifier')).rejects.toBeInstanceOf(GoogleOAuthError);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('reads the stable Google account ID and email from userinfo', async () => {
+    const fetchMock = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ sub: '1234567890', email: 'alice@example.com' }));
+    await expect(client().getUserInfo('access-token')).resolves.toEqual({
+      providerAccountId: '1234567890',
+      email: 'alice@example.com',
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe('https://openidconnect.googleapis.com/v1/userinfo');
+    expect(init?.headers).toEqual({ Authorization: 'Bearer access-token' });
+  });
+
+  it('rejects userinfo responses without a subject or email', async () => {
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ sub: '1234567890' }))
+      .mockResolvedValueOnce(Response.json({ sub: '', email: 'alice@example.com' }));
+    await expect(client().getUserInfo('access-token')).rejects.toBeInstanceOf(GoogleOAuthError);
+    await expect(client().getUserInfo('access-token')).rejects.toBeInstanceOf(GoogleOAuthError);
+  });
+
+  it('revokes a token and rejects failed requests', async () => {
+    const fetchMock = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(new Response('bad token', { status: 400 }));
+    await expect(client().revokeToken('refresh-token')).resolves.toBeUndefined();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe('https://oauth2.googleapis.com/revoke');
+    expect(Object.fromEntries(new URLSearchParams(String(init?.body)))).toEqual({ token: 'refresh-token' });
+    await expect(client().revokeToken('refresh-token')).rejects.toBeInstanceOf(GoogleOAuthError);
+  });
+
+  it('requires complete OAuth client configuration', () => {
+    for (const invalid of [
+      { ...config, clientId: ' ' },
+      { ...config, clientSecret: '' },
+      { ...config, redirectUri: '' },
+    ]) {
+      expect(() => new GoogleOAuthClient(invalid)).toThrow(
+        'Google OAuth client ID, client secret, and redirect URI are required',
+      );
+    }
+  });
+});

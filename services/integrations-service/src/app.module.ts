@@ -1,6 +1,7 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import configuration from './config/configuration';
+import { ConnectionsModule } from './connections/connections.module';
 import { HealthModule } from './health/health.module';
 
 @Module({
@@ -10,6 +11,7 @@ import { HealthModule } from './health/health.module';
       load: [configuration],
     }),
     HealthModule,
+    ConnectionsModule,
   ],
 })
 export class AppModule {

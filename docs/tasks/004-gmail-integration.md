@@ -395,12 +395,12 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 
 ### 004-3 Implement Google OAuth and connection routes
 
-- [ ] Add shared connection contracts to `packages/shared-types`: provider, status, `ConnectionSummary`, list response, start request, and start response.
-- [ ] Add `connections/google-oauth.client.ts`: authorization URL builder with PKCE, code exchange, userinfo lookup, and token revocation.
-- [ ] Add `connections.controller.ts` and service methods for start, callback, list, and delete.
-- [ ] Require refresh token and `gmail.readonly` at callback. Map all callback failures to redirect result values. Redirect only to the configured web return URL.
-- [ ] Enforce ownership on list, reconnect, and delete. Never return token fields.
-- [ ] Verify with unit tests for routes, auth, validation, redirect result mapping, scope and refresh-token failures, same-user link reuse, shared Gmail across users, and disconnect revocation flow.
+- [x] Add shared connection contracts to `packages/shared-types`: provider, status, `ConnectionSummary`, list response, start request, and start response.
+- [x] Add `connections/google-oauth.client.ts`: authorization URL builder with PKCE, code exchange, userinfo lookup, and token revocation.
+- [x] Add `connections.controller.ts` and service methods for start, callback, list, and delete.
+- [x] Require refresh token and `gmail.readonly` at callback. Map all callback failures to redirect result values. Redirect only to the configured web return URL.
+- [x] Enforce ownership on list, reconnect, and delete. Never return token fields.
+- [x] Verify with unit tests for routes, auth, validation, redirect result mapping, scope and refresh-token failures, same-user link reuse, shared Gmail across users, and disconnect revocation flow.
 
 ### 004-4 Add integrations AWS stack and deployment wiring
 

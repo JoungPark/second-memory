@@ -2,7 +2,15 @@
 
 NestJS service for external integrations. It owns provider connections, OAuth flows, encrypted refresh tokens, sync state, and provider-specific logic.
 
-The service is currently a scaffold. It exposes `GET /health`. Gmail linking and sync routes are added by the following tasks in [004](../../docs/tasks/004-gmail-integration.md).
+The service currently provides Google connection linking and management routes plus `GET /health`. Gmail sync routes are added by the following tasks in [004](../../docs/tasks/004-gmail-integration.md).
+
+## API
+
+- `POST /v1/connections/google/start` — Firebase bearer. Starts Google OAuth linking or reconnecting (`connectionId` optional). Returns `{ authorizationUrl }`.
+- `GET /v1/connections/google/callback` — Public OAuth callback. Validates single-use state, exchanges the code, and redirects to the configured web URL with a `gmail` result.
+- `GET /v1/connections` — Firebase bearer. Lists the caller's connections without token fields.
+- `DELETE /v1/connections/:connectionId` — Firebase bearer. Revokes Google access and removes the connection.
+- `GET /health` — Service health.
 
 ## Local development
 
