@@ -12,7 +12,7 @@ Copy `infra/aws/.env.example` to `infra/aws/.env` for a new workspace. Set the A
 
 CDK synthesizes all stacks even when you select one. Configure all four services and make their ZIPs available before running a diff or deploy. For subsequent updates, rebuild the ZIPs affected by your changes.
 
-Both providers require an HTTPS base URL without credentials, a query, or a fragment, and a nonempty model name. Before starting the functions, create four separate, nonempty SSM Parameter Store `SecureString` values in the target account and Region. The settings in `infra/aws/.env` identify existing parameters.
+Both providers require an HTTPS base URL without credentials, a query, or a fragment, and a nonempty model name. Before starting the functions, create five separate, nonempty SSM Parameter Store `SecureString` values in the target account and Region. The settings in `infra/aws/.env` identify existing parameters.
 
 | CDK setting                                 | Parameter value                | Read at startup by    |
 | ------------------------------------------- | ------------------------------ | --------------------- |
@@ -20,6 +20,7 @@ Both providers require an HTTPS base URL without credentials, a query, or a frag
 | `EMBEDDING_API_KEY_PARAMETER_NAME`          | Embedding provider API key     | Both Memory functions |
 | `ASK_OPENAI_API_KEY_PARAMETER_NAME`         | Chat provider API key          | Ask                   |
 | `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME` | Google OAuth Web client secret | Integrations          |
+| `INTEGRATION_LLM_API_KEY_PARAMETER_NAME`    | Integration LLM API key        | Integrations          |
 
 Run the commands in this README from the repository root. Install dependencies and confirm the active AWS identity.
 
@@ -129,7 +130,7 @@ If the log says `Unable to read the chat API key SecureString from SSM Parameter
 
 ## Integrations service
 
-Set `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`, `GOOGLE_OAUTH_REDIRECT_URI`, and `WEB_CONNECTIONS_RETURN_URL`. Set `INTEGRATIONS_SSM_PARAMETER_KMS_KEY_ARN` if the Google client secret SSM parameter uses a customer-managed KMS key.
+Set `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`, `GOOGLE_OAUTH_REDIRECT_URI`, `WEB_CONNECTIONS_RETURN_URL`, `INTEGRATION_LLM_BASE_URL`, `INTEGRATION_LLM_MODEL`, and `INTEGRATION_LLM_API_KEY_PARAMETER_NAME`. Set `INTEGRATION_LLM_TIMEOUT_MS` to override the default 25000 ms timeout. Set `INTEGRATIONS_SSM_PARAMETER_KMS_KEY_ARN` or `INTEGRATION_LLM_SSM_PARAMETER_KMS_KEY_ARN` if the corresponding SSM parameter uses a customer-managed KMS key.
 
 Create a Google Cloud project and enable the Gmail API. Configure an OAuth consent screen in Testing mode with the Google accounts that will connect while developing. Create a **Web application** OAuth client and register `GOOGLE_OAUTH_REDIRECT_URI` as an authorized redirect URI. Store the client secret in `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME` as an SSM `SecureString`.
 
@@ -160,7 +161,7 @@ For the first end-to-end check, use a test Google account in the consent screen 
 
 Check the `lambda-web-error-type` response header and the serving revision's CloudWatch logs. Integrations loads its Google OAuth client secret before opening the HTTP port, so a startup failure can also affect `/health`.
 
-If the log says `Unable to read the Google OAuth client secret SecureString from SSM Parameter Store`, check the serving revision's `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`. Verify the exact path exists in the same account and Region, contains a nonempty `SecureString`, and the execution role can read and decrypt it. If the parameter is missing, create it at the configured path and retry `GET /health`. A fresh environment reads it on startup. If the path or KMS key in the stack configuration changes, redeploy Integrations.
+If the log says `Unable to read the configured SecureString credentials from SSM Parameter Store`, check the serving revision's `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME` and `INTEGRATION_LLM_API_KEY_PARAMETER_NAME`. Verify both exact paths exist in the same account and Region, contain nonempty `SecureString` values, and the execution role can read and decrypt them. If a parameter is missing, create it at the configured path and retry `GET /health`. A fresh environment reads them on startup. If a path or KMS key in the stack configuration changes, redeploy Integrations.
 
 ## Roll back a revision or rotate credentials
 

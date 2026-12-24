@@ -10,7 +10,6 @@ import { DynamoStateStore } from './dynamo-state-store';
 import { GoogleOAuthClient } from './google-oauth.client';
 import { GoogleTokenService } from './google-token.service';
 import { TokenCipher } from './token-cipher';
-import { GmailClient } from '../gmail/gmail.client';
 
 @Module({
   imports: [UserServiceAuthModule],
@@ -54,8 +53,7 @@ import { GmailClient } from '../gmail/gmail.client';
     },
     ConnectionsService,
     GoogleTokenService,
-    GmailClient,
   ],
-  exports: [GoogleTokenService, GmailClient],
+  exports: [GoogleTokenService],
 })
 export class ConnectionsModule {}

@@ -446,11 +446,11 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 
 ### 004-9 Add integration LLM summarization
 
-- [ ] Add integration service config for its own OpenAI-compatible base URL, model, timeout, and SSM API key parameter.
-- [ ] Add a thin OpenAI-compatible client module and error mapping.
-- [ ] Add the email-to-memory prompt that preserves useful facts and treats email content as untrusted data.
-- [ ] Reject empty LLM output as a failed summarization.
-- [ ] Verify with unit tests for request shape, timeout and error mapping, prompt-injection wording, output trimming, and empty output handling.
+- [x] Add integration service config for its own OpenAI-compatible base URL, model, timeout, and SSM API key parameter.
+- [x] Add a thin OpenAI-compatible client module and error mapping.
+- [x] Add the email-to-memory prompt that preserves useful facts and treats email content as untrusted data.
+- [x] Reject empty LLM output as a failed summarization.
+- [x] Verify with unit tests for request shape, timeout and error mapping, prompt-injection wording, output trimming, and empty output handling.
 
 ### 004-10 Implement manual Gmail sync pipeline
 

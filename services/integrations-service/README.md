@@ -46,8 +46,17 @@ Swagger UI is available at [http://localhost:3004/docs](http://localhost:3004/do
 | `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME` | SSM `SecureString` parameter holding the client secret on Lambda Web. |
 | `GOOGLE_OAUTH_REDIRECT_URI`                 | Registered Google OAuth callback URL.                                 |
 | `WEB_CONNECTIONS_RETURN_URL`                | Web app URL the OAuth callback redirects to after linking an account. |
+| `INTEGRATION_LLM_BASE_URL`                  | OpenAI-compatible provider base URL.                                  |
+| `INTEGRATION_LLM_MODEL`                     | Model identifier for email memory summarization.                      |
+| `INTEGRATION_LLM_TIMEOUT_MS`                | LLM request timeout in milliseconds. Default `25000`.                 |
+| `INTEGRATION_LLM_API_KEY`                   | LLM API key for local development.                                    |
+| `INTEGRATION_LLM_API_KEY_PARAMETER_NAME`    | SSM `SecureString` parameter holding the LLM API key on Lambda Web.   |
 
-On Lambda Web, the service reads the Google client secret from SSM Parameter Store at startup. Local runs use `GOOGLE_OAUTH_CLIENT_SECRET` from `.env`.
+On Lambda Web, the service reads the Google client secret and integration LLM API key from SSM Parameter Store at startup. Local runs use `GOOGLE_OAUTH_CLIENT_SECRET` and `INTEGRATION_LLM_API_KEY` from `.env`.
+
+## LLM summarization
+
+Email summarization uses its own OpenAI-compatible provider configuration, separate from Ask Service. The client calls `<INTEGRATION_LLM_BASE_URL>/chat/completions` with `INTEGRATION_LLM_MODEL` and a request timeout from `INTEGRATION_LLM_TIMEOUT_MS`. The email prompt treats email content as untrusted data and rejects empty responses.
 
 ## Google Cloud setup
 

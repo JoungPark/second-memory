@@ -26,17 +26,17 @@ See GitHub's guide for the provider setup, IAM trust conditions, and supported s
 
 Under **Settings → Secrets and variables → Actions**, add the following repository variables from the active deployment configuration. [CDK settings](.env.example)
 
-| Purpose      | Variable names                                                                                                                   |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| AWS target   | `AWS_DEPLOY_ROLE_ARN`, `AWS_ACCOUNT`, `AWS_REGION`                                                                               |
-| Shared       | `CORS_ORIGINS`, `FIREBASE_PROJECT_ID`, `DATABASE_URL_PARAMETER_NAME`                                                             |
-| Memory       | `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, `EMBEDDING_API_KEY_PARAMETER_NAME`                                                      |
-| Ask          | `ASK_OPENAI_BASE_URL`, `ASK_OPENAI_MODEL`, `ASK_OPENAI_API_KEY_PARAMETER_NAME`                                                   |
-| Integrations | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`, `GOOGLE_OAUTH_REDIRECT_URI`, `WEB_CONNECTIONS_RETURN_URL` |
-| Credits      | `NOTE_DAILY_CREDIT_LIMIT` (default 100), `ASK_DAILY_CREDIT_LIMIT` (default 10)                                                   |
-| Optional     | `ALARM_TOPIC_ARN`, `SSM_PARAMETER_KMS_KEY_ARN`, `ASK_SSM_PARAMETER_KMS_KEY_ARN`, `INTEGRATIONS_SSM_PARAMETER_KMS_KEY_ARN`        |
+| Purpose      | Variable names                                                                                                                                                                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AWS target   | `AWS_DEPLOY_ROLE_ARN`, `AWS_ACCOUNT`, `AWS_REGION`                                                                                                                                                                                                            |
+| Shared       | `CORS_ORIGINS`, `FIREBASE_PROJECT_ID`, `DATABASE_URL_PARAMETER_NAME`                                                                                                                                                                                          |
+| Memory       | `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, `EMBEDDING_API_KEY_PARAMETER_NAME`                                                                                                                                                                                   |
+| Ask          | `ASK_OPENAI_BASE_URL`, `ASK_OPENAI_MODEL`, `ASK_OPENAI_API_KEY_PARAMETER_NAME`                                                                                                                                                                                |
+| Integrations | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`, `GOOGLE_OAUTH_REDIRECT_URI`, `WEB_CONNECTIONS_RETURN_URL`, `INTEGRATION_LLM_BASE_URL`, `INTEGRATION_LLM_MODEL`, `INTEGRATION_LLM_API_KEY_PARAMETER_NAME`, `INTEGRATION_LLM_TIMEOUT_MS` |
+| Credits      | `NOTE_DAILY_CREDIT_LIMIT` (default 100), `ASK_DAILY_CREDIT_LIMIT` (default 10)                                                                                                                                                                                |
+| Optional     | `ALARM_TOPIC_ARN`, `SSM_PARAMETER_KMS_KEY_ARN`, `ASK_SSM_PARAMETER_KMS_KEY_ARN`, `INTEGRATIONS_SSM_PARAMETER_KMS_KEY_ARN`, `INTEGRATION_LLM_SSM_PARAMETER_KMS_KEY_ARN`                                                                                        |
 
-Add the contents of the production database CA PEM file as the multiline repository secret `DATABASE_CA_PEM`. The workflow restores it before building Memory. The database URL, provider API keys, and Google OAuth client secret stay in the SSM SecureStrings identified by the four parameter names.
+Add the contents of the production database CA PEM file as the multiline repository secret `DATABASE_CA_PEM`. The workflow restores it before building Memory. The database URL, provider API keys, and Google OAuth client secret stay in the SSM SecureStrings identified by the five parameter names.
 
 The migration step uses the Memory Service Docker build image, which already contains Prisma and its engines. It reuses the database URL from SSM and mounts the same CA to verify PostgreSQL TLS. Before the first run, confirm the GitHub runner can reach PostgreSQL and the login in the URL can apply the pending schema changes.
 

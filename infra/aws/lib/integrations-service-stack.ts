@@ -14,6 +14,11 @@ export interface IntegrationsServiceStackProps extends StackProps {
   readonly googleClientSecretParameterName: string;
   readonly googleClientSecretKmsKeyArn?: string;
   readonly googleRedirectUri: string;
+  readonly llmBaseUrl: string;
+  readonly llmModel: string;
+  readonly llmTimeoutMs: string;
+  readonly llmApiKeyParameterName: string;
+  readonly llmApiKeyKmsKeyArn?: string;
   readonly webConnectionsReturnUrl: string;
   readonly userServiceUrl: string;
   readonly userServiceEndpointArn: string;
@@ -58,6 +63,10 @@ export class IntegrationsServiceStack extends Stack {
         GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME: props.googleClientSecretParameterName,
         GOOGLE_OAUTH_REDIRECT_URI: props.googleRedirectUri,
         WEB_CONNECTIONS_RETURN_URL: props.webConnectionsReturnUrl,
+        INTEGRATION_LLM_BASE_URL: props.llmBaseUrl,
+        INTEGRATION_LLM_MODEL: props.llmModel,
+        INTEGRATION_LLM_TIMEOUT_MS: props.llmTimeoutMs,
+        INTEGRATION_LLM_API_KEY_PARAMETER_NAME: props.llmApiKeyParameterName,
         USER_SERVICE_URL: props.userServiceUrl,
         MEMORY_SERVICE_URL: props.memoryUrl,
         FIREBASE_PROJECT_ID: props.firebaseProjectId,
@@ -78,19 +87,22 @@ export class IntegrationsServiceStack extends Stack {
     }).applyBefore(integrations.resourceRevision);
     integrations.addToRolePolicy(
       new PolicyStatement({
-        actions: ['ssm:GetParameter'],
-        resources: [
+        actions: ['ssm:GetParameters'],
+        resources: [props.googleClientSecretParameterName, props.llmApiKeyParameterName].map((name) =>
           this.formatArn({
             service: 'ssm',
             resource: 'parameter',
             arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
-            resourceName: props.googleClientSecretParameterName.slice(1),
+            resourceName: name.slice(1),
           }),
-        ],
+        ),
       }),
     );
     if (props.googleClientSecretKmsKeyArn) {
       Key.fromKeyArn(this, 'GoogleClientSecretKey', props.googleClientSecretKmsKeyArn).grantDecrypt(integrations);
+    }
+    if (props.llmApiKeyKmsKeyArn) {
+      Key.fromKeyArn(this, 'LlmApiKey', props.llmApiKeyKmsKeyArn).grantDecrypt(integrations);
     }
 
     addEndpointAlarms(this, functionName, endpointName, props.alarmTopicArn);

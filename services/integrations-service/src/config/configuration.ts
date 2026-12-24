@@ -1,3 +1,5 @@
+export const DEFAULT_INTEGRATION_LLM_MODEL = 'gpt-6-luna';
+
 export default () => {
   const lambdaWeb = process.env.AWS_LAMBDA_HTTP_ENDPOINT !== undefined;
   return {
@@ -23,6 +25,12 @@ export default () => {
     },
     web: {
       connectionsReturnUrl: process.env.WEB_CONNECTIONS_RETURN_URL,
+    },
+    llm: {
+      baseUrl: process.env.INTEGRATION_LLM_BASE_URL ?? 'https://api.openai.com/v1',
+      apiKey: process.env.INTEGRATION_LLM_API_KEY ?? '',
+      model: process.env.INTEGRATION_LLM_MODEL ?? DEFAULT_INTEGRATION_LLM_MODEL,
+      timeoutMs: parseInt(process.env.INTEGRATION_LLM_TIMEOUT_MS ?? '25000', 10),
     },
   };
 };

@@ -57,6 +57,13 @@ const chatBaseUrl = requiredProviderUrl('ASK_OPENAI_BASE_URL');
 const chatModel = required('ASK_OPENAI_MODEL');
 const chatKeyParameterName = requiredSsmParameterName('ASK_OPENAI_API_KEY_PARAMETER_NAME');
 const googleClientSecretParameterName = requiredSsmParameterName('GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME');
+const llmBaseUrl = requiredProviderUrl('INTEGRATION_LLM_BASE_URL');
+const llmModel = required('INTEGRATION_LLM_MODEL');
+const llmApiKeyParameterName = requiredSsmParameterName('INTEGRATION_LLM_API_KEY_PARAMETER_NAME');
+const llmTimeoutMs = process.env.INTEGRATION_LLM_TIMEOUT_MS?.trim() || '25000';
+if (!/^\d+$/.test(llmTimeoutMs) || !Number.isSafeInteger(Number(llmTimeoutMs)) || Number(llmTimeoutMs) <= 0) {
+  throw new Error('INTEGRATION_LLM_TIMEOUT_MS must be a positive integer');
+}
 const googleClientId = required('GOOGLE_OAUTH_CLIENT_ID');
 const googleRedirectUri = requiredHttpsUrl('GOOGLE_OAUTH_REDIRECT_URI');
 if (new URL(googleRedirectUri).pathname !== '/v1/connections/google/callback') {
@@ -70,9 +77,12 @@ if (
     embeddingApiKeyParameterName,
     chatKeyParameterName,
     googleClientSecretParameterName,
-  ]).size !== 4
+    llmApiKeyParameterName,
+  ]).size !== 5
 ) {
-  throw new Error('Database, embedding, chat, and Google OAuth credentials require distinct SSM parameters');
+  throw new Error(
+    'Database, embedding, chat, Google OAuth, and integration LLM credentials require distinct SSM parameters',
+  );
 }
 
 const app = new App();
@@ -145,6 +155,11 @@ const integrations = new IntegrationsServiceStack(app, 'SecondMemoryIntegrations
   googleClientSecretParameterName,
   googleClientSecretKmsKeyArn: process.env.INTEGRATIONS_SSM_PARAMETER_KMS_KEY_ARN?.trim(),
   googleRedirectUri,
+  llmBaseUrl,
+  llmModel,
+  llmTimeoutMs,
+  llmApiKeyParameterName,
+  llmApiKeyKmsKeyArn: process.env.INTEGRATION_LLM_SSM_PARAMETER_KMS_KEY_ARN?.trim(),
   webConnectionsReturnUrl,
   userServiceUrl,
   userServiceEndpointArn,
