@@ -1,4 +1,4 @@
-export const CREDIT_ACTION_KINDS = ['capture', 'ask_message', 'ask_summary'] as const;
+export const CREDIT_ACTION_KINDS = ['capture', 'ask_message', 'ask_summary', 'integration_memory'] as const;
 export type CreditActionKind = (typeof CREDIT_ACTION_KINDS)[number];
 
 export interface CreditsBalance {

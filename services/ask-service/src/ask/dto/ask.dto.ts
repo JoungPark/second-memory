@@ -1,4 +1,4 @@
-import { EntryType } from '@second-memory/shared-types';
+import { ENTRY_TYPES, type EntryType } from '@second-memory/shared-types';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -23,7 +23,7 @@ class AskFiltersDto {
   to?: string;
 
   @IsOptional()
-  @IsIn(['note', 'self_talk', 'conversation_summary'])
+  @IsIn(ENTRY_TYPES)
   entryType?: EntryType;
 }
 

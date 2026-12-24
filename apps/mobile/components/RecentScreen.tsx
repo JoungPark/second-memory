@@ -1,4 +1,4 @@
-import { useRecentMemories } from '@second-memory/ui';
+import { formatEntryType, useRecentMemories } from '@second-memory/ui';
 import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -51,7 +51,7 @@ export function RecentScreen({ active }: { active: boolean }) {
                 <View key={memory.id} style={styles.memoryRow}>
                   <View style={styles.memoryMeta}>
                     <Text style={styles.memoryDate}>{new Date(memory.occurredAt).toLocaleString()}</Text>
-                    <Text style={styles.memoryType}>{memory.entryType}</Text>
+                    <Text style={styles.memoryType}>{formatEntryType(memory.entryType)}</Text>
                   </View>
                   <Text style={styles.memoryContent}>{memory.content}</Text>
                 </View>

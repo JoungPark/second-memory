@@ -1,4 +1,4 @@
-import { type CapturedNote, useNoteCapture, usePendingAskContext } from '@second-memory/ui';
+import { formatEntryType, type CapturedNote, useNoteCapture, usePendingAskContext } from '@second-memory/ui';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -69,7 +69,7 @@ export function SelfTalkScreen({ onAskAboutThese }: { onAskAboutThese: () => voi
               <View style={styles.memoryMeta}>
                 <Text style={styles.savedNoteLabel}>Saved</Text>
                 <Text style={styles.memoryDate}>{new Date(relatedCard.savedNote.createdAt).toLocaleString()}</Text>
-                <Text style={styles.memoryType}>{relatedCard.savedNote.entryType}</Text>
+                <Text style={styles.memoryType}>{formatEntryType(relatedCard.savedNote.entryType)}</Text>
               </View>
               <Text style={styles.memoryContent}>{relatedCard.savedNote.content}</Text>
             </View>
@@ -89,7 +89,7 @@ export function SelfTalkScreen({ onAskAboutThese }: { onAskAboutThese: () => voi
                   <View key={memory.id} style={styles.relatedRow}>
                     <View style={styles.memoryMeta}>
                       <Text style={styles.memoryDate}>{new Date(memory.occurredAt).toLocaleString()}</Text>
-                      <Text style={styles.memoryType}>{memory.entryType}</Text>
+                      <Text style={styles.memoryType}>{formatEntryType(memory.entryType)}</Text>
                     </View>
                     <Text style={styles.memoryContent}>{memory.content}</Text>
                   </View>

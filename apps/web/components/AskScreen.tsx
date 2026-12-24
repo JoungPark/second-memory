@@ -1,6 +1,6 @@
 'use client';
 
-import { useAskChat, usePendingAskContext, type ChatMessage } from '@second-memory/ui';
+import { formatEntryType, useAskChat, usePendingAskContext, type ChatMessage } from '@second-memory/ui';
 import { useEffect, useRef, useState } from 'react';
 
 function AssistantMessageMeta({ message }: { message: ChatMessage }) {
@@ -19,7 +19,9 @@ function AssistantMessageMeta({ message }: { message: ChatMessage }) {
         <ul className="mt-2 space-y-1 border-t border-zinc-100 pt-2">
           {citations.map((citation) => (
             <li key={citation.memoryId} className="text-xs text-zinc-500">
-              <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-600">{citation.entryType}</span>{' '}
+              <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-600">
+                {formatEntryType(citation.entryType)}
+              </span>{' '}
               {citation.excerpt}
             </li>
           ))}
@@ -108,7 +110,9 @@ export function AskScreen() {
                   {memory.kind === 'new_message' ? (
                     <span className="rounded bg-amber-200 px-1.5 py-0.5 font-medium text-amber-900">Your message</span>
                   ) : (
-                    <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-zinc-700">{memory.entryType}</span>
+                    <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-zinc-700">
+                      {formatEntryType(memory.entryType)}
+                    </span>
                   )}
                 </div>
                 <p className="mt-1 text-sm text-zinc-900">{memory.content}</p>

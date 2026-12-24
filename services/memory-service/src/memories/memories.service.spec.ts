@@ -287,6 +287,28 @@ describe('MemoriesService', () => {
     expect(credits.refund).not.toHaveBeenCalled();
   });
 
+  it('creates an internal email memory without charging Note credits', async () => {
+    repository.create.mockResolvedValue({
+      created: true,
+      memory: { id: 'email-memory', createdAt: '2026-12-24T00:00:00.000Z' },
+    });
+    const request = {
+      entryType: 'email' as const,
+      content: 'Email summary memory',
+      occurredAt: '2026-12-20T10:00:00.000Z',
+      sourceReferences: ['https://mail.google.com/mail/u/0/#all/message-1'],
+      idempotencyKey: 'gmail:1234567890:message-1',
+    };
+
+    await expect(service.createInternalMemory(context, request)).resolves.toEqual({
+      id: 'email-memory',
+      createdAt: '2026-12-24T00:00:00.000Z',
+    });
+    expect(repository.create).toHaveBeenCalledWith(context, request, undefined);
+    expect(credits.charge).not.toHaveBeenCalled();
+    expect(credits.refund).not.toHaveBeenCalled();
+  });
+
   it('skips embedding for duplicate idempotency keys in inline mode', async () => {
     service = await createService('inline');
     repository.findByIdempotencyKey.mockResolvedValue({

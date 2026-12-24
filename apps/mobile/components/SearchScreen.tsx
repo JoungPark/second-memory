@@ -1,4 +1,4 @@
-import { useMemorySearch } from '@second-memory/ui';
+import { formatEntryType, useMemorySearch } from '@second-memory/ui';
 import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -66,7 +66,7 @@ export function SearchScreen() {
               <View style={styles.resultRow}>
                 <View style={styles.memoryMeta}>
                   <Text style={styles.memoryDate}>{new Date(item.occurredAt).toLocaleString()}</Text>
-                  <Text style={styles.memoryType}>{item.entryType}</Text>
+                  <Text style={styles.memoryType}>{formatEntryType(item.entryType)}</Text>
                   <Text style={styles.matchScore}>Score {item.score.toFixed(2)}</Text>
                 </View>
                 <Text style={styles.memoryContent}>{item.content}</Text>

@@ -1,4 +1,4 @@
-import { useAskChat, usePendingAskContext, type ChatMessage } from '@second-memory/ui';
+import { formatEntryType, useAskChat, usePendingAskContext, type ChatMessage } from '@second-memory/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,7 +22,7 @@ function AssistantMessageMeta({ message }: { message: ChatMessage }) {
         <View style={styles.citationsContainer}>
           {citations.map((citation) => (
             <Text key={citation.memoryId} style={styles.citationText}>
-              <Text style={styles.citationLabel}>{citation.entryType}</Text> {citation.excerpt}
+              <Text style={styles.citationLabel}>{formatEntryType(citation.entryType)}</Text> {citation.excerpt}
             </Text>
           ))}
         </View>
@@ -120,7 +120,7 @@ export function AskScreen() {
                     <Text
                       style={memory.kind === 'new_message' ? styles.attachedContextNewMessageLabel : styles.memoryType}
                     >
-                      {memory.kind === 'new_message' ? 'Your message' : memory.entryType}
+                      {memory.kind === 'new_message' ? 'Your message' : formatEntryType(memory.entryType)}
                     </Text>
                   </View>
                   <Text style={styles.memoryContent}>{memory.content}</Text>

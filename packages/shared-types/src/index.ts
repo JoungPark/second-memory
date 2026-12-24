@@ -3,7 +3,8 @@ export * from './credits';
 
 export type MemoryId = string;
 
-export type EntryType = 'note' | 'self_talk' | 'conversation_summary';
+export const ENTRY_TYPES = ['note', 'self_talk', 'conversation_summary', 'email'] as const;
+export type EntryType = (typeof ENTRY_TYPES)[number];
 
 export interface MemoryRecord {
   id: MemoryId;
@@ -37,7 +38,7 @@ export interface CreateMemoryRequest {
 }
 
 export interface CreateInternalMemoryRequest {
-  entryType: 'conversation_summary';
+  entryType: 'conversation_summary' | 'email';
   content: string;
   occurredAt?: string;
   sourceReferences?: string[];

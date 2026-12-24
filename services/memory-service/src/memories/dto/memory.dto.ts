@@ -1,4 +1,4 @@
-import { EntryType } from '@second-memory/shared-types';
+import { ENTRY_TYPES, type EntryType } from '@second-memory/shared-types';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -33,7 +33,7 @@ class SearchFiltersDto {
   to?: string;
 
   @IsOptional()
-  @IsIn(['note', 'self_talk', 'conversation_summary'])
+  @IsIn(ENTRY_TYPES)
   entryType?: EntryType;
 }
 
@@ -66,8 +66,8 @@ export class CreateMemoryDto {
 }
 
 export class CreateInternalMemoryDto {
-  @IsIn(['conversation_summary'])
-  entryType!: 'conversation_summary';
+  @IsIn(['conversation_summary', 'email'])
+  entryType!: 'conversation_summary' | 'email';
 
   @IsString()
   @MinLength(1)
@@ -99,7 +99,7 @@ export class ListMemoriesQueryDto {
   to?: string;
 
   @IsOptional()
-  @IsIn(['note', 'self_talk', 'conversation_summary'])
+  @IsIn(ENTRY_TYPES)
   entryType?: EntryType;
 
   @IsOptional()

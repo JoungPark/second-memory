@@ -430,11 +430,11 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 
 ### 004-7 Add email entry type and integration memory credit kind
 
-- [ ] Extend `EntryType` in `packages/shared-types` with `email` and update `CreateInternalMemoryRequest`, list, and search query types.
-- [ ] Update Memory Service DTO validators and filters to accept `email`. Keep public create limited to `note` and `self_talk`.
-- [ ] Add `integration_memory` to `CREDIT_ACTION_KINDS`. Confirm User Service maps it to the Ask balance and accepts it in charge validation.
-- [ ] Update client and UI entry type labels or displays that list entry types.
-- [ ] Verify with Memory Service validator and internal create tests, User Service credit tests, shared package builds, and web/mobile builds.
+- [x] Extend `EntryType` in `packages/shared-types` with `email` and update `CreateInternalMemoryRequest`, list, and search query types.
+- [x] Update Memory Service DTO validators and filters to accept `email`. Keep public create limited to `note` and `self_talk`.
+- [x] Add `integration_memory` to `CREDIT_ACTION_KINDS`. Confirm User Service maps it to the Ask balance and accepts it in charge validation.
+- [x] Update client and UI entry type labels or displays that list entry types.
+- [x] Verify with Memory Service validator and internal create tests, User Service credit tests, shared package builds, and web/mobile builds.
 
 ### 004-8 Add Google token refresh and Gmail reading
 

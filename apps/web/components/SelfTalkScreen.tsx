@@ -1,6 +1,6 @@
 'use client';
 
-import { type CapturedNote, useNoteCapture, usePendingAskContext } from '@second-memory/ui';
+import { formatEntryType, type CapturedNote, useNoteCapture, usePendingAskContext } from '@second-memory/ui';
 import { useState } from 'react';
 
 type RelatedMemoriesCard = {
@@ -64,7 +64,9 @@ export function SelfTalkScreen({ onAskAboutThese }: { onAskAboutThese: () => voi
               <time dateTime={relatedCard.savedNote.createdAt}>
                 {new Date(relatedCard.savedNote.createdAt).toLocaleString()}
               </time>
-              <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-zinc-700">{relatedCard.savedNote.entryType}</span>
+              <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-zinc-700">
+                {formatEntryType(relatedCard.savedNote.entryType)}
+              </span>
             </div>
             <p className="mt-1 text-sm text-zinc-900">{relatedCard.savedNote.content}</p>
           </div>
@@ -89,7 +91,9 @@ export function SelfTalkScreen({ onAskAboutThese }: { onAskAboutThese: () => voi
                 <li key={memory.id} className="rounded-md border border-amber-100 bg-white px-3 py-2">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
                     <time dateTime={memory.occurredAt}>{new Date(memory.occurredAt).toLocaleString()}</time>
-                    <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-zinc-700">{memory.entryType}</span>
+                    <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-zinc-700">
+                      {formatEntryType(memory.entryType)}
+                    </span>
                   </div>
                   <p className="mt-1 text-sm text-zinc-900">{memory.content}</p>
                 </li>

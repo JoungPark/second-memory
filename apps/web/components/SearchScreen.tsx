@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemorySearch } from '@second-memory/ui';
+import { formatEntryType, useMemorySearch } from '@second-memory/ui';
 import type { FormEvent } from 'react';
 
 export function SearchScreen() {
@@ -61,7 +61,9 @@ export function SearchScreen() {
               <li key={memory.id} className="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
                   <time dateTime={memory.occurredAt}>{new Date(memory.occurredAt).toLocaleString()}</time>
-                  <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-zinc-700">{memory.entryType}</span>
+                  <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-zinc-700">
+                    {formatEntryType(memory.entryType)}
+                  </span>
                   <span className="ml-auto font-medium text-zinc-600">Score {memory.score.toFixed(2)}</span>
                 </div>
                 <p className="mt-1 text-sm text-zinc-900">{memory.content}</p>

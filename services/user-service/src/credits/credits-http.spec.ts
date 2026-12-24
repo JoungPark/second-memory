@@ -69,6 +69,22 @@ describe('credit HTTP contracts', () => {
     }
   });
 
+  it('accepts integration_memory as a charge kind on the internal credit route', async () => {
+    const { app, http, credits } = await boot('internal');
+    const headers = { 'x-tenant-id': account.tenantId, 'x-user-id': account.userId };
+    const body = { chargeId: randomUUID(), kind: 'integration_memory' };
+    try {
+      await request(http)
+        .post('/internal/v1/credits/charge')
+        .set(headers)
+        .send(body)
+        .expect(200, { outcome: 'insufficient_credits', ...balances, askRemaining: 0 });
+      expect(credits.charge).toHaveBeenCalledWith(account, body);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('validates internal requests and uses HTTP 200 for credit outcomes', async () => {
     const { app, http, credits } = await boot('internal');
     const headers = { 'x-tenant-id': account.tenantId, 'x-user-id': account.userId };
