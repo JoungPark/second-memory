@@ -16,7 +16,7 @@ async function bootstrap(): Promise<void> {
     process.env.CORS_ORIGINS?.split(',')
       .map((origin) => origin.trim())
       .filter(Boolean) ?? [];
-  configureHttp(app, profile === 'internal' ? [] : origins);
+  configureHttp(app, profile, profile === 'internal' ? [] : origins);
   app.enableShutdownHooks();
   await app.listen(address?.port ?? Number(process.env.PORT ?? 3003), address?.host ?? '127.0.0.1');
 }

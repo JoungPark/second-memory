@@ -23,6 +23,14 @@ Set `NOTE_DAILY_CREDIT_LIMIT` and `ASK_DAILY_CREDIT_LIMIT` to non-negative integ
 
 Set `USER_TEST_DYNAMODB_ENDPOINT` to a disposable DynamoDB Local endpoint and run `pnpm --filter @second-memory/user-service test:e2e` from the repository root. The suite creates and removes its own table.
 
+## Swagger UI
+
+Swagger UI is available at `/docs` in the local and public profiles. Fetch `/docs-json` for the OpenAPI document. [Local Swagger UI](http://localhost:3003/docs)
+
+- Use **Authorize** with a Firebase ID token to call `/v1/credits`.
+- The public profile documents only `/v1/credits`. The local profile also documents the internal routes using `x-tenant-id` and `x-user-id` headers.
+- The internal profile does not serve Swagger docs.
+
 ## AWS deployment
 
 Use `PublicUserServiceUrl` for the public balance read. Use `UserServiceUrl` and `UserServiceEndpointArn` for signed backend calls. The stack also outputs `UserDataTableName`, `UserServiceRevision`, and `PublicUserServiceRevision`.

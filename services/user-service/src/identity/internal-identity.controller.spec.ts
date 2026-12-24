@@ -13,7 +13,7 @@ describe('identity HTTP contract', () => {
       providers: [{ provide: FirebaseAuthService, useValue: { resolveIdentity } }],
     }).compile();
     const app = module.createNestApplication();
-    configureHttp(app);
+    configureHttp(app, 'internal');
     await app.init();
     try {
       const http = app.getHttpServer();

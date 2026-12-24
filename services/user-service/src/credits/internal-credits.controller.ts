@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, Headers, HttpCode, Post } from '@nestjs/common';
+import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import type { ChargeCreditResponse, RefundCreditResponse } from '@second-memory/shared-types';
 import { isUUID } from 'class-validator';
 import { ChargeCreditDto, RefundCreditDto } from './credits.dto';
@@ -11,12 +12,16 @@ function accountContext(tenantId: string, userId: string) {
   return { tenantId, userId };
 }
 
+@ApiTags('internal')
+@ApiSecurity('x-tenant-id')
+@ApiSecurity('x-user-id')
 @Controller('internal/v1/credits')
 export class InternalCreditsController {
   constructor(private readonly credits: CreditsService) {}
 
   @Post('charge')
   @HttpCode(200)
+  @ApiOperation({ summary: 'Charge credit' })
   charge(
     @Headers('x-tenant-id') tenantId: string,
     @Headers('x-user-id') userId: string,
@@ -27,6 +32,7 @@ export class InternalCreditsController {
 
   @Post('refund')
   @HttpCode(200)
+  @ApiOperation({ summary: 'Refund credit' })
   refund(
     @Headers('x-tenant-id') tenantId: string,
     @Headers('x-user-id') userId: string,

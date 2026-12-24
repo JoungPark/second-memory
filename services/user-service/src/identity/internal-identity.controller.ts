@@ -1,20 +1,19 @@
 import { Body, Controller, HttpCode, Post, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
-import type { ResolveIdentityRequest, ResolveIdentityResponse } from '@second-memory/shared-types';
-import { IsNotEmpty, IsString } from 'class-validator';
+import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import type { ResolveIdentityResponse } from '@second-memory/shared-types';
 import { FirebaseAuthService } from './firebase-auth.service';
+import { ResolveIdentityDto } from './identity.dto';
 
-class ResolveIdentityDto implements ResolveIdentityRequest {
-  @IsString()
-  @IsNotEmpty()
-  idToken!: string;
-}
-
+@ApiTags('internal')
+@ApiSecurity('x-tenant-id')
+@ApiSecurity('x-user-id')
 @Controller('internal/v1/auth')
 export class InternalIdentityController {
   constructor(private readonly auth: FirebaseAuthService) {}
 
   @Post('resolve')
   @HttpCode(200)
+  @ApiOperation({ summary: 'Resolve Firebase identity' })
   async resolve(@Body() body: ResolveIdentityDto): Promise<ResolveIdentityResponse> {
     try {
       const { tenantId, userId } = await this.auth.resolveIdentity(body.idToken);
