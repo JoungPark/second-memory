@@ -192,9 +192,8 @@ export class ConnectionsService {
   }
 
   private redirect(result: GoogleCallbackResult): CallbackRedirect {
-    const url = new URL(this.webReturnUrl.toString());
-    url.searchParams.set('screen', 'integrations');
-    url.searchParams.set('gmail', result);
+    const url = new URL('/integrations', this.webReturnUrl);
+    url.searchParams.set('result', result);
     return { result, redirectUrl: url.toString() };
   }
 }

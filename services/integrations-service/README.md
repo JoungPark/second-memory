@@ -7,7 +7,7 @@ The service currently provides Google connection linking and management routes p
 ## API
 
 - `POST /v1/connections/google/start` — Firebase bearer. Starts Google OAuth linking or reconnecting (`connectionId` optional). Returns `{ authorizationUrl }`.
-- `GET /v1/connections/google/callback` — Public OAuth callback. Validates single-use state, exchanges the code, and redirects to the configured web URL with a `gmail` result.
+- `GET /v1/connections/google/callback` - Public OAuth callback. Validates single-use state, exchanges the code, and redirects to the configured web app's `/integrations` route with a `result` query parameter.
 - `GET /v1/connections` — Firebase bearer. Lists the caller's connections without token fields.
 - `DELETE /v1/connections/:connectionId` — Firebase bearer. Revokes Google access and removes the connection.
 - `GET /health` — Service health.

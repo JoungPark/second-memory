@@ -164,7 +164,7 @@ describe('ConnectionsService', () => {
     const { service, states, oauth, cipher, connections } = fixture();
     await expect(service.handleCallback({ state: 'unknown', code: 'code' })).resolves.toEqual({
       result: 'invalid_state',
-      redirectUrl: 'https://localhost:3000/?screen=integrations&gmail=invalid_state',
+      redirectUrl: 'https://localhost:3000/integrations?result=invalid_state',
     });
     expect(oauth.exchangeCode).not.toHaveBeenCalled();
 

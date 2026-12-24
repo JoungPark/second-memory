@@ -220,7 +220,7 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
   - Requires a refresh token and the `gmail.readonly` scope in the grant.
   - Reads the Google account `sub` and email from userinfo.
   - Creates or updates the connection transactionally with the user's Google link item. A different user linking the same Google account gets a separate connection and own refresh token.
-  - Redirects to the configured web app return URL with a result parameter, for example `?screen=integrations&gmail=connected`.
+  - Redirects to the configured web app return URL's `/integrations` route with a result parameter, for example `/integrations?result=connected`.
 - **Result values:** `connected`, `reconnected`, `denied`, `missing_scope`, `missing_refresh_token`, `invalid_state`, `error`.
 - **Response:** Always a `302` redirect to the configured web URL. Never JSON. Never tokens.
 

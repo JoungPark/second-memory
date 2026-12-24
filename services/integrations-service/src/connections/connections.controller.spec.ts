@@ -134,13 +134,13 @@ describe('ConnectionsController', () => {
   it('handles the unauthenticated callback with a redirect to the configured result', async () => {
     service.handleCallback.mockResolvedValueOnce({
       result: 'connected',
-      redirectUrl: 'https://localhost:3000/?screen=integrations&gmail=connected',
+      redirectUrl: 'https://localhost:3000/integrations?result=connected',
     });
     const response = await fetch(`${baseUrl}/v1/connections/google/callback?code=auth-code&state=oauth-state`, {
       redirect: 'manual',
     });
     expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('https://localhost:3000/?screen=integrations&gmail=connected');
+    expect(response.headers.get('location')).toBe('https://localhost:3000/integrations?result=connected');
     expect(service.handleCallback).toHaveBeenCalledWith({
       code: 'auth-code',
       state: 'oauth-state',
@@ -149,7 +149,7 @@ describe('ConnectionsController', () => {
 
     service.handleCallback.mockResolvedValueOnce({
       result: 'invalid_state',
-      redirectUrl: 'https://localhost:3000/?screen=integrations&gmail=invalid_state',
+      redirectUrl: 'https://localhost:3000/integrations?result=invalid_state',
     });
     const repeated = await fetch(
       `${baseUrl}/v1/connections/google/callback?state=a&state=b&code=auth-code&error=access_denied`,
