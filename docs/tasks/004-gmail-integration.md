@@ -286,7 +286,8 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
       "subject": "Invoice for January",
       "sender": "billing@example.com",
       "occurredAt": "2026-12-20T10:00:00.000Z",
-      "preview": "Short excerpt of the generated memory"
+      "preview": "Short excerpt of the generated memory",
+      "sourceUrl": "https://mail.google.com/mail/u/0/#all/18c2..."
     }
   ],
   "skipped": 3,
@@ -464,12 +465,12 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 
 ### 004-11 Add sync UI and captured memory display
 
-- [ ] Extend `IntegrationsApiClient` with `syncGmailConnection`.
-- [ ] Add **Sync now** to active Gmail connections on the Integrations screen with busy state, disabled state during sync, and result refresh.
-- [ ] Show sync outcome messages on the Integrations screen for completed, label missing, insufficient credits with reset time, and reconnect required.
-- [ ] Show newly captured memories on the Integrations screen after sync, including subject or sender, date, and excerpt. Support opening the Gmail source link where the UI supports links.
-- [ ] Ensure Recent, Search, and Ask show `email` entry types cleanly and refreshed credit balances after sync.
-- [ ] Update `apps/web/README.md`.
+- [x] Extend `IntegrationsApiClient` with `syncGmailConnection`.
+- [x] Add **Sync now** to active Gmail connections on the Integrations screen with busy state, disabled state during sync, and result refresh.
+- [x] Show sync outcome messages on the Integrations screen for completed, label missing, insufficient credits with reset time, and reconnect required.
+- [x] Show newly captured memories on the Integrations screen after sync, including subject or sender, date, and excerpt. Support opening the Gmail source link where the UI supports links.
+- [x] Ensure Recent, Search, and Ask show `email` entry types cleanly and refreshed credit balances after sync.
+- [x] Update `apps/web/README.md`.
 - [ ] Verify with tests for sync result rendering and manual end-to-end checks.
 
 ### 004-12 Complete end-to-end verification and documentation

@@ -3,12 +3,17 @@ import type { GetIdToken } from './types.js';
 
 export type ApiServiceLabel = 'Memory API' | 'Ask API' | 'User API' | 'Integrations API';
 
+export interface AuthenticatedRequestOptions {
+  mapError?: (status: number, statusText: string, body: string) => Error | undefined;
+}
+
 export async function authenticatedRequest(
   baseUrl: string,
   getIdToken: GetIdToken,
   path: string,
   init: RequestInit,
   serviceLabel: ApiServiceLabel,
+  options?: AuthenticatedRequestOptions,
 ): Promise<Response> {
   const token = await getIdToken();
 
@@ -34,6 +39,8 @@ export async function authenticatedRequest(
       const creditError = readInsufficientCredits(message);
       if (creditError) throw creditError;
     }
+    const mappedError = options?.mapError?.(response.status, response.statusText, message);
+    if (mappedError) throw mappedError;
     throw new Error(`${serviceLabel} request failed (${response.status} ${response.statusText}): ${message}`);
   }
 

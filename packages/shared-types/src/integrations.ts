@@ -11,6 +11,7 @@ export interface CapturedEmailMemory {
   sender: string;
   occurredAt: string;
   preview: string;
+  sourceUrl: string;
 }
 
 export interface GmailSyncResponse {

@@ -183,12 +183,13 @@ export class GmailSyncService {
       ...(record.memoryId === undefined ? {} : { memoryId: record.memoryId }),
       ...(record.lastError === undefined ? {} : { lastError: record.lastError }),
     };
+    const sourceUrl = `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(messageId)}`;
     const result = await this.capture.capture(
       {
         context,
         provider: 'gmail',
         externalId: messageId,
-        sourceUrl: `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(messageId)}`,
+        sourceUrl,
         ...(occurredAt === undefined ? {} : { occurredAt }),
         idempotencyKey: `gmail:${connection.providerAccountId}:${messageId}`,
         entryType: 'email',
@@ -226,6 +227,7 @@ export class GmailSyncService {
         sender: record.sender ?? extracted.sender ?? '',
         occurredAt: record.occurredAt ?? occurredAt ?? toInstant(),
         preview,
+        sourceUrl,
       },
     };
   }

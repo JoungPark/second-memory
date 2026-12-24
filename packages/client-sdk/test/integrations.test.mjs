@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { IntegrationsApiClient } from '../dist/index.js';
+import { GmailSyncConflictError, IntegrationsApiClient } from '../dist/index.js';
 
 const baseUrl = 'https://api.example.test';
 const options = { baseUrl: `${baseUrl}/`, getIdToken: async () => 'firebase-token' };
@@ -54,6 +54,50 @@ test('deletes a connection with an encoded ID and accepts HTTP 204', async (t) =
 
   await assert.doesNotReject(new IntegrationsApiClient(options).deleteConnection(connection.id));
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('syncs a Gmail connection and returns the sync response', async (t) => {
+  const payload = {
+    connectionId: connection.id,
+    status: 'completed',
+    scanned: 1,
+    captured: [
+      {
+        memoryId: 'memory-1',
+        subject: 'Invoice',
+        sender: 'billing@example.com',
+        occurredAt: '2026-12-20T10:00:00.000000Z',
+        preview: 'Invoice for 100 USD.',
+        sourceUrl: 'https://mail.google.com/mail/u/0/#all/message-1',
+      },
+    ],
+    skipped: 0,
+    remaining: 0,
+    stoppedReason: null,
+  };
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, `${baseUrl}/v1/integrations/gmail/sync`);
+    assert.equal(init.method, 'POST');
+    assert.equal(init.headers.get('Authorization'), 'Bearer firebase-token');
+    assert.equal(init.headers.get('Content-Type'), 'application/json');
+    assert.deepEqual(JSON.parse(init.body), { connectionId: connection.id });
+    return Response.json(payload);
+  });
+
+  assert.deepEqual(await new IntegrationsApiClient(options).syncGmailConnection(connection.id), payload);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('exposes typed Gmail sync conflicts for NEEDS_REAUTH and SYNC_IN_PROGRESS', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ statusCode: 409, code: 'NEEDS_REAUTH', message: 'Reconnect Gmail' }, { status: 409 }),
+  );
+  await assert.rejects(new IntegrationsApiClient(options).syncGmailConnection(connection.id), (error) => {
+    assert.ok(error instanceof GmailSyncConflictError);
+    assert.equal(error.code, 'NEEDS_REAUTH');
+    assert.equal(error.message, 'Reconnect Gmail');
+    return true;
+  });
 });
 
 test('requires a Firebase token before calling integrations endpoints', async (t) => {

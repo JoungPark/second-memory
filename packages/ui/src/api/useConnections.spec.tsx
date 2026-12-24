@@ -1,3 +1,4 @@
+import { GmailSyncConflictError } from '@second-memory/client-sdk';
 import type { ConnectionSummary } from '@second-memory/shared-types';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +9,7 @@ const mocks = vi.hoisted(() => ({
     listConnections: vi.fn(),
     startConnection: vi.fn(),
     deleteConnection: vi.fn(),
+    syncGmailConnection: vi.fn(),
   },
 }));
 
@@ -31,6 +33,15 @@ describe('useConnections', () => {
       authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?state=abc',
     });
     mocks.integrationsApi.deleteConnection.mockResolvedValue(undefined);
+    mocks.integrationsApi.syncGmailConnection.mockResolvedValue({
+      connectionId: connection.id,
+      status: 'completed',
+      scanned: 1,
+      captured: [],
+      skipped: 0,
+      remaining: 0,
+      stoppedReason: null,
+    });
   });
 
   it('loads connections on mount and supports refresh', async () => {
@@ -79,6 +90,75 @@ describe('useConnections', () => {
     expect(mocks.integrationsApi.deleteConnection).toHaveBeenCalledWith(connection.id);
     expect(result.current.connections).toEqual([]);
     expect(result.current.disconnectingId).toBeNull();
+  });
+
+  it('syncs a connection, exposes busy state, and returns the result', async () => {
+    const result = {
+      connectionId: connection.id,
+      status: 'completed' as const,
+      scanned: 1,
+      captured: [
+        {
+          memoryId: 'memory-1',
+          subject: 'Invoice',
+          sender: 'billing@example.com',
+          occurredAt: '2026-12-20T10:00:00.000000Z',
+          preview: 'Invoice for 100 USD.',
+          sourceUrl: 'https://mail.google.com/mail/u/0/#all/message-1',
+        },
+      ],
+      skipped: 0,
+      remaining: 0,
+      stoppedReason: null,
+    };
+    let resolveSync!: (value: typeof result) => void;
+    mocks.integrationsApi.syncGmailConnection.mockReturnValue(
+      new Promise((resolve) => {
+        resolveSync = resolve;
+      }),
+    );
+    const { result: hook } = renderHook(() => useConnections(vi.fn()));
+    await waitFor(() => expect(hook.current.loading).toBe(false));
+
+    let pending!: Promise<typeof result | null>;
+    act(() => {
+      pending = hook.current.syncConnection(connection.id);
+    });
+    expect(hook.current.syncingId).toBe(connection.id);
+    await act(async () => {
+      resolveSync(result);
+      await pending;
+    });
+    expect(mocks.integrationsApi.syncGmailConnection).toHaveBeenCalledWith(connection.id);
+    expect(await pending).toEqual(result);
+    expect(hook.current.syncingId).toBeNull();
+    expect(hook.current.syncError).toBeNull();
+  });
+
+  it('marks a connection needs_reauth when sync reports NEEDS_REAUTH', async () => {
+    mocks.integrationsApi.syncGmailConnection.mockRejectedValueOnce(new GmailSyncConflictError('NEEDS_REAUTH'));
+    const { result } = renderHook(() => useConnections(vi.fn()));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      expect(await result.current.syncConnection(connection.id)).toBeNull();
+    });
+    expect(result.current.connections[0]?.status).toBe('needs_reauth');
+    expect(result.current.syncError).toBe('Gmail needs to be reconnected. Choose Reconnect, then sync again.');
+    expect(result.current.syncingId).toBeNull();
+  });
+
+  it('reports generic sync errors without discarding the connection list', async () => {
+    mocks.integrationsApi.syncGmailConnection.mockRejectedValueOnce(new Error('Sync service unavailable'));
+    const { result } = renderHook(() => useConnections(vi.fn()));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      expect(await result.current.syncConnection(connection.id)).toBeNull();
+    });
+    expect(result.current.error).toBeNull();
+    expect(result.current.syncError).toBe('Sync service unavailable');
+    expect(result.current.connections).toEqual([connection]);
   });
 
   it('reports list, start, and disconnect errors without navigating or removing state', async () => {

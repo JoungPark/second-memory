@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import type { ConnectionStatus, ConnectionSummary } from '@second-memory/client-sdk';
-import { useConnections } from '@second-memory/ui';
+import type { ConnectionStatus, ConnectionSummary, GmailSyncResponse } from '@second-memory/client-sdk';
+import { formatGmailSyncNotice, useConnections, useCredits } from '@second-memory/ui';
+import { useState } from 'react';
 
 type IntegrationsScreenProps = {
   result: string | null;
@@ -10,7 +11,7 @@ type IntegrationsScreenProps = {
 
 type ResultNotice = {
   message: string;
-  tone: 'success' | 'error';
+  tone: 'success' | 'warning' | 'error';
 };
 
 const RESULT_COPY: Record<string, ResultNotice> = {
@@ -34,6 +35,17 @@ const RESULT_COPY: Record<string, ResultNotice> = {
 
 function resultNotice(result: string): ResultNotice {
   return RESULT_COPY[result] ?? { message: 'Could not connect Gmail. Try again.', tone: 'error' };
+}
+
+function noticeClassName(tone: ResultNotice['tone']): string {
+  switch (tone) {
+    case 'success':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+    case 'warning':
+      return 'border-amber-200 bg-amber-50 text-amber-800';
+    case 'error':
+      return 'border-red-200 bg-red-50 text-red-700';
+  }
 }
 
 function statusLabel(status: ConnectionStatus): string {
@@ -65,16 +77,23 @@ function statusClassName(status: ConnectionStatus): string {
 function ConnectionCard({
   connection,
   starting,
+  syncing,
+  busy,
   disconnecting,
   onReconnect,
   onDisconnect,
+  onSync,
 }: {
   connection: ConnectionSummary;
   starting: boolean;
+  syncing: boolean;
+  busy: boolean;
   disconnecting: boolean;
   onReconnect: () => void;
   onDisconnect: () => void;
+  onSync: () => void;
 }) {
+  const active = connection.status === 'active';
   const needsReconnect = connection.status === 'needs_reauth' || connection.status === 'revoked';
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-zinc-200 bg-white px-3 py-3">
@@ -85,11 +104,21 @@ function ConnectionCard({
         </span>
       </div>
       <div className="flex flex-wrap gap-2">
+        {active ? (
+          <button
+            type="button"
+            onClick={onSync}
+            disabled={busy}
+            className="rounded-lg bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
+          >
+            {syncing ? 'Syncing…' : 'Sync now'}
+          </button>
+        ) : null}
         {needsReconnect ? (
           <button
             type="button"
             onClick={onReconnect}
-            disabled={starting || disconnecting}
+            disabled={busy}
             className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-900 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {starting ? 'Redirecting…' : 'Reconnect'}
@@ -98,7 +127,7 @@ function ConnectionCard({
         <button
           type="button"
           onClick={onDisconnect}
-          disabled={starting || disconnecting}
+          disabled={busy}
           className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {disconnecting ? 'Disconnecting…' : 'Disconnect'}
@@ -108,10 +137,69 @@ function ConnectionCard({
   );
 }
 
+function SyncMemories({ sync }: { sync: GmailSyncResponse }) {
+  if (sync.captured.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-sm font-semibold text-zinc-900">New memories</h2>
+      <ul className="flex flex-col gap-2">
+        {sync.captured.map((memory) => (
+          <li key={memory.memoryId} className="rounded-lg border border-zinc-200 bg-white px-3 py-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+              <time dateTime={memory.occurredAt}>{new Date(memory.occurredAt).toLocaleString()}</time>
+            </div>
+            <p className="mt-1 text-sm font-medium text-zinc-900">
+              {memory.subject || memory.sender || 'Email memory'}
+            </p>
+            {memory.subject && memory.sender ? <p className="text-xs text-zinc-500">{memory.sender}</p> : null}
+            <p className="mt-1 text-sm text-zinc-700">{memory.preview}</p>
+            <a
+              href={memory.sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2 inline-block text-xs font-medium text-zinc-700 underline"
+            >
+              Open in Gmail
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function IntegrationsScreen({ result }: IntegrationsScreenProps) {
-  const { connections, loading, error, starting, disconnectingId, refresh, startConnection, disconnectConnection } =
-    useConnections();
-  const notice = result ? resultNotice(result) : null;
+  const {
+    connections,
+    loading,
+    error,
+    starting,
+    disconnectingId,
+    syncingId,
+    syncError,
+    refresh,
+    startConnection,
+    disconnectConnection,
+    syncConnection,
+  } = useConnections();
+  const { refresh: refreshCredits } = useCredits();
+  const [lastSync, setLastSync] = useState<GmailSyncResponse | null>(null);
+  const busy = starting || syncingId !== null || disconnectingId !== null;
+
+  const notice = syncError
+    ? { message: syncError, tone: 'error' as const }
+    : lastSync
+      ? formatGmailSyncNotice(lastSync)
+      : result
+        ? resultNotice(result)
+        : null;
+
+  async function handleSync(connectionId: string) {
+    setLastSync(null);
+    const response = await syncConnection(connectionId);
+    refreshCredits();
+    if (response) setLastSync(response);
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -128,11 +216,7 @@ export function IntegrationsScreen({ result }: IntegrationsScreenProps) {
       {notice ? (
         <p
           role={notice.tone === 'error' ? 'alert' : 'status'}
-          className={`rounded-lg border px-3 py-2 text-sm ${
-            notice.tone === 'error'
-              ? 'border-red-200 bg-red-50 text-red-700'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-          }`}
+          className={`rounded-lg border px-3 py-2 text-sm ${noticeClassName(notice.tone)}`}
         >
           {notice.message}
         </p>
@@ -142,12 +226,15 @@ export function IntegrationsScreen({ result }: IntegrationsScreenProps) {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-zinc-900">Gmail</h2>
-            <p className="text-xs text-zinc-500">Link one or more Google accounts.</p>
+            <p className="text-xs text-zinc-500">
+              Link one or more Google accounts. Apply the <strong>second-memory</strong> label to emails you want
+              captured.
+            </p>
           </div>
           <button
             type="button"
             onClick={() => void startConnection()}
-            disabled={starting}
+            disabled={busy}
             className="rounded-lg bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
           >
             {starting ? 'Redirecting…' : 'Connect Gmail'}
@@ -182,15 +269,20 @@ export function IntegrationsScreen({ result }: IntegrationsScreenProps) {
                   key={connection.id}
                   connection={connection}
                   starting={starting}
+                  syncing={syncingId === connection.id}
+                  busy={busy}
                   disconnecting={disconnectingId === connection.id}
                   onReconnect={() => void startConnection(connection.id)}
                   onDisconnect={() => void disconnectConnection(connection.id)}
+                  onSync={() => void handleSync(connection.id)}
                 />
               ))}
             </ul>
           )}
         </div>
       </section>
+
+      {lastSync ? <SyncMemories sync={lastSync} /> : null}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
-import type { ConnectionSummary } from '@second-memory/shared-types';
+import { GmailSyncConflictError } from '@second-memory/client-sdk';
+import type { ConnectionSummary, GmailSyncResponse } from '@second-memory/shared-types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIntegrationsApi } from './IntegrationsApiProvider';
 
@@ -20,6 +21,8 @@ export function useConnections(navigate: (url: string) => void = defaultNavigate
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [disconnectingId, setDisconnectingId] = useState<string | null>(null);
+  const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -80,14 +83,44 @@ export function useConnections(navigate: (url: string) => void = defaultNavigate
     [integrationsApi],
   );
 
+  const syncConnection = useCallback(
+    async (connectionId: string): Promise<GmailSyncResponse | null> => {
+      setSyncError(null);
+      setSyncingId(connectionId);
+      try {
+        return await integrationsApi.syncGmailConnection(connectionId);
+      } catch (syncFailure) {
+        if (active.current) {
+          if (syncFailure instanceof GmailSyncConflictError && syncFailure.code === 'NEEDS_REAUTH') {
+            setConnections((current) =>
+              current.map((connection) =>
+                connection.id === connectionId ? { ...connection, status: 'needs_reauth' } : connection,
+              ),
+            );
+            setSyncError('Gmail needs to be reconnected. Choose Reconnect, then sync again.');
+          } else {
+            setSyncError(errorMessage(syncFailure, 'Failed to sync Gmail'));
+          }
+        }
+        return null;
+      } finally {
+        if (active.current) setSyncingId(null);
+      }
+    },
+    [integrationsApi],
+  );
+
   return {
     connections,
     loading,
     error,
     starting,
     disconnectingId,
+    syncingId,
+    syncError,
     refresh,
     startConnection,
     disconnectConnection,
+    syncConnection,
   };
 }

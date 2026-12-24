@@ -204,6 +204,7 @@ describe('GmailSyncService', () => {
           sender: 'sender-m2@example.com',
           occurredAt: '2026-12-20T10:00:00.000000Z',
           preview: 'Memory Body m2',
+          sourceUrl: 'https://mail.google.com/mail/u/0/#all/m2',
         },
         {
           memoryId: 'memory-m3',
@@ -211,6 +212,7 @@ describe('GmailSyncService', () => {
           sender: 'sender-m3@example.com',
           occurredAt: '2026-12-20T10:00:00.000000Z',
           preview: 'Memory Body m3',
+          sourceUrl: 'https://mail.google.com/mail/u/0/#all/m3',
         },
       ],
     });
@@ -255,6 +257,7 @@ describe('GmailSyncService', () => {
           sender: 'sender-m1@example.com',
           occurredAt: '2026-12-20T10:00:00.000000Z',
           preview: 'Memory Body m1',
+          sourceUrl: 'https://mail.google.com/mail/u/0/#all/m1',
         },
       ],
       skipped: 0,
@@ -297,6 +300,7 @@ describe('GmailSyncService', () => {
         sender: 'saved@example.com',
         occurredAt: '2026-12-19T00:00:00.000000Z',
         preview: 'Saved memory text',
+        sourceUrl: 'https://mail.google.com/mail/u/0/#all/m1',
       },
     ]);
     expect(gmail.getMessage).not.toHaveBeenCalled();
