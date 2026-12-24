@@ -9,6 +9,7 @@ allowBuilds:
   '@prisma/client': false
   '@prisma/engines': true
   '@scarf/scarf': false
+  dtrace-provider: false
   msgpackr-extract: false
   prisma: false
   protobufjs: false
