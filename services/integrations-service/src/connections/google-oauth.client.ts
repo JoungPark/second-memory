@@ -19,13 +19,21 @@ export interface GoogleTokenGrant {
   scopes: string[];
 }
 
+export interface GoogleAccessTokenGrant {
+  accessToken: string;
+  refreshToken?: string;
+}
+
 export interface GoogleUserInfo {
   providerAccountId: string;
   email: string;
 }
 
 export class GoogleOAuthError extends Error {
-  constructor(message = 'Google OAuth request failed') {
+  constructor(
+    message = 'Google OAuth request failed',
+    readonly code?: string,
+  ) {
     super(message);
     this.name = 'GoogleOAuthError';
   }
@@ -71,6 +79,30 @@ export class GoogleOAuthClient {
     return { accessToken, ...(refreshToken === undefined ? {} : { refreshToken }), scopes };
   }
 
+  async refreshAccessToken(refreshToken: string): Promise<GoogleAccessTokenGrant> {
+    if (!refreshToken) throw new GoogleOAuthError();
+    const response = await this.request(TOKEN_URL, {
+      client_id: this.config.clientId,
+      client_secret: this.config.clientSecret,
+      refresh_token: refreshToken,
+      grant_type: 'refresh_token',
+    });
+    if (!response.ok) {
+      const errorPayload = await this.tryReadJson(response);
+      const code = typeof errorPayload?.error === 'string' ? errorPayload.error : undefined;
+      throw new GoogleOAuthError(
+        code === 'invalid_grant' ? 'Google refresh token is invalid' : 'Google token refresh failed',
+        code,
+      );
+    }
+    const payload = await this.readJson(response);
+    const accessToken = typeof payload.access_token === 'string' ? payload.access_token : '';
+    if (!accessToken) throw new GoogleOAuthError();
+    const rotatedRefreshToken =
+      typeof payload.refresh_token === 'string' && payload.refresh_token ? payload.refresh_token : undefined;
+    return { accessToken, ...(rotatedRefreshToken === undefined ? {} : { refreshToken: rotatedRefreshToken }) };
+  }
+
   async getUserInfo(accessToken: string): Promise<GoogleUserInfo> {
     const response = await fetch(USERINFO_URL, {
       method: 'GET',
@@ -108,12 +140,18 @@ export class GoogleOAuthClient {
   }
 
   private async readJson(response: Response): Promise<Record<string, unknown>> {
+    const payload = await this.tryReadJson(response);
+    if (!payload) throw new GoogleOAuthError();
+    return payload;
+  }
+
+  private async tryReadJson(response: Response): Promise<Record<string, unknown> | undefined> {
     try {
       const payload = (await response.json()) as unknown;
-      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error();
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return undefined;
       return payload as Record<string, unknown>;
     } catch {
-      throw new GoogleOAuthError();
+      return undefined;
     }
   }
 }

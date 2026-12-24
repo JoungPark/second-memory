@@ -438,11 +438,11 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 
 ### 004-8 Add Google token refresh and Gmail reading
 
-- [ ] Add `GoogleTokenService` to decrypt the refresh token, refresh the access token, persist a rotated refresh token, and map `invalid_grant` to connection status `needs_reauth`.
-- [ ] Add `gmail.client.ts` for label lookup, labelled message listing, and message fetch.
-- [ ] Add email text extraction preferring `text/plain`, falling back to stripped `text/html`, ignoring attachments, and capping input length.
-- [ ] Return a typed label-missing outcome when `second-memory` does not exist.
-- [ ] Verify with unit tests for token refresh outcomes, label lookup, HTML fallback, empty content, large bodies, and attachments.
+- [x] Add `GoogleTokenService` to decrypt the refresh token, refresh the access token, persist a rotated refresh token, and map `invalid_grant` to connection status `needs_reauth`.
+- [x] Add `gmail.client.ts` for label lookup, labelled message listing, and message fetch.
+- [x] Add email text extraction preferring `text/plain`, falling back to stripped `text/html`, ignoring attachments, and capping input length.
+- [x] Return a typed label-missing outcome when `second-memory` does not exist.
+- [x] Verify with unit tests for token refresh outcomes, label lookup, HTML fallback, empty content, large bodies, and attachments.
 
 ### 004-9 Add integration LLM summarization
 

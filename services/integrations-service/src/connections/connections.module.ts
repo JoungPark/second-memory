@@ -8,7 +8,9 @@ import { ConnectionsService } from './connections.service';
 import { DynamoConnectionsStore } from './dynamo-connections-store';
 import { DynamoStateStore } from './dynamo-state-store';
 import { GoogleOAuthClient } from './google-oauth.client';
+import { GoogleTokenService } from './google-token.service';
 import { TokenCipher } from './token-cipher';
+import { GmailClient } from '../gmail/gmail.client';
 
 @Module({
   imports: [UserServiceAuthModule],
@@ -51,6 +53,9 @@ import { TokenCipher } from './token-cipher';
       inject: [ConfigService, KMSClient],
     },
     ConnectionsService,
+    GoogleTokenService,
+    GmailClient,
   ],
+  exports: [GoogleTokenService, GmailClient],
 })
 export class ConnectionsModule {}

@@ -80,6 +80,53 @@ describe('GoogleOAuthClient', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it('refreshes access tokens and returns a rotated refresh token when Google issues one', async () => {
+    const fetchMock = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        Response.json({
+          access_token: 'new-access-token',
+          expires_in: 3600,
+          refresh_token: 'rotated-refresh-token',
+          token_type: 'Bearer',
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ access_token: 'another-access-token', token_type: 'Bearer' }));
+    await expect(client().refreshAccessToken('refresh-token')).resolves.toEqual({
+      accessToken: 'new-access-token',
+      refreshToken: 'rotated-refresh-token',
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe('https://oauth2.googleapis.com/token');
+    expect(Object.fromEntries(new URLSearchParams(String(init?.body)))).toEqual({
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
+      refresh_token: 'refresh-token',
+      grant_type: 'refresh_token',
+    });
+    await expect(client().refreshAccessToken('refresh-token')).resolves.toEqual({
+      accessToken: 'another-access-token',
+    });
+  });
+
+  it('classifies invalid_grant refresh failures', async () => {
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        Response.json({ error: 'invalid_grant', error_description: 'Token has expired' }, { status: 400 }),
+      )
+      .mockResolvedValueOnce(new Response('bad gateway', { status: 502 }));
+    await expect(client().refreshAccessToken('refresh-token')).rejects.toMatchObject({
+      name: 'GoogleOAuthError',
+      code: 'invalid_grant',
+      message: 'Google refresh token is invalid',
+    });
+    await expect(client().refreshAccessToken('refresh-token')).rejects.toMatchObject({
+      name: 'GoogleOAuthError',
+      message: 'Google token refresh failed',
+    });
+  });
+
   it('reads the stable Google account ID and email from userinfo', async () => {
     const fetchMock = jest
       .spyOn(globalThis, 'fetch')
