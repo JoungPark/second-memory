@@ -483,9 +483,9 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 
 ### 004-13 Move header actions under a More menu
 
-- [ ] Do this after tasks `004-1` through `004-12` are complete.
-- [ ] Add a **More** menu button to the main signed-in header in `AuthenticatedView`. Keep the user display name visible and move **Integrations**, **Settings**, and **Sign out** into the menu so the main screen stays neat.
-- [ ] Support keyboard and pointer use. Close the menu on selection, outside click, and Escape. Give the button and menu clear accessible names and expanded state.
-- [ ] Keep the Integrations screen and its callback return flow working after the move. Sign out remains one action inside the menu.
-- [ ] Update `apps/web/README.md` with the new header navigation.
+- [x] Do this after tasks `004-1` through `004-12` are complete.
+- [x] Add a **More** menu button to the main signed-in header in `AuthenticatedView`. Keep the user display name visible and move **Integrations**, **Settings**, and **Sign out** into the menu so the main screen stays neat.
+- [x] Support keyboard and pointer use. Close the menu on selection, outside click, and Escape. Give the button and menu clear accessible names and expanded state.
+- [x] Keep the Integrations screen and its callback return flow working after the move. Sign out remains one action inside the menu.
+- [x] Update `apps/web/README.md` with the new header navigation.
 - [ ] Verify with component tests for opening and closing the menu, selecting each action, and calling sign out, plus a manual check on desktop and narrow layouts.

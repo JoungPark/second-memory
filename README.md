@@ -8,16 +8,16 @@ This repository is a pnpm + Turborepo monorepo aligned with the V1 architecture 
 
 ### Implemented
 
-| Workspace                       | Status      | Description                                                                                                    |
-| ------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
-| `apps/web`                      | Done        | Next.js web client - auth, Self-Talk capture with post-save Related Memories, Ask handoff/chat, Search, Recent |
-| `apps/mobile`                   | Done        | Expo mobile client — same flows as web                                                                         |
-| `services/memory-service`       | Done        | NestJS memory API — capture, list, public/internal search (keyword fallback), related context, outbox → BullMQ |
-| `services/worker-embeddings`    | Optional    | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`)   |
-| `services/ask-service`          | Done        | NestJS RAG/chat orchestration, sessions, injected memory context, and conversation summaries                   |
-| `services/user-service`         | Done        | Resolves Firebase identity and manages daily credit balances                                                   |
-| `services/integrations-service` | In progress | NestJS integrations service - Google connection linking routes; Gmail sync follows                             |
-| `packages/*`                    | Partial     | Shared types, NestJS auth and credits clients, client SDK, UI hooks                                            |
+| Workspace                       | Status   | Description                                                                                                                  |
+| ------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`                      | Done     | Next.js web client - auth, Self-Talk capture with post-save Related Memories, Ask handoff/chat, Search, Recent, Integrations |
+| `apps/mobile`                   | Done     | Expo mobile client — same flows as web                                                                                       |
+| `services/memory-service`       | Done     | NestJS memory API — capture, list, public/internal search (keyword fallback), related context, outbox → BullMQ               |
+| `services/worker-embeddings`    | Optional | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`)                 |
+| `services/ask-service`          | Done     | NestJS RAG/chat orchestration, sessions, injected memory context, and conversation summaries                                 |
+| `services/user-service`         | Done     | Resolves Firebase identity and manages daily credit balances                                                                 |
+| `services/integrations-service` | Done     | NestJS integrations service - Google connection linking, manual Gmail sync, and email memory capture                         |
+| `packages/*`                    | Partial  | Shared types, NestJS auth and credits clients, client SDK, UI hooks                                                          |
 
 ## Repository Layout
 

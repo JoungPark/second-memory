@@ -16,7 +16,7 @@ Shared hooks and providers live in `@second-memory/ui`; run their tests with `pn
 
 ## Integrations
 
-- The signed-in header has an **Integrations** link next to **Settings**. It opens `/integrations` as a dedicated route and keeps the main memory tabs focused on Self-talk, Ask, Search, and Recent.
+- The main signed-in header keeps the user display name visible and places **Integrations**, **Settings**, and **Sign out** under a **More** menu. **Integrations** opens `/integrations` as a dedicated route and keeps the main memory tabs focused on Self-talk, Ask, Search, and Recent.
 - The Integrations screen lists linked Gmail accounts with their status: **Connected**, **Reconnect needed**, or **Revoked**.
 - **Connect Gmail** starts Google OAuth linking. The user can link multiple Google accounts. **Reconnect** starts the flow again for an existing connection, and **Disconnect** revokes and removes the connection.
 - Active Gmail accounts have **Sync now**. The button shows a busy state while syncing and disables other account actions during the request. After sync, credit balances refresh.

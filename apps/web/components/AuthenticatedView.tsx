@@ -1,11 +1,12 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { type AppMode, PendingAskContextProvider, useAuth } from '@second-memory/ui';
 import type { User } from 'firebase/auth';
 
 import { AskScreen } from '@/components/AskScreen';
+import { MoreMenu } from '@/components/MoreMenu';
 import { ModeSwitch } from '@/components/ModeSwitch';
 import { RecentScreen } from '@/components/RecentScreen';
 import { SearchScreen } from '@/components/SearchScreen';
@@ -20,6 +21,7 @@ type AuthenticatedViewProps = {
 
 export function AuthenticatedView({ user }: AuthenticatedViewProps) {
   const { signOutUser } = useAuth();
+  const router = useRouter();
   const [screen, setScreen] = useState<AuthenticatedScreen>('main');
   const [mode, setMode] = useState<AppMode>('self-talk');
   const displayName = user.displayName ?? user.email ?? 'User';
@@ -30,28 +32,13 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
         <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm font-medium text-zinc-900">{displayName}</p>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href="/integrations"
-                className="self-start rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-900 transition hover:bg-zinc-50 sm:self-auto"
-              >
-                Integrations
-              </Link>
-              <button
-                type="button"
-                onClick={() => setScreen('settings')}
-                className="self-start rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-900 transition hover:bg-zinc-50 sm:self-auto"
-              >
-                Settings
-              </button>
-              <button
-                type="button"
-                onClick={() => void signOutUser()}
-                className="self-start rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-900 transition hover:bg-zinc-50 sm:self-auto"
-              >
-                Sign out
-              </button>
-            </div>
+            <MoreMenu
+              items={[
+                { key: 'integrations', label: 'Integrations', onSelect: () => router.push('/integrations') },
+                { key: 'settings', label: 'Settings', onSelect: () => setScreen('settings') },
+                { key: 'sign-out', label: 'Sign out', tone: 'danger', onSelect: () => void signOutUser() },
+              ]}
+            />
           </div>
         </div>
 
