@@ -1,5 +1,17 @@
 This is a [Next.js](https://nextjs.org) client for Second Memory.
 
+## Routes and navigation
+
+- Signed-in screens live under `app/(authenticated)` and share one authenticated layout with the auth gate, credit provider, header, and session providers.
+- Each screen has its own URL: `/` (Self-talk), `/ask` (Ask), `/search` (Search), `/recent` (Recent), `/settings` (Settings), and `/integrations` (Integrations).
+- The main tabs use Next.js links and appear on Self-talk, Ask, Search, and Recent screens. Settings and Integrations do not show the main tabs. The tab matching the current URL is marked with `aria-current="page"` and active styling.
+- Browser Back and Forward move between screens without a full page load. Reloading any signed-in route opens that screen directly.
+- Opening a signed-in route while signed out shows the sign-in screen at the same URL. After sign-in, the requested screen opens.
+- **Settings** Back returns to `/` through navigation. **Ask about these** navigates to `/ask` with the same pending context and focuses the Ask input.
+- Switching routes during a session preserves Ask messages and input, Search query and results, and the Self-talk draft and Related Memories card. Reloading clears this in-memory state.
+
+Shared hooks and providers live in `@second-memory/ui`; run their tests with `pnpm --filter @second-memory/ui test`.
+
 ## Self-Talk, Ask, Search, and Recent flows
 
 - The signed-in app has four tabs: **Self-talk**, **Ask**, **Search**, and **Recent**.
@@ -10,13 +22,10 @@ This is a [Next.js](https://nextjs.org) client for Second Memory.
 - Search charges one Note (`capture`) credit before embedding. Successful searches, including zero results, keep the charge. Insufficient Note credits show an error with the reset time and refresh balances. Embedding-unavailable searches fall back to keyword matching and refund the Note credit.
 - Vector results below `MIN_SEARCH_SCORE` (default `0.35`) are excluded; keyword fallback scores are not filtered by the vector threshold. Results display content, date, entry type, and the raw match score (for example, `Score 0.82`) with no result actions.
 - Empty or cleared search input shows neutral guidance, hides prior results, and makes no request or charge. A completed search keeps the query in the input and shows a distinct no-results message naming the query when nothing matches.
-- Switching tabs or opening Settings keeps each tab's contents in memory for the session. Reloading the page clears them.
-
-Shared hooks and providers live in `@second-memory/ui`; run their tests with `pnpm --filter @second-memory/ui test`.
 
 ## Integrations
 
-- The main signed-in header keeps the user display name visible and places **Integrations**, **Settings**, and **Sign out** under a **More** menu. **Integrations** opens `/integrations` as a dedicated route and keeps the main memory tabs focused on Self-talk, Ask, Search, and Recent.
+- The main signed-in header keeps the user display name visible and places **Integrations**, **Settings**, and **Sign out** under a **More** menu. **Integrations** and **Settings** are Next.js links. **Integrations** opens `/integrations` in the shared authenticated layout and keeps the main memory tabs focused on Self-talk, Ask, Search, and Recent.
 - The Integrations screen lists linked Gmail accounts with their status: **Connected**, **Reconnect needed**, or **Revoked**.
 - **Connect Gmail** starts Google OAuth linking. The user can link multiple Google accounts. **Reconnect** starts the flow again for an existing connection, and **Disconnect** revokes and removes the connection.
 - Active Gmail accounts have **Sync now**. The button shows a busy state while syncing and disables other account actions during the request. After sync, credit balances refresh.
@@ -41,7 +50,7 @@ Copy `.env.example` to `.env.local` and configure Firebase and the backend URLs.
 
 The Settings screen shows both credit balances and the next reset in your local time. You can retry an action directly after credits become available.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+You can start editing the home page by modifying `app/(authenticated)/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 

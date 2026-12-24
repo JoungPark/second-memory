@@ -2,7 +2,6 @@
 
 import { useEffect } from 'react';
 
-import { AuthenticatedLayout } from '@/components/AuthenticatedLayout';
 import { IntegrationsScreen } from '@/components/integrations/IntegrationsScreen';
 
 type IntegrationsPageProps = {
@@ -19,5 +18,5 @@ export function IntegrationsPage({ initialResult }: IntegrationsPageProps) {
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
   }, []);
 
-  return <AuthenticatedLayout>{() => <IntegrationsScreen result={initialResult} />}</AuthenticatedLayout>;
+  return <IntegrationsScreen result={initialResult} />;
 }

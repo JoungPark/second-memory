@@ -1,10 +1,12 @@
 'use client';
 
-import { formatEntryType, useMemorySearch } from '@second-memory/ui';
+import { formatEntryType } from '@second-memory/ui';
 import type { FormEvent } from 'react';
 
+import { useMemorySearchState } from '@/components/providers/MemorySearchProvider';
+
 export function SearchScreen() {
-  const { query, setQuery, results, loading, error, searchedQuery, search } = useMemorySearch();
+  const { query, setQuery, results, loading, error, searchedQuery, search } = useMemorySearchState();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -1,23 +1,28 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 
-export type MoreMenuItem = {
+type MoreMenuItemBase = {
   key: string;
   label: string;
-  onSelect: () => void;
   tone?: 'default' | 'danger';
 };
+
+export type MoreMenuItem = MoreMenuItemBase &
+  ({ href: string; onSelect?: never } | { onSelect: () => void; href?: never });
 
 type MoreMenuProps = {
   items: MoreMenuItem[];
 };
 
+type MenuElement = HTMLAnchorElement | HTMLButtonElement;
+
 export function MoreMenu({ items }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const itemRefs = useRef<Array<MenuElement | null>>([]);
   const menuId = useId();
 
   useEffect(() => {
@@ -48,15 +53,15 @@ export function MoreMenu({ items }: MoreMenuProps) {
     if (open) itemRefs.current[0]?.focus();
   }, [open]);
 
-  function selectItem(item: MoreMenuItem) {
+  function selectItem(item: MoreMenuItem & { onSelect: () => void }) {
     setOpen(false);
     item.onSelect();
   }
 
   function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const enabledItems = itemRefs.current.filter((item): item is HTMLButtonElement => item !== null);
+    const enabledItems = itemRefs.current.filter((item): item is MenuElement => item !== null);
     if (enabledItems.length === 0) return;
-    const currentIndex = enabledItems.indexOf(document.activeElement as HTMLButtonElement);
+    const currentIndex = enabledItems.indexOf(document.activeElement as MenuElement);
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       enabledItems[(currentIndex + 1) % enabledItems.length]?.focus();
@@ -102,22 +107,38 @@ export function MoreMenu({ items }: MoreMenuProps) {
           onKeyDown={handleMenuKeyDown}
           className="absolute right-0 z-10 mt-2 flex min-w-40 flex-col rounded-lg border border-zinc-200 bg-white p-1 shadow-lg"
         >
-          {items.map((item, index) => (
-            <button
-              key={item.key}
-              ref={(element) => {
-                itemRefs.current[index] = element;
-              }}
-              type="button"
-              role="menuitem"
-              onClick={() => selectItem(item)}
-              className={`rounded-md px-3 py-2 text-left text-sm font-medium transition ${
-                item.tone === 'danger' ? 'text-red-700 hover:bg-red-50' : 'text-zinc-900 hover:bg-zinc-50'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          {items.map((item, index) => {
+            const className = `rounded-md px-3 py-2 text-left text-sm font-medium transition ${
+              item.tone === 'danger' ? 'text-red-700 hover:bg-red-50' : 'text-zinc-900 hover:bg-zinc-50'
+            }`;
+            return item.href ? (
+              <Link
+                key={item.key}
+                ref={(element) => {
+                  itemRefs.current[index] = element;
+                }}
+                href={item.href}
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className={className}
+              >
+                {item.label}
+              </Link>
+            ) : (
+              <button
+                key={item.key}
+                ref={(element) => {
+                  itemRefs.current[index] = element;
+                }}
+                type="button"
+                role="menuitem"
+                onClick={() => selectItem(item as MoreMenuItem & { onSelect: () => void })}
+                className={className}
+              >
+                {item.label}
+              </button>
+            );
+          })}
         </div>
       ) : null}
     </div>

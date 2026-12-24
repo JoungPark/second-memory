@@ -1,14 +1,14 @@
 'use client';
 
 import { CreditsProvider, subscribeToBrowserFocus, useAuth } from '@second-memory/ui';
-import type { User } from 'firebase/auth';
 import type { ReactNode } from 'react';
 
+import { AuthenticatedShell } from '@/components/AuthenticatedShell';
 import { SignInScreen } from '@/components/auth/SignInScreen';
 import { getUserApiBaseUrl } from '@/lib/api/base-url';
 
 type AuthenticatedLayoutProps = {
-  children: (user: User) => ReactNode;
+  children: ReactNode;
 };
 
 export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
@@ -29,7 +29,7 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
             baseUrl={getUserApiBaseUrl()}
             subscribeToFocus={subscribeToBrowserFocus}
           >
-            {children(user)}
+            <AuthenticatedShell>{children}</AuthenticatedShell>
           </CreditsProvider>
         ) : (
           <div className="flex justify-center py-8">

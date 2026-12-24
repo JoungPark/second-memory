@@ -1,5 +1,29 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import type { AnchorHTMLAttributes, MouseEvent, ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/link', async () => {
+  const React = await import('react');
+  type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; children?: ReactNode };
+  return {
+    default: React.forwardRef<HTMLAnchorElement, LinkProps>(function Link({ href, children, onClick, ...props }, ref) {
+      return React.createElement(
+        'a',
+        {
+          ...props,
+          href,
+          ref,
+          onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+            onClick?.(event);
+            event.preventDefault();
+          },
+        },
+        children,
+      );
+    }),
+  };
+});
+
 import { MoreMenu, type MoreMenuItem } from './MoreMenu';
 
 function renderMenu(items: MoreMenuItem[]) {
@@ -98,6 +122,20 @@ describe('MoreMenu', () => {
     fireEvent.click(trigger);
     expect(screen.queryByRole('menu')).toBeTruthy();
     fireEvent.click(trigger);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('renders href items as links and closes the menu when selected', () => {
+    const { trigger } = renderMenu([
+      { key: 'settings', label: 'Settings', href: '/settings' },
+      { key: 'sign-out', label: 'Sign out', onSelect: vi.fn() },
+    ]);
+
+    fireEvent.click(trigger);
+    const settings = screen.getByRole('menuitem', { name: 'Settings' });
+    expect(settings.tagName).toBe('A');
+    expect(settings.getAttribute('href')).toBe('/settings');
+    fireEvent.click(settings);
     expect(screen.queryByRole('menu')).toBeNull();
   });
 });

@@ -3,14 +3,12 @@
 import { formatEntryType, useRecentMemories } from '@second-memory/ui';
 import { useEffect } from 'react';
 
-export function RecentScreen({ active }: { active: boolean }) {
+export function RecentScreen() {
   const { items, loading, loadingMore, error, hasMore, refresh, loadOlder } = useRecentMemories();
 
   useEffect(() => {
-    if (active) {
-      void refresh();
-    }
-  }, [active, refresh]);
+    void refresh();
+  }, [refresh]);
 
   return (
     <div className="flex flex-col gap-2">

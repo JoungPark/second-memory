@@ -1,51 +1,46 @@
 'use client';
 
-import type { AppMode } from '@second-memory/ui';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
-type ModeSwitchProps = {
-  mode: AppMode;
-  onModeChange: (mode: AppMode) => void;
-};
+const TABS = [
+  { href: '/', label: 'Self-talk' },
+  { href: '/ask', label: 'Ask' },
+  { href: '/search', label: 'Search' },
+  { href: '/recent', label: 'Recent' },
+] as const;
 
-export function ModeSwitch({ mode, onModeChange }: ModeSwitchProps) {
+function isActiveTab(pathname: string | null, href: string): boolean {
+  if (!pathname) {
+    return false;
+  }
+
+  return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function ModeSwitch() {
+  const pathname = usePathname();
+
   return (
-    <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-1">
-      <button
-        type="button"
-        onClick={() => onModeChange('self-talk')}
-        className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
-          mode === 'self-talk' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'
-        }`}
-      >
-        Self-talk
-      </button>
-      <button
-        type="button"
-        onClick={() => onModeChange('ask')}
-        className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
-          mode === 'ask' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'
-        }`}
-      >
-        Ask
-      </button>
-      <button
-        type="button"
-        onClick={() => onModeChange('search')}
-        className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
-          mode === 'search' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'
-        }`}
-      >
-        Search
-      </button>
-      <button
-        type="button"
-        onClick={() => onModeChange('recent')}
-        className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
-          mode === 'recent' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'
-        }`}
-      >
-        Recent
-      </button>
-    </div>
+    <nav
+      aria-label="Main navigation"
+      className="inline-flex self-start rounded-lg border border-zinc-200 bg-zinc-100 p-1"
+    >
+      {TABS.map((tab) => {
+        const active = isActiveTab(pathname, tab.href);
+        return (
+          <Link
+            key={tab.href}
+            href={tab.href}
+            aria-current={active ? 'page' : undefined}
+            className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
+              active ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'
+            }`}
+          >
+            {tab.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

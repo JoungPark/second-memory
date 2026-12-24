@@ -1,28 +1,26 @@
 'use client';
 
-import type { User } from 'firebase/auth';
+import Link from 'next/link';
+import { useAuth } from '@second-memory/ui';
 
 import { CreditBalances } from '@/components/CreditBalances';
 import { SettingsSection } from '@/components/settings/SettingsSection';
 
-type SettingsScreenProps = {
-  user: User;
-  onBack: () => void;
-};
+export function SettingsScreen() {
+  const { user } = useAuth();
 
-export function SettingsScreen({ user, onBack }: SettingsScreenProps) {
+  if (!user) {
+    return null;
+  }
+
   const displayName = user.displayName ?? user.email ?? 'User';
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="self-start text-sm font-semibold text-zinc-600 transition hover:text-zinc-900"
-        >
+        <Link href="/" className="self-start text-sm font-semibold text-zinc-600 transition hover:text-zinc-900">
           ← Back
-        </button>
+        </Link>
         <h1 className="text-xl font-semibold text-zinc-900">Settings</h1>
       </div>
 

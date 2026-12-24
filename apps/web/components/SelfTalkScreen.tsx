@@ -1,29 +1,14 @@
 'use client';
 
-import { formatEntryType, type CapturedNote, useNoteCapture, usePendingAskContext } from '@second-memory/ui';
-import { useState } from 'react';
+import { formatEntryType, usePendingAskContext } from '@second-memory/ui';
+import { useRouter } from 'next/navigation';
 
-type RelatedMemoriesCard = {
-  savedNote: CapturedNote;
-};
+import { useSelfTalkState } from '@/components/providers/SelfTalkProvider';
 
-export function SelfTalkScreen({ onAskAboutThese }: { onAskAboutThese: () => void }) {
-  const { text, setText, submitting, error, sendNote } = useNoteCapture();
+export function SelfTalkScreen() {
+  const { text, setText, submitting, error, relatedCard, save, dismissRelated } = useSelfTalkState();
   const { setPendingContext } = usePendingAskContext();
-  const [relatedCard, setRelatedCard] = useState<RelatedMemoriesCard | null>(null);
-
-  async function handleSave() {
-    const saved = await sendNote();
-    if (!saved) {
-      return;
-    }
-
-    if (saved.relatedMemories.length > 0) {
-      setRelatedCard({ savedNote: saved });
-    } else {
-      setRelatedCard(null);
-    }
-  }
+  const router = useRouter();
 
   function handleAskAboutThese() {
     if (!relatedCard) {
@@ -50,8 +35,8 @@ export function SelfTalkScreen({ onAskAboutThese }: { onAskAboutThese: () => voi
         kind: 'new_message',
       },
     ]);
-    setRelatedCard(null);
-    onAskAboutThese();
+    dismissRelated();
+    router.push('/ask');
   }
 
   return (
@@ -79,7 +64,7 @@ export function SelfTalkScreen({ onAskAboutThese }: { onAskAboutThese: () => voi
               <p className="text-sm font-medium text-amber-900">Related memories</p>
               <button
                 type="button"
-                onClick={() => setRelatedCard(null)}
+                onClick={dismissRelated}
                 aria-label="Dismiss related memories"
                 className="text-xs font-medium text-amber-800 underline"
               >
@@ -125,7 +110,7 @@ export function SelfTalkScreen({ onAskAboutThese }: { onAskAboutThese: () => voi
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={() => void handleSave()}
+          onClick={() => void save()}
           disabled={!text.trim() || submitting}
           className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
         >

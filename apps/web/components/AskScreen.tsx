@@ -1,7 +1,9 @@
 'use client';
 
-import { formatEntryType, useAskChat, usePendingAskContext, type ChatMessage } from '@second-memory/ui';
-import { useEffect, useRef, useState } from 'react';
+import { formatEntryType, usePendingAskContext, type ChatMessage } from '@second-memory/ui';
+import { useEffect, useRef } from 'react';
+
+import { useAskChatState } from '@/components/providers/AskChatProvider';
 
 function AssistantMessageMeta({ message }: { message: ChatMessage }) {
   if (message.role !== 'assistant') {
@@ -43,8 +45,9 @@ export function AskScreen() {
     hasConversation,
     phase,
     summaryText,
-  } = useAskChat();
-  const [text, setText] = useState('');
+    text,
+    setText,
+  } = useAskChatState();
   const { pendingContext, pendingContextIds, clearPendingContext } = usePendingAskContext();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
