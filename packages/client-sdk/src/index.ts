@@ -8,7 +8,15 @@ export type { GetIdToken, HealthCheckResult } from './types.js';
 export { UserApiClient, type UserApiClientOptions } from './user-api-client.js';
 export { wakeBackendServices } from './wake-backend.js';
 
-export type { MemoryRecord } from '@second-memory/shared-types';
+export type {
+  ConnectionProvider,
+  ConnectionStatus,
+  ConnectionSummary,
+  ListConnectionsResponse,
+  MemoryRecord,
+  StartConnectionRequest,
+  StartConnectionResponse,
+} from '@second-memory/shared-types';
 
 export interface ListMemoriesResponseLegacy {
   memories: import('@second-memory/shared-types').MemoryRecord[];

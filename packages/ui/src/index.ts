@@ -3,6 +3,8 @@ export { LoginButton, type LoginButtonRenderProps } from './auth/LoginButton';
 export { MemoryApiProvider, useMemoryApi } from './api/MemoryApiProvider';
 export { AskApiProvider, useAskApi } from './api/AskApiProvider';
 export { CreditsProvider, useCredits } from './api/CreditsProvider';
+export { IntegrationsApiProvider, useIntegrationsApi } from './api/IntegrationsApiProvider';
+export { useConnections } from './api/useConnections';
 export { subscribeToBrowserFocus } from './api/subscribeToBrowserFocus';
 export { useAskChat, type AskChatPhase, type AskSendOptions, type AskSendResult } from './api/useAskChat';
 export {

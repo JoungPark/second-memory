@@ -14,6 +14,15 @@ This is a [Next.js](https://nextjs.org) client for Second Memory.
 
 Shared hooks and providers live in `@second-memory/ui`; run their tests with `pnpm --filter @second-memory/ui test`.
 
+## Integrations
+
+- The signed-in header has an **Integrations** link next to **Settings**. It opens `/integrations` as a dedicated route and keeps the main memory tabs focused on Self-talk, Ask, Search, and Recent.
+- The Integrations screen lists linked Gmail accounts with their status: **Connected**, **Reconnect needed**, or **Revoked**.
+- **Connect Gmail** starts Google OAuth linking. The user can link multiple Google accounts. **Reconnect** starts the flow again for an existing connection, and **Disconnect** revokes and removes the connection.
+- The OAuth callback returns to `/integrations?result=<result>`. The app shows a success or error message and removes the query parameter from the URL.
+- The screen does not show sync controls yet. Gmail sync controls are added in a later task.
+- Set `NEXT_PUBLIC_INTEGRATIONS_API_URL` to the public integrations endpoint. The local default is `http://localhost:3004`. Configure the integrations service and Google OAuth values as described in [Integrations Service](../../services/integrations-service/README.md).
+
 ## Getting Started
 
 Start the development server from the repository root or from `apps/web`:
