@@ -413,9 +413,9 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 
 ### 004-5 Add integrations client SDK
 
-- [ ] Add `IntegrationsApiClient` in `packages/client-sdk` with `listConnections`, `startConnection`, and `deleteConnection`.
-- [ ] Reuse the existing Firebase token getter pattern used by `AskApiClient`.
-- [ ] Verify with client-sdk tests and `pnpm build:packages`.
+- [x] Add `IntegrationsApiClient` in `packages/client-sdk` with `listConnections`, `startConnection`, and `deleteConnection`.
+- [x] Reuse the existing Firebase token getter pattern used by `AskApiClient`.
+- [x] Verify with client-sdk tests and `pnpm build:packages`.
 
 ### 004-6 Add Integrations screen for Gmail linking
 

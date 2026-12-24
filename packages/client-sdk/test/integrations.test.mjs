@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { IntegrationsApiClient } from '../dist/index.js';
+
+const baseUrl = 'https://api.example.test';
+const options = { baseUrl: `${baseUrl}/`, getIdToken: async () => 'firebase-token' };
+const connection = {
+  id: '00000000-0000-4000-8000-000000000003',
+  provider: 'google',
+  email: 'alice@example.com',
+  scopes: ['openid', 'email', 'https://www.googleapis.com/auth/gmail.readonly'],
+  status: 'active',
+  linkedAt: '2026-12-24T00:00:00.000000Z',
+  updatedAt: '2026-12-24T00:00:00.000000Z',
+};
+
+test('lists connections using a Firebase bearer token', async (t) => {
+  const payload = { connections: [connection] };
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, `${baseUrl}/v1/connections`);
+    assert.equal(init.method, 'GET');
+    assert.equal(init.headers.get('Authorization'), 'Bearer firebase-token');
+    return Response.json(payload);
+  });
+
+  assert.deepEqual(await new IntegrationsApiClient(options).listConnections(), payload);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('starts a link or reconnect with an optional connection ID', async (t) => {
+  const payload = { authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?state=abc' };
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, `${baseUrl}/v1/connections/google/start`);
+    assert.equal(init.method, 'POST');
+    assert.equal(init.headers.get('Authorization'), 'Bearer firebase-token');
+    assert.equal(init.headers.get('Content-Type'), 'application/json');
+    return Response.json(payload);
+  });
+
+  const client = new IntegrationsApiClient(options);
+  assert.deepEqual(await client.startConnection(), payload);
+  assert.deepEqual(JSON.parse(fetch.mock.calls[0].arguments[1].body), {});
+  assert.deepEqual(await client.startConnection({ connectionId: connection.id }), payload);
+  assert.deepEqual(JSON.parse(fetch.mock.calls[1].arguments[1].body), { connectionId: connection.id });
+});
+
+test('deletes a connection with an encoded ID and accepts HTTP 204', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, `${baseUrl}/v1/connections/${connection.id}`);
+    assert.equal(init.method, 'DELETE');
+    assert.equal(init.headers.get('Authorization'), 'Bearer firebase-token');
+    return new Response(null, { status: 204 });
+  });
+
+  await assert.doesNotReject(new IntegrationsApiClient(options).deleteConnection(connection.id));
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('requires a Firebase token before calling integrations endpoints', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch');
+  const client = new IntegrationsApiClient({ ...options, getIdToken: async () => null });
+  await assert.rejects(client.listConnections(), /Not authenticated/);
+  await assert.rejects(client.startConnection(), /Not authenticated/);
+  await assert.rejects(client.deleteConnection(connection.id), /Not authenticated/);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('reports integrations API errors with the service label', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('connection not found', { status: 404 }));
+  await assert.rejects(
+    new IntegrationsApiClient(options).deleteConnection(connection.id),
+    /Integrations API request failed \(404/,
+  );
+});

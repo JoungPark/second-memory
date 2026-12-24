@@ -1,7 +1,7 @@
 import { readInsufficientCredits } from './credits-response.js';
 import type { GetIdToken } from './types.js';
 
-export type ApiServiceLabel = 'Memory API' | 'Ask API' | 'User API';
+export type ApiServiceLabel = 'Memory API' | 'Ask API' | 'User API' | 'Integrations API';
 
 export async function authenticatedRequest(
   baseUrl: string,
