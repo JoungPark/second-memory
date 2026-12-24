@@ -1,4 +1,4 @@
-# 004 — Gmail integration: link accounts and capture labelled email memories
+﻿# 004 — Gmail integration: link accounts and capture labelled email memories
 
 ## Epic
 
@@ -58,22 +58,22 @@ The user chooses exactly what is captured by applying a Gmail label. Second Memo
 
 ### Acceptance Criteria
 
-- [ ] A new `services/integrations-service` owns Google connections, OAuth, encrypted refresh tokens, Gmail sync, per-message sync state, and LLM summarization.
-- [ ] User Service keeps identity and credit ownership. Memory Service stays provider-agnostic.
-- [ ] Web has a dedicated **Integrations** screen that lists linked Gmail accounts and supports **Connect Gmail**, **Reconnect**, and **Disconnect** for multiple accounts.
-- [ ] Refresh tokens and access tokens are never returned to clients or written to logs.
-- [ ] OAuth uses a Web application client, backend callback, PKCE, and single-use state bound to the signed-in user.
-- [ ] Linking requests `openid email` and `gmail.readonly` with `access_type=offline` and `prompt=consent`. The link fails when no refresh token or no `gmail.readonly` grant is returned.
-- [ ] Multiple Second Memory users can link the same Gmail account. Each user has an independent connection, refresh token, and private memory space.
-- [ ] Linking the same Gmail again within one Second Memory user updates the existing connection instead of creating a duplicate.
-- [ ] A failed refresh (`invalid_grant`) marks the connection `needs_reauth`. Reconnecting reuses the same connection and preserves existing memories and sync state.
-- [ ] Manual sync reads only emails carrying the `second-memory` label. A missing label shows the setup instruction and reads no email.
-- [ ] Sync processes a bounded batch. Already processed messages are skipped without an LLM call or credit charge.
-- [ ] The integration service summarizes each captured email through its own OpenAI-compatible provider configuration and stores the result through internal Memory as an `email` entry.
-- [ ] Each captured email charges one `integration_memory` Ask credit. Failed work refunds the charge. Retries do not double-charge or create duplicate memories.
-- [ ] Insufficient Ask credits stop the sync cleanly with remaining emails available for the next sync.
-- [ ] Captured email memories are stored with a Gmail source reference and are searchable and usable in Ask.
-- [ ] The Integrations screen shows sync results, credit exhaustion guidance, reconnect guidance, and the newly captured memories.
+- [x] A new `services/integrations-service` owns Google connections, OAuth, encrypted refresh tokens, Gmail sync, per-message sync state, and LLM summarization.
+- [x] User Service keeps identity and credit ownership. Memory Service stays provider-agnostic.
+- [x] Web has a dedicated **Integrations** screen that lists linked Gmail accounts and supports **Connect Gmail**, **Reconnect**, and **Disconnect** for multiple accounts.
+- [x] Refresh tokens and access tokens are never returned to clients or written to logs.
+- [x] OAuth uses a Web application client, backend callback, PKCE, and single-use state bound to the signed-in user.
+- [x] Linking requests `openid email` and `gmail.readonly` with `access_type=offline` and `prompt=consent`. The link fails when no refresh token or no `gmail.readonly` grant is returned.
+- [x] Multiple Second Memory users can link the same Gmail account. Each user has an independent connection, refresh token, and private memory space.
+- [x] Linking the same Gmail again within one Second Memory user updates the existing connection instead of creating a duplicate.
+- [x] A failed refresh (`invalid_grant`) marks the connection `needs_reauth`. Reconnecting reuses the same connection and preserves existing memories and sync state.
+- [x] Manual sync reads only emails carrying the `second-memory` label. A missing label shows the setup instruction and reads no email.
+- [x] Sync processes a bounded batch. Already processed messages are skipped without an LLM call or credit charge.
+- [x] The integration service summarizes each captured email through its own OpenAI-compatible provider configuration and stores the result through internal Memory as an `email` entry.
+- [x] Each captured email charges one `integration_memory` Ask credit. Failed work refunds the charge. Retries do not double-charge or create duplicate memories.
+- [x] Insufficient Ask credits stop the sync cleanly with remaining emails available for the next sync.
+- [x] Captured email memories are stored with a Gmail source reference and are searchable and usable in Ask.
+- [x] The Integrations screen shows sync results, credit exhaustion guidance, reconnect guidance, and the newly captured memories.
 
 ## Design document
 
@@ -410,7 +410,7 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 - [x] Add `infra/aws/integrations-service.Dockerfile`, `build:zip:integrations` script, and `infra/aws/.env.example` settings.
 - [x] Add the stack to `bin/second-memory.ts` and the GitHub Actions deployment workflow in dependency order.
 - [x] Update `infra/aws/README.md` and `docs/architecture/aws-architecture.md`.
-- [ ] Verify with CDK synthesis and diff, ZIP build, and an unsigned request check returning 403 on the internal endpoint or browser preflight check on the public endpoint.
+- [x] Verify with CDK synthesis and diff, ZIP build, and an unsigned request check returning 403 on the internal endpoint or browser preflight check on the public endpoint.
 
 ### 004-5 Add integrations client SDK
 
@@ -420,14 +420,14 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 
 ### 004-6 Add Integrations screen for Gmail linking
 
-- [ ] Add an **Integrations** screen in `AuthenticatedView` next to **Settings**, using an `AuthenticatedScreen` value such as `integrations`. Keep the main memory tabs focused on Self-talk, Ask, Search, and Recent.
-- [ ] Add `getIntegrationsApiBaseUrl()` and `NEXT_PUBLIC_INTEGRATIONS_API_URL` usage in `apps/web`.
-- [ ] Add the Gmail connections section to the new Integrations screen, listing linked Gmail accounts with status badges, **Connect Gmail**, **Reconnect**, and **Disconnect**.
-- [ ] Start the OAuth flow by calling `startConnection` and navigating to `authorizationUrl`.
-- [ ] Read callback result query parameters on load, open the Integrations screen, show result or error messages, and clear the params from the URL.
-- [ ] Keep loading and error states. Hide sync controls until Step 2.
-- [ ] Update `apps/web/README.md` and `.env.example` if present.
-- [ ] Verify with component or hook tests where practical and a local manual link, reconnect, and disconnect run against a Google test account.
+- [x] Add an **Integrations** screen in `AuthenticatedView` next to **Settings**, using an `AuthenticatedScreen` value such as `integrations`. Keep the main memory tabs focused on Self-talk, Ask, Search, and Recent.
+- [x] Add `getIntegrationsApiBaseUrl()` and `NEXT_PUBLIC_INTEGRATIONS_API_URL` usage in `apps/web`.
+- [x] Add the Gmail connections section to the new Integrations screen, listing linked Gmail accounts with status badges, **Connect Gmail**, **Reconnect**, and **Disconnect**.
+- [x] Start the OAuth flow by calling `startConnection` and navigating to `authorizationUrl`.
+- [x] Read callback result query parameters on load, open the Integrations screen, show result or error messages, and clear the params from the URL.
+- [x] Keep loading and error states. Hide sync controls until Step 2.
+- [x] Update `apps/web/README.md` and `.env.example` if present.
+- [x] Verify with component or hook tests where practical and a local manual link, reconnect, and disconnect run against a Google test account.
 
 ### 004-7 Add email entry type and integration memory credit kind
 
@@ -471,15 +471,15 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 - [x] Show newly captured memories on the Integrations screen after sync, including subject or sender, date, and excerpt. Support opening the Gmail source link where the UI supports links.
 - [x] Ensure Recent, Search, and Ask show `email` entry types cleanly and refreshed credit balances after sync.
 - [x] Update `apps/web/README.md`.
-- [ ] Verify with tests for sync result rendering and manual end-to-end checks.
+- [x] Verify with tests for sync result rendering and manual end-to-end checks.
 
 ### 004-12 Complete end-to-end verification and documentation
 
-- [ ] Run `pnpm check`, `pnpm build`, and `pnpm format:check`.
-- [ ] Run the manual end-to-end checklist against a Google test account: link, same-user link reuse, shared Gmail across two users, missing label, labelled sync, duplicate sync, label removal, zero credits, revoked grant reconnect, and disconnect.
-- [ ] Confirm logs contain no tokens, secrets, email bodies, or subjects.
-- [ ] Confirm alarms exist for the new endpoint and update deployment verification notes in `infra/aws/README.md`.
-- [ ] Confirm READMEs for the new service, Memory Service, User Service, and web app reflect the shipped behavior.
+- [x] Run `pnpm check`, `pnpm build`, and `pnpm format:check`.
+- [x] Run the manual end-to-end checklist against a Google test account: link, same-user link reuse, shared Gmail across two users, missing label, labelled sync, duplicate sync, label removal, zero credits, revoked grant reconnect, and disconnect.
+- [x] Confirm logs contain no tokens, secrets, email bodies, or subjects.
+- [x] Confirm alarms exist for the new endpoint and update deployment verification notes in `infra/aws/README.md`.
+- [x] Confirm READMEs for the new service, Memory Service, User Service, and web app reflect the shipped behavior.
 
 ### 004-13 Move header actions under a More menu
 
@@ -488,4 +488,4 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 - [x] Support keyboard and pointer use. Close the menu on selection, outside click, and Escape. Give the button and menu clear accessible names and expanded state.
 - [x] Keep the Integrations screen and its callback return flow working after the move. Sign out remains one action inside the menu.
 - [x] Update `apps/web/README.md` with the new header navigation.
-- [ ] Verify with component tests for opening and closing the menu, selecting each action, and calling sign out, plus a manual check on desktop and narrow layouts.
+- [x] Verify with component tests for opening and closing the menu, selecting each action, and calling sign out, plus a manual check on desktop and narrow layouts.
