@@ -3,6 +3,7 @@
 import { formatEntryType, usePendingAskContext, type ChatMessage } from '@second-memory/ui';
 import { useEffect, useRef } from 'react';
 
+import { InlineBoldText } from '@/components/InlineBoldText';
 import { useAskChatState } from '@/components/providers/AskChatProvider';
 
 function AssistantMessageMeta({ message }: { message: ChatMessage }) {
@@ -135,7 +136,7 @@ export function AskScreen() {
                   message.role === 'user' ? 'bg-zinc-900 text-white' : 'border border-zinc-200 bg-white text-zinc-900'
                 }`}
               >
-                {message.content}
+                {message.role === 'assistant' ? <InlineBoldText text={message.content} /> : message.content}
                 <AssistantMessageMeta message={message} />
               </div>
             </div>
@@ -144,7 +145,9 @@ export function AskScreen() {
         {isSummaryPhase && summaryText ? (
           <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
             <p className="text-xs font-medium uppercase tracking-wide text-emerald-800">Conversation summary</p>
-            <p className="mt-2 text-sm text-emerald-950">{summaryText}</p>
+            <p className="mt-2 text-sm text-emerald-950">
+              <InlineBoldText text={summaryText} />
+            </p>
           </div>
         ) : null}
         <div ref={messagesEndRef} />

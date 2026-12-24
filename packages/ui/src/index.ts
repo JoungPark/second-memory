@@ -7,6 +7,7 @@ export { IntegrationsApiProvider, useIntegrationsApi } from './api/IntegrationsA
 export { useConnections } from './api/useConnections';
 export { formatGmailSyncNotice, type GmailSyncNotice, type GmailSyncNoticeTone } from './api/gmailSyncNotice';
 export { formatEntryType } from './formatEntryType';
+export { parseInlineBold, type InlineBoldSegment } from './parseInlineBold';
 export { subscribeToBrowserFocus } from './api/subscribeToBrowserFocus';
 export { useAskChat, type AskChatPhase, type AskSendOptions, type AskSendResult } from './api/useAskChat';
 export {

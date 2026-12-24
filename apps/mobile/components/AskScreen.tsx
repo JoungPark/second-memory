@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { InlineBoldText } from '@/components/InlineBoldText';
 import { KeyboardAwareScreen } from '@/components/KeyboardAwareScreen';
 import { useKeyboardBottomInset } from '@/lib/useKeyboardBottomInset';
 
@@ -147,7 +148,9 @@ export function AskScreen() {
             isSummaryPhase && summaryText ? (
               <View style={styles.summaryCard}>
                 <Text style={styles.summaryLabel}>Conversation summary</Text>
-                <Text style={styles.summaryText}>{summaryText}</Text>
+                <Text style={styles.summaryText}>
+                  <InlineBoldText text={summaryText} />
+                </Text>
               </View>
             ) : null
           }
@@ -159,7 +162,7 @@ export function AskScreen() {
                 <Text
                   style={[styles.bubbleText, item.role === 'user' ? styles.bubbleTextUser : styles.bubbleTextAssistant]}
                 >
-                  {item.content}
+                  {item.role === 'assistant' ? <InlineBoldText text={item.content} /> : item.content}
                 </Text>
                 <AssistantMessageMeta message={item} />
               </View>
