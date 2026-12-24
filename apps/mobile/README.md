@@ -81,6 +81,15 @@ The mobile client mirrors the web flows using shared hooks from `@second-memory/
 
 `AuthenticatedView` wraps the signed-in main screen with `PendingAskContextProvider`. Run shared hook tests with `pnpm --filter @second-memory/ui test`.
 
+## Integrations screen
+
+The **Integrations** screen mirrors the web screen: it lists linked Google accounts, connects or reconnects Gmail, disconnects accounts, and runs **Sync now**. Sync uses the same rules as web (up to `GMAIL_SYNC_BATCH_LIMIT` labelled emails, one Ask credit each); results and errors use `formatGmailSyncNotice`.
+
+- **Connect Gmail** / **Reconnect** call `POST /v1/connections/google/start` and open the returned Google URL in the external browser via React Native `Linking`. Approve in the browser, then return to the app. The OAuth callback still lands on the web `/integrations` page; the app refreshes its connection list when it returns to the foreground, and shows "Gmail connected." or "Gmail reconnected." when an active connection appears.
+- **Sync now** shows captured email memories with an **Open in Gmail** link and refreshes credit balances.
+- **Disconnect** asks for confirmation and revokes Google access through the existing connection API.
+- Applying the `second-memory` label in Gmail is still required before syncing; otherwise the app shows the missing-label notice.
+
 ## Release build: install on Android device (USB)
 
 Use this when you want a release APK on a physical device (e.g. Galaxy) without going through the Play Store.
@@ -257,10 +266,13 @@ All public config uses the `EXPO_PUBLIC_` prefix (see `.env.example`):
 | `EXPO_PUBLIC_MEMORY_API_URL`         | Memory service base URL                                |
 | `EXPO_PUBLIC_ASK_API_URL`            | Ask service base URL                                   |
 | `EXPO_PUBLIC_USER_API_URL`           | Public User Service base URL for daily credit balances |
+| `EXPO_PUBLIC_INTEGRATIONS_API_URL`   | Integrations Service base URL for Gmail connections    |
 
 For EAS cloud builds, set these via `eas env:create` (see [EAS Build](#eas-build-cloud)). For local dev, use `apps/mobile/.env`.
 
 `EXPO_PUBLIC_USER_API_URL` defaults to `http://localhost:3003`. The Android emulator uses `10.0.2.2` to reach the host. For preview and production builds, use the `PublicUserServiceUrl` stack output. The Settings screen shows both balances and the next reset in your local time. [User Service setup](../../services/user-service/README.md)
+
+`EXPO_PUBLIC_INTEGRATIONS_API_URL` defaults to `http://localhost:3004`. For preview and production builds, use the deployed Integrations API URL. The OAuth callback itself is configured on the Integrations Service (`WEB_CONNECTIONS_RETURN_URL`); the phone must be able to load that web page when the browser redirects after Google approval.
 
 Do not commit `.env` or Firebase service files with real credentials.
 
@@ -270,7 +282,8 @@ Do not commit `.env` or Firebase service files with real credentials.
 apps/mobile/
   App.tsx                 # Root screen
   app.config.ts           # Expo config (bundle IDs, plugins)
-  components/             # Mobile-specific UI (auth wrapper, login)
+  components/             # Mobile-specific UI (auth wrapper, screens)
+  components/integrations/ # Gmail connections, connect/sync, sync results
   lib/firebase/           # Firebase init and Google Sign-In
   assets/                 # App icons and splash images
 ```

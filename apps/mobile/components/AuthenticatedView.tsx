@@ -5,14 +5,26 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AskScreen } from '@/components/AskScreen';
+import { IntegrationsScreen } from '@/components/integrations/IntegrationsScreen';
 import { ModeSwitch } from '@/components/ModeSwitch';
+import { MoreScreen } from '@/components/MoreScreen';
 import { RecentScreen } from '@/components/RecentScreen';
 import { SearchScreen } from '@/components/SearchScreen';
 import { SelfTalkScreen } from '@/components/SelfTalkScreen';
 import { SettingsScreen } from '@/components/settings/SettingsScreen';
 import { signOutGoogle } from '@/lib/firebase/sign-in';
 
-type AuthenticatedScreen = 'main' | 'settings';
+type AuthenticatedScreen = 'main' | 'more' | 'integrations' | 'settings';
+
+function HamburgerIcon() {
+  return (
+    <View style={styles.hamburger}>
+      <View style={styles.hamburgerLine} />
+      <View style={styles.hamburgerLine} />
+      <View style={styles.hamburgerLine} />
+    </View>
+  );
+}
 
 type AuthenticatedViewProps = {
   user: User;
@@ -42,14 +54,14 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
         <View style={styles.account}>
           <View style={styles.header}>
             <Text style={styles.userName}>{displayName}</Text>
-            <View style={styles.headerActions}>
-              <Pressable style={styles.headerButton} onPress={() => setScreen('settings')}>
-                <Text style={styles.headerButtonText}>Settings</Text>
-              </Pressable>
-              <Pressable style={styles.headerButton} onPress={() => void handleSignOut()}>
-                <Text style={styles.headerButtonText}>Sign out</Text>
-              </Pressable>
-            </View>
+            <Pressable
+              style={styles.moreButton}
+              accessibilityRole="button"
+              accessibilityLabel="More actions"
+              onPress={() => setScreen('more')}
+            >
+              <HamburgerIcon />
+            </Pressable>
           </View>
         </View>
 
@@ -86,6 +98,22 @@ export function AuthenticatedView({ user }: AuthenticatedViewProps) {
           </View>
         </View>
       </SafeAreaView>
+      {screen === 'more' ? (
+        <SafeAreaView style={styles.container}>
+          <MoreScreen
+            user={user}
+            onBack={() => setScreen('main')}
+            onOpenIntegrations={() => setScreen('integrations')}
+            onOpenSettings={() => setScreen('settings')}
+            onSignOut={() => void handleSignOut()}
+          />
+        </SafeAreaView>
+      ) : null}
+      {screen === 'integrations' ? (
+        <SafeAreaView style={styles.container}>
+          <IntegrationsScreen onBack={() => setScreen('main')} />
+        </SafeAreaView>
+      ) : null}
       {screen === 'settings' ? (
         <SafeAreaView style={styles.container}>
           <SettingsScreen user={user} onBack={() => setScreen('main')} />
@@ -123,23 +151,24 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#18181b',
   },
-  headerActions: {
-    flexDirection: 'row',
+  moreButton: {
+    width: 44,
+    height: 44,
     alignItems: 'center',
-    gap: 8,
-  },
-  headerButton: {
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#d4d4d8',
     borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
     backgroundColor: '#ffffff',
   },
-  headerButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#18181b',
+  hamburger: {
+    width: 20,
+    gap: 4,
+  },
+  hamburgerLine: {
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: '#18181b',
   },
   content: {
     flex: 1,

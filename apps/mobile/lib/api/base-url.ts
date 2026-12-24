@@ -34,3 +34,7 @@ export function getAskApiBaseUrl(): string {
 export function getUserApiBaseUrl(): string {
   return resolveDevApiUrl(process.env.EXPO_PUBLIC_USER_API_URL, 'http://localhost:3003');
 }
+
+export function getIntegrationsApiBaseUrl(): string {
+  return resolveDevApiUrl(process.env.EXPO_PUBLIC_INTEGRATIONS_API_URL, 'http://localhost:3004');
+}
