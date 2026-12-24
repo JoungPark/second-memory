@@ -2,7 +2,7 @@
 
 NestJS service for external integrations. It owns provider connections, OAuth flows, encrypted refresh tokens, sync state, and provider-specific logic.
 
-The service currently provides Google connection linking and management routes plus `GET /health`. Gmail sync routes are added by the following tasks in [004](../../docs/tasks/004-gmail-integration.md).
+The service provides Google connection linking and management routes, manual Gmail sync, and `GET /health`.
 
 ## API
 
@@ -10,6 +10,7 @@ The service currently provides Google connection linking and management routes p
 - `GET /v1/connections/google/callback` - Public OAuth callback. Validates single-use state, exchanges the code, and redirects to the configured web app's `/integrations` route with a `result` query parameter.
 - `GET /v1/connections` — Firebase bearer. Lists the caller's connections without token fields.
 - `DELETE /v1/connections/:connectionId` — Firebase bearer. Revokes Google access and removes the connection.
+- `POST /v1/integrations/gmail/sync` — Firebase bearer. Manually syncs labelled `second-memory` mail for an owned connection (`{ connectionId }`).
 - `GET /health` — Service health.
 
 ## Local development
@@ -51,12 +52,39 @@ Swagger UI is available at [http://localhost:3004/docs](http://localhost:3004/do
 | `INTEGRATION_LLM_TIMEOUT_MS`                | LLM request timeout in milliseconds. Default `25000`.                 |
 | `INTEGRATION_LLM_API_KEY`                   | LLM API key for local development.                                    |
 | `INTEGRATION_LLM_API_KEY_PARAMETER_NAME`    | SSM `SecureString` parameter holding the LLM API key on Lambda Web.   |
+| `GMAIL_SYNC_BATCH_LIMIT`                    | Maximum messages processed per manual sync. Default `5`.              |
 
 On Lambda Web, the service reads the Google client secret and integration LLM API key from SSM Parameter Store at startup. Local runs use `GOOGLE_OAUTH_CLIENT_SECRET` and `INTEGRATION_LLM_API_KEY` from `.env`.
 
 ## LLM summarization
 
 Email summarization uses its own OpenAI-compatible provider configuration, separate from Ask Service. The client calls `<INTEGRATION_LLM_BASE_URL>/chat/completions` with `INTEGRATION_LLM_MODEL` and a request timeout from `INTEGRATION_LLM_TIMEOUT_MS`. The email prompt treats email content as untrusted data and rejects empty responses.
+
+## Manual Gmail sync
+
+`POST /v1/integrations/gmail/sync` accepts `{ "connectionId": "<uuid>" }` and requires a Firebase bearer token. It processes up to `GMAIL_SYNC_BATCH_LIMIT` labelled emails sequentially:
+
+1. Loads the owned connection and checks status and `gmail.readonly` scope.
+2. Acquires a per-connection sync lease. A concurrent sync returns `409 SYNC_IN_PROGRESS`.
+3. Refreshes the Google access token. `invalid_grant` marks the connection `needs_reauth` and returns `409 NEEDS_REAUTH`.
+4. Finds the `second-memory` label. Missing labels return `{ "status": "label_missing" }` without reading mail.
+5. Lists labelled messages and skips records already marked `done`.
+6. Charges one `integration_memory` Ask credit, summarizes the email with the configured LLM, and captures it through internal Memory as an `email` entry.
+
+Per-message records store the stable charge ID and generated content. Retries resume without charging or summarizing again. Failed summarization or a confirmed Memory rejection refunds the charge. Insufficient Ask credits stop the sync with `status: "insufficient_credits"`, `askRemaining`, and `resetsAt`. Other upstream failures return `503` while completed messages remain captured. The sync lease is released after every request.
+
+### Local testing
+
+Start User Service, Memory Service, and the integrations service locally with a migrated database, DynamoDB table, and a configured Google OAuth client and LLM key. Link a Gmail test account through the web app or the connection routes. Create a Gmail label named `second-memory` and apply it to a test email. Then call sync with a Firebase ID token:
+
+```bash
+curl -X POST http://localhost:3004/v1/integrations/gmail/sync \
+  -H "Authorization: Bearer $FIREBASE_ID_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"connectionId":"<connection-id>"}'
+```
+
+The response reports `scanned`, `captured`, `skipped`, `remaining`, and `stoppedReason`. Running the same request again should skip captured messages without charging or calling the LLM.
 
 ## Google Cloud setup
 

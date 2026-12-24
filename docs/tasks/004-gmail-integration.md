@@ -454,13 +454,13 @@ All public routes use `Authorization: Bearer <Firebase ID token>` unless stated 
 
 ### 004-10 Implement manual Gmail sync pipeline
 
-- [ ] Add per-message and sync-lease records and DynamoDB operations.
-- [ ] Add the source-agnostic capture pipeline: stable charge ID, Ask credit charge, LLM summary, save generated content, internal Memory capture with `entryType: "email"`, source URL, occurred date, and idempotency key.
-- [ ] Implement refund and retry rules for LLM failure, Memory rejection, and ambiguous Memory responses.
-- [ ] Add `POST /v1/integrations/gmail/sync` with ownership check, lease handling, token refresh, label check, bounded batch, skip-done, insufficient-credit stop, and response mapping.
-- [ ] Add IAM grants in the integrations stack for internal User Service credit calls and internal Memory capture.
-- [ ] Update `services/integrations-service/README.md` with sync route and local testing steps.
-- [ ] Verify with unit tests for batch limits, labels, credit exhaustion, refunds, retries without extra charge, lease conflicts, reconnect state, and isolated users.
+- [x] Add per-message and sync-lease records and DynamoDB operations.
+- [x] Add the source-agnostic capture pipeline: stable charge ID, Ask credit charge, LLM summary, save generated content, internal Memory capture with `entryType: "email"`, source URL, occurred date, and idempotency key.
+- [x] Implement refund and retry rules for LLM failure, Memory rejection, and ambiguous Memory responses.
+- [x] Add `POST /v1/integrations/gmail/sync` with ownership check, lease handling, token refresh, label check, bounded batch, skip-done, insufficient-credit stop, and response mapping.
+- [x] Add IAM grants in the integrations stack for internal User Service credit calls and internal Memory capture.
+- [x] Update `services/integrations-service/README.md` with sync route and local testing steps.
+- [x] Verify with unit tests for batch limits, labels, credit exhaustion, refunds, retries without extra charge, lease conflicts, reconnect state, and isolated users.
 
 ### 004-11 Add sync UI and captured memory display
 

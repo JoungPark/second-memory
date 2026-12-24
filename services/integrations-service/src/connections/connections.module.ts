@@ -54,6 +54,6 @@ import { TokenCipher } from './token-cipher';
     ConnectionsService,
     GoogleTokenService,
   ],
-  exports: [GoogleTokenService],
+  exports: [GoogleTokenService, DynamoConnectionsStore, DynamoDBClient],
 })
 export class ConnectionsModule {}

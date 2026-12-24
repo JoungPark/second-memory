@@ -32,5 +32,8 @@ export default () => {
       model: process.env.INTEGRATION_LLM_MODEL ?? DEFAULT_INTEGRATION_LLM_MODEL,
       timeoutMs: parseInt(process.env.INTEGRATION_LLM_TIMEOUT_MS ?? '25000', 10),
     },
+    gmailSync: {
+      batchLimit: parseInt(process.env.GMAIL_SYNC_BATCH_LIMIT ?? '5', 10),
+    },
   };
 };
