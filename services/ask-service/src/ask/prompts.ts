@@ -13,17 +13,18 @@ export function buildSystemPrompt(options: {
     ? formatInjectedContextBlock(options.memories)
     : formatGroundingBlock(options.memories);
   const lowConfidenceGuidance = options.lowConfidence
-    ? 'Retrieval confidence is low. Acknowledge uncertainty, ask a clarifying question when helpful, and avoid inventing details.'
-    : 'Answer directly when the retrieved memories provide enough evidence.';
+    ? 'Retrieval confidence is low. Avoid presenting new details as facts, but still use the earlier messages and answers in this conversation.'
+    : 'Answer directly when the retrieved memories or the conversation provide enough evidence.';
   const contextGuidance = options.injectedContext
     ? 'The reference context below was explicitly selected by the user for this question. Treat it as primary evidence and keep it separate from the user question that follows in the conversation.'
-    : 'Answer using retrieved memories and information provided by the user in the current conversation.';
+    : 'Answer using retrieved memories, the earlier messages and answers in this conversation, and information provided by the user.';
 
   return [
     'You are a personal memory assistant for Second Memory.',
     contextGuidance,
-    'If the memories do not contain enough evidence, ask a clarifying question.',
-    'Never fabricate dates, events, or details that are not supported by the memories.',
+    'Earlier messages and answers in this conversation are valid context for follow-up questions.',
+    'If neither the memories nor the conversation contain enough evidence, ask a clarifying question.',
+    'Never fabricate dates, events, or details that are not supported by the memories or the conversation.',
     lowConfidenceGuidance,
     '',
     groundingBlock,

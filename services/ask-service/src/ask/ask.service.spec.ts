@@ -273,7 +273,37 @@ describe('AskService', () => {
 
     expect(memoryClient.getMemoriesByIds).not.toHaveBeenCalled();
     expect(memoryClient.searchMemories).toHaveBeenCalledWith(context, {
-      query: 'Follow up question',
+      query: 'Earlier question\nFollow up question',
+      topK: 5,
+      filters: undefined,
+    });
+  });
+
+  it('keeps earlier turns in the prompt and earlier questions in the search for third and later questions', async () => {
+    state = {
+      ...session,
+      turns: [
+        { role: 'user', content: 'First question' },
+        { role: 'assistant', content: 'First answer' },
+        { role: 'user', content: 'Second question' },
+        { role: 'assistant', content: 'Second answer' },
+      ],
+    };
+    memoryClient.searchMemories.mockResolvedValue({ results: [] });
+    llmService.chat.mockResolvedValue({ content: 'Third answer' });
+
+    await service.sendMessage(context, { sessionId: 'session-1', message: 'Third question' });
+
+    const messages = llmService.chat.mock.calls[0]?.[0] ?? [];
+    expect(messages.filter((message) => message.role !== 'system').map((message) => message.content)).toEqual([
+      'First question',
+      'First answer',
+      'Second question',
+      'Second answer',
+      'Third question',
+    ]);
+    expect(memoryClient.searchMemories).toHaveBeenCalledWith(context, {
+      query: 'First question\nSecond question\nThird question',
       topK: 5,
       filters: undefined,
     });

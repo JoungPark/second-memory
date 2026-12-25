@@ -21,7 +21,7 @@ import type {
 import { OpenAiCompatibleService } from '../llm/openai-compatible.service';
 import type { ChatMessage } from '../llm/llm.types';
 import { MemoryClientService, SummaryWriteRejectedError } from '../memory/memory-client.service';
-import { SessionStore, type SessionTransaction } from '../sessions/session-store';
+import { SessionStore, type SessionTransaction, type SessionTurn } from '../sessions/session-store';
 import { buildSummaryPrompt, buildSystemPrompt, truncateExcerpt } from './prompts';
 
 const DEFAULT_TOP_K = 5;
@@ -73,7 +73,7 @@ export class AskService {
       injectedMemories ??
       (
         await this.memoryClient.searchMemories(context, {
-          query: request.message,
+          query: this.buildSearchQuery(state.turns, request.message),
           topK,
           filters: request.filters,
         })
@@ -226,6 +226,17 @@ export class AskService {
     }
 
     return memories.map((memory) => ({ ...memory, score: 1 }));
+  }
+
+  private buildSearchQuery(turns: SessionTurn[], message: string): string {
+    const earlierQuestions = turns
+      .filter((turn) => turn.role === 'user')
+      .slice(-4)
+      .map((turn) => turn.content)
+      .join('\n')
+      .slice(-1500);
+
+    return earlierQuestions ? `${earlierQuestions}\n${message}` : message;
   }
 
   private computeConfidence(results: SearchMemoryResult[]): number {

@@ -55,6 +55,14 @@ describe('prompts', () => {
     expect(block).toContain('...');
   });
 
+  it('tells the model to use earlier conversation turns when retrieval is weak', () => {
+    const systemPrompt = buildSystemPrompt({ memories: [], lowConfidence: true });
+
+    expect(systemPrompt).toContain('Earlier messages and answers in this conversation are valid context');
+    expect(systemPrompt).toContain('still use the earlier messages and answers in this conversation');
+    expect(systemPrompt).toContain('neither the memories nor the conversation contain enough evidence');
+  });
+
   it('keeps the default citation excerpt truncation at 200 characters', () => {
     expect(truncateExcerpt('b'.repeat(300))).toHaveLength(200);
   });

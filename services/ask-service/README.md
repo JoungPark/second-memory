@@ -81,7 +81,7 @@ Response:
 - With non-empty `memoryIds`, Ask uses those memories instead of vector search. If none resolve (missing or owned by another account), Ask falls back to normal search.
 - Injected memories set `confidence: 1` and `lowConfidenceFlag: false`, and populate `citations` so `POST /v1/ask/end` includes them in `sourceReferences`.
 - The system prompt separates user-selected reference context from the new question, preserves input order, and labels each item with its date and entry type. Retrieved and injected memory text is capped at 2000 characters per memory in the prompt; citation excerpts shown to the user remain capped at 200 characters.
-- `memoryIds` applies only to the request that sends it and is not stored in session state. Follow-up turns without `memoryIds` use conversation history plus normal retrieval.
+- `memoryIds` applies only to the request that sends it and is not stored in session state. Follow-up turns without `memoryIds` use conversation history plus normal retrieval, searching with the last four user questions (up to 1,500 characters) plus the new message.
 
 ### `POST /v1/ask/end`
 
