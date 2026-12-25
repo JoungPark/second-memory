@@ -216,6 +216,28 @@ pnpm exec eas build:list
 
 When a build finishes, EAS provides a download link (or QR code for internal installs).
 
+### Run a build from GitHub Actions (manual)
+
+`.github/workflows/mobile-android-preview.yml` runs the same Android `preview` build on EAS, but only when someone starts it manually. It has no push or pull-request trigger, so unrelated commits never start a build.
+
+One-time setup:
+
+1. Create an Expo access token at [expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens) and add it as a repository Actions secret named `EXPO_TOKEN` (**Settings → Secrets and variables → Actions → New repository secret**).
+2. Confirm the EAS `preview` environment has the API URLs and Firebase file variables from the setup above:
+
+   ```bash
+   cd apps/mobile
+   pnpm exec eas env:list --environment preview
+   ```
+
+   The workflow does not upload your local `.env` or Firebase files. EAS uses its own environment variables and credentials.
+
+To run a build:
+
+1. On GitHub, open **Actions → Build mobile Android preview → Run workflow**.
+2. Select the branch to build (usually `main`) and click **Run workflow**.
+3. The workflow waits for the EAS build to finish. A green run means the APK was built; a failed or canceled EAS build fails the workflow. Build details, logs, the QR code, and the APK download are on the Expo project's **Builds** page, and the EAS build link is printed in the workflow log.
+
 ### Submit to stores
 
 After a successful `production` build:

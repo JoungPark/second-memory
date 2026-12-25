@@ -1,0 +1,41 @@
+name: Build mobile Android preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: EAS Android preview
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    concurrency:
+      group: mobile-android-preview-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: |
+          npm install --global "$(node -p 'require("./package.json").packageManager')"
+          pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build Android preview with EAS
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          : "${EXPO_TOKEN:?Set the EXPO_TOKEN repository secret}"
+          pnpm --filter @second-memory/mobile exec eas build \
+            --platform android \
+            --profile preview \
+            --non-interactive \
+            --wait
