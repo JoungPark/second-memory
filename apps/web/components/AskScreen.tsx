@@ -119,7 +119,7 @@ export function AskScreen() {
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-sm text-zinc-900">{memory.content}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-zinc-900">{memory.content}</p>
               </li>
             ))}
           </ul>
@@ -132,7 +132,7 @@ export function AskScreen() {
           messages.map((message) => (
             <div key={message.id} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div
-                className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
+                className={`max-w-[80%] whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-sm ${
                   message.role === 'user' ? 'bg-zinc-900 text-white' : 'border border-zinc-200 bg-white text-zinc-900'
                 }`}
               >
@@ -145,7 +145,7 @@ export function AskScreen() {
         {isSummaryPhase && summaryText ? (
           <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
             <p className="text-xs font-medium uppercase tracking-wide text-emerald-800">Conversation summary</p>
-            <p className="mt-2 text-sm text-emerald-950">
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm text-emerald-950">
               <InlineBoldText text={summaryText} />
             </p>
           </div>

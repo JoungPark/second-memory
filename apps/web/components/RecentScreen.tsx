@@ -45,7 +45,7 @@ export function RecentScreen() {
                       {formatEntryType(memory.entryType)}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm text-zinc-900">{memory.content}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm text-zinc-900">{memory.content}</p>
                 </li>
               ))}
             </ul>

@@ -53,7 +53,9 @@ export function SelfTalkScreen() {
                 {formatEntryType(relatedCard.savedNote.entryType)}
               </span>
             </div>
-            <p className="mt-1 text-sm text-zinc-900">{relatedCard.savedNote.content}</p>
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm text-zinc-900">
+              {relatedCard.savedNote.content}
+            </p>
           </div>
           <div
             role="region"
@@ -80,7 +82,7 @@ export function SelfTalkScreen() {
                       {formatEntryType(memory.entryType)}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm text-zinc-900">{memory.content}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm text-zinc-900">{memory.content}</p>
                 </li>
               ))}
             </ul>

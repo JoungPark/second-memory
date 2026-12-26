@@ -68,7 +68,7 @@ export function SearchScreen() {
                   </span>
                   <span className="ml-auto font-medium text-zinc-600">Score {memory.score.toFixed(2)}</span>
                 </div>
-                <p className="mt-1 text-sm text-zinc-900">{memory.content}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-zinc-900">{memory.content}</p>
               </li>
             ))}
           </ul>
