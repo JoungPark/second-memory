@@ -52,16 +52,16 @@ The user selects calendars and triggers sync. Only calendars with owner access a
 
 ### Acceptance Criteria
 
-- [ ] Users can connect Google Calendar from **Integrations**. Adding Calendar to a Gmail-linked account keeps Gmail working, and a failed or declined Calendar grant leaves the existing connection unchanged.
-- [ ] The picker lists only calendars where the user has `owner` access, includes hidden calendars, preselects the primary calendar, and persists the selection.
-- [ ] Deselecting a calendar or disconnecting a connection stops sync for it and keeps all existing memories.
-- [ ] **Sync now** fully scans the configured window for each selected calendar. It creates memories for new events, updates changed events, and removes memories for events no longer present while connected.
-- [ ] Events are formatted deterministically without a summarization call or credit charge. All-day events, multi-day events, recurring instances, exceptions, and time zones are handled.
-- [ ] Cancelled events and events the user declined are skipped. Events outside the window are ignored.
-- [ ] A sync with no changes creates no memories and makes no embedding calls. Only new or changed events are embedded.
-- [ ] Sync runs in bounded batches, reports remaining work, resumes on the next manual sync, and prevents overlapping syncs on the same Google account. One failed calendar does not fail the others.
-- [ ] Calendar memories use the `calendar_event` entry type, link to the event, appear in Search and Ask, and display cleanly in web and mobile.
-- [ ] Calendar memories deleted by the user are not recreated by later syncs.
+- [x] Users can connect Google Calendar from **Integrations**. Adding Calendar to a Gmail-linked account keeps Gmail working, and a failed or declined Calendar grant leaves the existing connection unchanged.
+- [x] The picker lists only calendars where the user has `owner` access, includes hidden calendars, preselects the primary calendar, and persists the selection.
+- [x] Deselecting a calendar or disconnecting a connection stops sync for it and keeps all existing memories.
+- [x] **Sync now** fully scans the configured window for each selected calendar. It creates memories for new events, updates changed events, and removes memories for events no longer present while connected.
+- [x] Events are formatted deterministically without a summarization call or credit charge. All-day events, multi-day events, recurring instances, exceptions, and time zones are handled.
+- [x] Cancelled events and events the user declined are skipped. Events outside the window are ignored.
+- [x] A sync with no changes creates no memories and makes no embedding calls. Only new or changed events are embedded.
+- [x] Sync runs in bounded batches, reports remaining work, resumes on the next manual sync, and prevents overlapping syncs on the same Google account. One failed calendar does not fail the others.
+- [x] Calendar memories use the `calendar_event` entry type, link to the event, appear in Search and Ask, and display cleanly in web and mobile.
+- [x] Calendar memories deleted by the user are not recreated by later syncs.
 
 ## Design document
 
@@ -223,11 +223,11 @@ All public routes use the Firebase bearer token and ownership checks.
 
 ### 006-8 Show calendar memories across clients
 
-- [ ] Add the **Calendar event** label and entry rendering in web and mobile, including Search, Recent, and Ask.
-- [ ] Verify `calendar_event` renders correctly and can be found and used in Ask like other entries.
+- [x] Add the **Calendar event** label and entry rendering in web and mobile, including Search, Recent, and Ask.
+- [x] Verify `calendar_event` renders correctly and can be found and used in Ask like other entries.
 
 ### 006-9 Verify, document, and prepare rollout
 
-- [ ] Run unit tests, the manual Google Calendar checklist, `pnpm check`, `pnpm build`, and `pnpm format:check`.
-- [ ] Update affected READMEs and the AWS architecture doc with the shipped behavior and Google Cloud scope setup.
-- [ ] Document deployment order and rollback, and confirm logs contain no event content, attendee details, or tokens.
+- [x] Run unit tests, the manual Google Calendar checklist, `pnpm check`, `pnpm build`, and `pnpm format:check`.
+- [x] Update affected READMEs and the AWS architecture doc with the shipped behavior and Google Cloud scope setup.
+- [x] Document deployment order and rollback, and confirm logs contain no event content, attendee details, or tokens.
