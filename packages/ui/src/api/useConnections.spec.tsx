@@ -75,7 +75,28 @@ describe('useConnections', () => {
       await result.current.startConnection(connection.id);
     });
     expect(mocks.integrationsApi.startConnection).toHaveBeenLastCalledWith({ connectionId: connection.id });
+
+    await act(async () => {
+      await result.current.startConnection(undefined, 'calendar');
+    });
+    expect(mocks.integrationsApi.startConnection).toHaveBeenLastCalledWith({ integration: 'calendar' });
+    await act(async () => {
+      await result.current.startConnection(connection.id, 'calendar');
+    });
+    expect(mocks.integrationsApi.startConnection).toHaveBeenLastCalledWith({
+      connectionId: connection.id,
+      integration: 'calendar',
+    });
     expect(result.current.starting).toBe(false);
+  });
+
+  it('marks a connection as needing reauthentication', async () => {
+    const { result } = renderHook(() => useConnections(vi.fn()));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.markNeedsReauth(connection.id));
+
+    expect(result.current.connections[0]?.status).toBe('needs_reauth');
   });
 
   it('removes a connection after disconnecting it', async () => {

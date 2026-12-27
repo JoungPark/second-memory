@@ -26,12 +26,14 @@ Shared hooks and providers live in `@second-memory/ui`; run their tests with `pn
 ## Integrations
 
 - The main signed-in header keeps the user display name visible and places **Integrations**, **Settings**, and **Sign out** under a **More** menu. **Integrations** and **Settings** are Next.js links. **Integrations** opens `/integrations` in the shared authenticated layout and keeps the main memory tabs focused on Self-talk, Ask, Search, and Recent.
-- The Integrations screen lists linked Gmail accounts with their status: **Connected**, **Reconnect needed**, or **Revoked**.
-- **Connect Gmail** starts Google OAuth linking. The user can link multiple Google accounts. **Reconnect** starts the flow again for an existing connection, and **Disconnect** revokes and removes the connection.
+- The Integrations screen lists linked Google accounts with their status: **Connected**, **Reconnect needed**, or **Revoked**. Gmail and Google Calendar sections show only connections with the scopes required for that service. A single Google account can appear in both sections.
+- **Connect Gmail** and **Connect Google Calendar** start Google OAuth linking for that service. Linking Calendar on an account already linked for Gmail adds Calendar access without removing Gmail. The user can link multiple Google accounts.
+- **Reconnect** starts the flow again for an existing connection and requests all previously granted scopes. **Disconnect** revokes and removes the whole Google account connection, which stops both Gmail and Calendar for that account while keeping existing memories. Both sections use the same disconnect action.
 - Active Gmail accounts have **Sync now**. The button shows a busy state while syncing and disables other account actions during the request. After sync, credit balances refresh.
-- Sync results show guidance for completed, label missing, insufficient Ask credits with the reset time, and reconnect required.
-- Newly captured email memories appear under **New memories** with subject or sender, date, excerpt, and an **Open in Gmail** source link.
-- The OAuth callback returns to `/integrations?result=<result>`. The app shows a success or error message and removes the query parameter from the URL.
+- Gmail sync results show guidance for completed, label missing, insufficient Ask credits with the reset time, and reconnect required. Newly captured email memories appear under **New memories** with subject or sender, date, excerpt, and an **Open in Gmail** source link.
+- Active Calendar accounts have **Choose calendars** and **Sync now**. The picker lists calendars with owner access only, preselects the primary calendar, excludes shared calendars, and supports saving an empty selection. While calendars are loading or saving, calendar actions are disabled.
+- Calendar sync uses no credits. It shows a summary notice, per-calendar results with counts and status, remaining-work guidance when another sync is needed, reconnect guidance, and newly captured calendar memories with date, title, preview, and an **Open in Google Calendar** link.
+- The OAuth callback returns to `/integrations?result=<result>&integration=<gmail|calendar>`. The app shows a Gmail- or Calendar-specific success or error notice and removes both query parameters from the URL.
 - Set `NEXT_PUBLIC_INTEGRATIONS_API_URL` to the public integrations endpoint. The local default is `http://localhost:3004`. Configure the integrations service and Google OAuth values as described in [Integrations Service](../../services/integrations-service/README.md).
 
 ## Getting Started

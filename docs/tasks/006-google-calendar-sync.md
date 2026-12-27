@@ -216,10 +216,10 @@ All public routes use the Firebase bearer token and ownership checks.
 
 ### 006-7 Build the Calendar UI
 
-- [ ] Add a Calendar section filtered by connection scopes with connect, reconnect, and disconnect actions.
-- [ ] Add the calendar picker, selection saving, **Sync now**, per-calendar results, remaining-work guidance, and links to new memories.
-- [ ] Update callback notices for Calendar results and clarify that disconnect affects the whole Google account.
-- [ ] Verify UI tests for notices, selection, disabled states, sync results, and reconnect.
+- [x] Add a Calendar section filtered by connection scopes with connect, reconnect, and disconnect actions.
+- [x] Add the calendar picker, selection saving, **Sync now**, per-calendar results, remaining-work guidance, and links to new memories.
+- [x] Update callback notices for Calendar results and clarify that disconnect affects the whole Google account.
+- [x] Verify UI tests for notices, selection, disabled states, sync results, and reconnect.
 
 ### 006-8 Show calendar memories across clients
 

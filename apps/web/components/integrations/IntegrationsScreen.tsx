@@ -1,78 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import type { ConnectionStatus, ConnectionSummary, GmailSyncResponse } from '@second-memory/client-sdk';
-import { formatGmailSyncNotice, useConnections, useCredits } from '@second-memory/ui';
+import type { ConnectionSummary, GmailSyncResponse } from '@second-memory/client-sdk';
+import { connectionsForIntegration, formatGmailSyncNotice, useConnections, useCredits } from '@second-memory/ui';
 import { useState } from 'react';
+import { CalendarSection } from './CalendarSection';
+import { connectionStatusClassName, connectionStatusLabel, noticeClassName, resultNotice } from './notices';
 
 type IntegrationsScreenProps = {
   result: string | null;
+  integration?: 'gmail' | 'calendar' | null;
 };
-
-type ResultNotice = {
-  message: string;
-  tone: 'success' | 'warning' | 'error';
-};
-
-const RESULT_COPY: Record<string, ResultNotice> = {
-  connected: { message: 'Gmail connected.', tone: 'success' },
-  reconnected: { message: 'Gmail reconnected.', tone: 'success' },
-  denied: { message: 'Google access was denied. Gmail was not connected.', tone: 'error' },
-  missing_scope: {
-    message: 'Gmail read permission was not granted. Allow Gmail access to connect your account.',
-    tone: 'error',
-  },
-  missing_refresh_token: {
-    message: 'Google did not return offline access. Try connecting again.',
-    tone: 'error',
-  },
-  invalid_state: {
-    message: 'The connection request expired or was already used. Start again.',
-    tone: 'error',
-  },
-  error: { message: 'Could not connect Gmail. Try again.', tone: 'error' },
-};
-
-function resultNotice(result: string): ResultNotice {
-  return RESULT_COPY[result] ?? { message: 'Could not connect Gmail. Try again.', tone: 'error' };
-}
-
-function noticeClassName(tone: ResultNotice['tone']): string {
-  switch (tone) {
-    case 'success':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-800';
-    case 'warning':
-      return 'border-amber-200 bg-amber-50 text-amber-800';
-    case 'error':
-      return 'border-red-200 bg-red-50 text-red-700';
-  }
-}
-
-function statusLabel(status: ConnectionStatus): string {
-  switch (status) {
-    case 'active':
-      return 'Connected';
-    case 'needs_reauth':
-      return 'Reconnect needed';
-    case 'revoked':
-      return 'Revoked';
-    default:
-      return 'Unknown';
-  }
-}
-
-function statusClassName(status: ConnectionStatus): string {
-  switch (status) {
-    case 'active':
-      return 'bg-emerald-100 text-emerald-800';
-    case 'needs_reauth':
-      return 'bg-amber-100 text-amber-800';
-    case 'revoked':
-      return 'bg-red-100 text-red-800';
-    default:
-      return 'bg-zinc-100 text-zinc-700';
-  }
-}
 
 function ConnectionCard({
   connection,
@@ -99,8 +37,8 @@ function ConnectionCard({
     <li className="flex flex-col gap-3 rounded-lg border border-zinc-200 bg-white px-3 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium text-zinc-900">{connection.email}</p>
-        <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${statusClassName(connection.status)}`}>
-          {statusLabel(connection.status)}
+        <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${connectionStatusClassName(connection.status)}`}>
+          {connectionStatusLabel(connection.status)}
         </span>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -128,6 +66,7 @@ function ConnectionCard({
           type="button"
           onClick={onDisconnect}
           disabled={busy}
+          aria-label={`Disconnect Google account ${connection.email}. This stops Gmail and Calendar for this account.`}
           className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {disconnecting ? 'Disconnecting…' : 'Disconnect'}
@@ -168,7 +107,7 @@ function SyncMemories({ sync }: { sync: GmailSyncResponse }) {
   );
 }
 
-export function IntegrationsScreen({ result }: IntegrationsScreenProps) {
+export function IntegrationsScreen({ result, integration = null }: IntegrationsScreenProps) {
   const {
     connections,
     loading,
@@ -180,18 +119,21 @@ export function IntegrationsScreen({ result }: IntegrationsScreenProps) {
     refresh,
     startConnection,
     disconnectConnection,
+    markNeedsReauth,
     syncConnection,
   } = useConnections();
   const { refresh: refreshCredits } = useCredits();
   const [lastSync, setLastSync] = useState<GmailSyncResponse | null>(null);
   const busy = starting || syncingId !== null || disconnectingId !== null;
+  const gmailConnections = connectionsForIntegration(connections, 'gmail');
+  const calendarConnections = connectionsForIntegration(connections, 'calendar');
 
   const notice = syncError
     ? { message: syncError, tone: 'error' as const }
     : lastSync
       ? formatGmailSyncNotice(lastSync)
       : result
-        ? resultNotice(result)
+        ? resultNotice(result, integration)
         : null;
 
   async function handleSync(connectionId: string) {
@@ -209,7 +151,8 @@ export function IntegrationsScreen({ result }: IntegrationsScreenProps) {
         </Link>
         <h1 className="text-xl font-semibold text-zinc-900">Integrations</h1>
         <p className="text-sm text-zinc-500">
-          Connect an account to capture selected information as memories. Remove access any time.
+          Connect an account to capture selected information as memories. Each Google account is one connection:
+          disconnecting it stops Gmail and Calendar for that account and keeps existing memories.
         </p>
       </div>
 
@@ -233,7 +176,7 @@ export function IntegrationsScreen({ result }: IntegrationsScreenProps) {
           </div>
           <button
             type="button"
-            onClick={() => void startConnection()}
+            onClick={() => void startConnection(undefined, 'gmail')}
             disabled={busy}
             className="rounded-lg bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
           >
@@ -258,13 +201,13 @@ export function IntegrationsScreen({ result }: IntegrationsScreenProps) {
           ) : null}
           {loading ? (
             <p className="text-sm text-zinc-500">Loading connections…</p>
-          ) : connections.length === 0 ? (
+          ) : gmailConnections.length === 0 ? (
             error ? null : (
               <p className="text-sm text-zinc-500">No Gmail account connected yet.</p>
             )
           ) : (
             <ul className="flex flex-col gap-2">
-              {connections.map((connection) => (
+              {gmailConnections.map((connection) => (
                 <ConnectionCard
                   key={connection.id}
                   connection={connection}
@@ -272,7 +215,7 @@ export function IntegrationsScreen({ result }: IntegrationsScreenProps) {
                   syncing={syncingId === connection.id}
                   busy={busy}
                   disconnecting={disconnectingId === connection.id}
-                  onReconnect={() => void startConnection(connection.id)}
+                  onReconnect={() => void startConnection(connection.id, 'gmail')}
                   onDisconnect={() => void disconnectConnection(connection.id)}
                   onSync={() => void handleSync(connection.id)}
                 />
@@ -283,6 +226,20 @@ export function IntegrationsScreen({ result }: IntegrationsScreenProps) {
       </section>
 
       {lastSync ? <SyncMemories sync={lastSync} /> : null}
+
+      <CalendarSection
+        connections={calendarConnections}
+        loading={loading}
+        loadError={error}
+        starting={starting}
+        disconnectingId={disconnectingId}
+        globalBusy={busy}
+        onConnect={() => void startConnection(undefined, 'calendar')}
+        onReconnect={(connectionId) => void startConnection(connectionId, 'calendar')}
+        onDisconnect={(connectionId) => void disconnectConnection(connectionId)}
+        onRetry={() => void refresh()}
+        onNeedsReauth={markNeedsReauth}
+      />
     </div>
   );
 }

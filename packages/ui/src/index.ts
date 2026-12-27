@@ -5,7 +5,14 @@ export { AskApiProvider, useAskApi } from './api/AskApiProvider';
 export { CreditsProvider, useCredits } from './api/CreditsProvider';
 export { IntegrationsApiProvider, useIntegrationsApi } from './api/IntegrationsApiProvider';
 export { useConnections } from './api/useConnections';
+export { useCalendarConnection } from './api/useCalendarConnection';
 export { formatGmailSyncNotice, type GmailSyncNotice, type GmailSyncNoticeTone } from './api/gmailSyncNotice';
+export {
+  formatCalendarSyncNotice,
+  type CalendarSyncNotice,
+  type CalendarSyncNoticeTone,
+} from './api/calendarSyncNotice';
+export { connectionsForIntegration } from './integrations';
 export { formatEntryType } from './formatEntryType';
 export { parseInlineBold, type InlineBoldSegment } from './parseInlineBold';
 export { subscribeToBrowserFocus } from './api/subscribeToBrowserFocus';

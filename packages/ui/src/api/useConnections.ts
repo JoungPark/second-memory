@@ -1,7 +1,12 @@
 'use client';
 
 import { GmailSyncConflictError } from '@second-memory/client-sdk';
-import type { ConnectionSummary, GmailSyncResponse } from '@second-memory/shared-types';
+import type {
+  ConnectionSummary,
+  GmailSyncResponse,
+  GoogleIntegration,
+  StartConnectionRequest,
+} from '@second-memory/shared-types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIntegrationsApi } from './IntegrationsApiProvider';
 
@@ -46,11 +51,15 @@ export function useConnections(navigate: (url: string) => void = defaultNavigate
   }, [refresh]);
 
   const startConnection = useCallback(
-    async (connectionId?: string): Promise<boolean> => {
+    async (connectionId?: string, integration?: GoogleIntegration): Promise<boolean> => {
       setError(null);
       setStarting(true);
       try {
-        const response = await integrationsApi.startConnection(connectionId ? { connectionId } : {});
+        const request: StartConnectionRequest = {
+          ...(connectionId ? { connectionId } : {}),
+          ...(integration ? { integration } : {}),
+        };
+        const response = await integrationsApi.startConnection(request);
         navigate(response.authorizationUrl);
         return true;
       } catch (startError) {
@@ -83,6 +92,14 @@ export function useConnections(navigate: (url: string) => void = defaultNavigate
     [integrationsApi],
   );
 
+  const markNeedsReauth = useCallback((connectionId: string) => {
+    setConnections((current) =>
+      current.map((connection) =>
+        connection.id === connectionId ? { ...connection, status: 'needs_reauth' } : connection,
+      ),
+    );
+  }, []);
+
   const syncConnection = useCallback(
     async (connectionId: string): Promise<GmailSyncResponse | null> => {
       setSyncError(null);
@@ -92,11 +109,7 @@ export function useConnections(navigate: (url: string) => void = defaultNavigate
       } catch (syncFailure) {
         if (active.current) {
           if (syncFailure instanceof GmailSyncConflictError && syncFailure.code === 'NEEDS_REAUTH') {
-            setConnections((current) =>
-              current.map((connection) =>
-                connection.id === connectionId ? { ...connection, status: 'needs_reauth' } : connection,
-              ),
-            );
+            markNeedsReauth(connectionId);
             setSyncError('Gmail needs to be reconnected. Choose Reconnect, then sync again.');
           } else {
             setSyncError(errorMessage(syncFailure, 'Failed to sync Gmail'));
@@ -107,7 +120,7 @@ export function useConnections(navigate: (url: string) => void = defaultNavigate
         if (active.current) setSyncingId(null);
       }
     },
-    [integrationsApi],
+    [integrationsApi, markNeedsReauth],
   );
 
   return {
@@ -121,6 +134,7 @@ export function useConnections(navigate: (url: string) => void = defaultNavigate
     refresh,
     startConnection,
     disconnectConnection,
+    markNeedsReauth,
     syncConnection,
   };
 }

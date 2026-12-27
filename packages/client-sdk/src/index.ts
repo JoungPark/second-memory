@@ -16,6 +16,12 @@ export type { GetIdToken, HealthCheckResult } from './types.js';
 export { UserApiClient, type UserApiClientOptions } from './user-api-client.js';
 export { wakeBackendServices } from './wake-backend.js';
 
+export {
+  GMAIL_READONLY_SCOPE,
+  GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
+  GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
+} from '@second-memory/shared-types';
+
 export type {
   CalendarListResponse,
   CalendarSyncCalendarResult,
@@ -31,6 +37,7 @@ export type {
   GmailSyncResponse,
   GmailSyncStatus,
   GmailSyncStoppedReason,
+  GoogleIntegration,
   ListConnectionsResponse,
   MemoryRecord,
   SelectableCalendar,

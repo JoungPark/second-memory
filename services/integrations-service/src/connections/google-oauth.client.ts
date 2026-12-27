@@ -1,22 +1,24 @@
-import type { GoogleIntegration } from '@second-memory/shared-types';
+import {
+  GMAIL_READONLY_SCOPE,
+  GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
+  GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
+  GOOGLE_INTEGRATION_SCOPES,
+  hasGoogleIntegrationScopes,
+  type GoogleIntegration,
+} from '@second-memory/shared-types';
 
-export const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
-export const GOOGLE_CALENDAR_LIST_READONLY_SCOPE = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly';
-export const GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE =
-  'https://www.googleapis.com/auth/calendar.events.owned.readonly';
+export {
+  GMAIL_READONLY_SCOPE,
+  GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
+  GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
+  GOOGLE_INTEGRATION_SCOPES,
+  hasGoogleIntegrationScopes,
+};
 
 export const GOOGLE_IDENTITY_SCOPES = ['openid', 'email'] as const;
-export const GOOGLE_INTEGRATION_SCOPES: Record<GoogleIntegration, readonly string[]> = {
-  gmail: [GMAIL_READONLY_SCOPE],
-  calendar: [GOOGLE_CALENDAR_LIST_READONLY_SCOPE, GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE],
-};
 
 export function googleScopesForIntegration(integration: GoogleIntegration): string[] {
   return [...GOOGLE_IDENTITY_SCOPES, ...GOOGLE_INTEGRATION_SCOPES[integration]];
-}
-
-export function hasGoogleIntegrationScopes(scopes: readonly string[], integration: GoogleIntegration): boolean {
-  return GOOGLE_INTEGRATION_SCOPES[integration].every((scope) => scopes.includes(scope));
 }
 
 const AUTHORIZATION_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
