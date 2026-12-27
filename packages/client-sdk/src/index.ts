@@ -2,9 +2,11 @@ export { AskApiClient, type AskApiClientOptions } from './ask-api-client.js';
 export { checkAskServiceHealth } from './ask-health.js';
 export { InsufficientCreditsError } from './credits-response.js';
 export {
+  CalendarSyncConflictError,
   GmailSyncConflictError,
   IntegrationNeedsReauthError,
   IntegrationsApiClient,
+  type CalendarSyncConflictCode,
   type GmailSyncConflictCode,
   type IntegrationsApiClientOptions,
 } from './integrations-api-client.js';
@@ -16,6 +18,11 @@ export { wakeBackendServices } from './wake-backend.js';
 
 export type {
   CalendarListResponse,
+  CalendarSyncCalendarResult,
+  CalendarSyncCalendarStatus,
+  CalendarSyncRequest,
+  CalendarSyncResponse,
+  CapturedCalendarMemory,
   CapturedEmailMemory,
   ConnectionProvider,
   ConnectionStatus,

@@ -6,6 +6,8 @@ import {
   type CreateInternalMemoryRequest,
   type CreateMemoryResponse,
   type RequestContext,
+  type UpdateInternalMemoryRequest,
+  type UpdateInternalMemoryResponse,
 } from '@second-memory/shared-types';
 
 export class MemoryWriteRejectedError extends Error {
@@ -15,7 +17,21 @@ export class MemoryWriteRejectedError extends Error {
   }
 }
 
+export class MemoryNotFoundError extends Error {
+  constructor() {
+    super('Memory not found');
+    this.name = 'MemoryNotFoundError';
+  }
+}
+
 const REJECTED_STATUSES = [400, 401, 403, 404, 413, 422];
+
+function contextHeaders(context: RequestContext): Record<string, string> {
+  return {
+    [REQUEST_CONTEXT_HEADERS.tenantId]: context.tenantId,
+    [REQUEST_CONTEXT_HEADERS.userId]: context.userId,
+  };
+}
 
 @Injectable()
 export class InternalMemoryClient {
@@ -36,10 +52,7 @@ export class InternalMemoryClient {
         `${this.baseUrl}/internal/v1/memories`,
         request,
         this.timeoutMs,
-        {
-          [REQUEST_CONTEXT_HEADERS.tenantId]: context.tenantId,
-          [REQUEST_CONTEXT_HEADERS.userId]: context.userId,
-        },
+        contextHeaders(context),
       );
     } catch (error) {
       if (
@@ -48,6 +61,37 @@ export class InternalMemoryClient {
       ) {
         throw new MemoryWriteRejectedError();
       }
+      throw new ServiceUnavailableException('Memory service unavailable');
+    }
+  }
+
+  async updateMemory(
+    context: RequestContext,
+    memoryId: string,
+    request: UpdateInternalMemoryRequest,
+  ): Promise<UpdateInternalMemoryResponse> {
+    try {
+      return await this.internalApi.put<UpdateInternalMemoryResponse>(
+        `${this.baseUrl}/internal/v1/memories/${encodeURIComponent(memoryId)}`,
+        request,
+        this.timeoutMs,
+        contextHeaders(context),
+      );
+    } catch (error) {
+      if (error instanceof InternalApiResponseError && error.status === 404) throw new MemoryNotFoundError();
+      throw new ServiceUnavailableException('Memory service unavailable');
+    }
+  }
+
+  async deleteMemory(context: RequestContext, memoryId: string): Promise<void> {
+    try {
+      await this.internalApi.delete(
+        `${this.baseUrl}/internal/v1/memories/${encodeURIComponent(memoryId)}`,
+        this.timeoutMs,
+        contextHeaders(context),
+      );
+    } catch (error) {
+      if (error instanceof InternalApiResponseError && error.status === 404) throw new MemoryNotFoundError();
       throw new ServiceUnavailableException('Memory service unavailable');
     }
   }

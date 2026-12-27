@@ -16,7 +16,7 @@ This repository is a pnpm + Turborepo monorepo aligned with the V1 architecture 
 | `services/worker-embeddings`    | Optional | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`)                 |
 | `services/ask-service`          | Done     | NestJS RAG/chat orchestration, sessions, injected memory context, and conversation summaries                                 |
 | `services/user-service`         | Done     | Resolves Firebase identity and manages daily credit balances                                                                 |
-| `services/integrations-service` | Done     | NestJS integrations service - Google connection linking, manual Gmail sync, and email memory capture                         |
+| `services/integrations-service` | Done     | NestJS integrations service - Google connection linking, manual Gmail and Calendar sync, and integration memory capture      |
 | `packages/*`                    | Partial  | Shared types, NestJS auth and credits clients, client SDK, UI hooks                                                          |
 
 ## Repository Layout
@@ -30,7 +30,7 @@ services/
 	user-service/        # Firebase identity resolution
 	memory-service/      # NestJS memory APIs, Prisma schema and migrations
 	ask-service/         # NestJS RAG/chat orchestration
-	integrations-service/ # NestJS integrations service (Google connection linking; Gmail sync follows)
+	integrations-service/ # NestJS integrations service (Google connection linking, Gmail and Calendar sync)
 	worker-embeddings/   # Python BullMQ embedding worker
 
 packages/

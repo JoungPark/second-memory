@@ -9,6 +9,7 @@ import {
 } from '../connections/google-oauth.client';
 import { ConnectionNeedsReauthError, type GoogleTokenService } from '../connections/google-token.service';
 import { CalendarApiError, type CalendarClient, type GoogleCalendar } from './calendar.client';
+import { CalendarGoogleAccessService } from './calendar-google-access.service';
 import type { DynamoCalendarSelectionStore, SelectedCalendarRecord } from './calendar-selection-store';
 import { CalendarSelectionService } from './calendar-selection.service';
 
@@ -93,9 +94,12 @@ function fixture() {
   store.listSelectedCalendars.mockResolvedValue([]);
   store.replaceSelection.mockResolvedValue(undefined);
 
-  const service = new CalendarSelectionService(
+  const googleAccess = new CalendarGoogleAccessService(
     connections as unknown as DynamoConnectionsStore,
     googleTokens as unknown as GoogleTokenService,
+  );
+  const service = new CalendarSelectionService(
+    googleAccess,
     calendarClient as unknown as CalendarClient,
     store as unknown as DynamoCalendarSelectionStore,
   );

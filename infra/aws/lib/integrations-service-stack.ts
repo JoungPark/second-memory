@@ -19,6 +19,9 @@ export interface IntegrationsServiceStackProps extends StackProps {
   readonly llmTimeoutMs: string;
   readonly llmApiKeyParameterName: string;
   readonly llmApiKeyKmsKeyArn?: string;
+  readonly calendarSyncPastDays: string;
+  readonly calendarSyncFutureDays: string;
+  readonly calendarSyncBatchLimit: string;
   readonly webConnectionsReturnUrl: string;
   readonly userServiceUrl: string;
   readonly userServiceEndpointArn: string;
@@ -67,6 +70,9 @@ export class IntegrationsServiceStack extends Stack {
         INTEGRATION_LLM_MODEL: props.llmModel,
         INTEGRATION_LLM_TIMEOUT_MS: props.llmTimeoutMs,
         INTEGRATION_LLM_API_KEY_PARAMETER_NAME: props.llmApiKeyParameterName,
+        CALENDAR_SYNC_PAST_DAYS: props.calendarSyncPastDays,
+        CALENDAR_SYNC_FUTURE_DAYS: props.calendarSyncFutureDays,
+        CALENDAR_SYNC_BATCH_LIMIT: props.calendarSyncBatchLimit,
         USER_SERVICE_URL: props.userServiceUrl,
         MEMORY_SERVICE_URL: props.memoryUrl,
         FIREBASE_PROJECT_ID: props.firebaseProjectId,
@@ -76,7 +82,13 @@ export class IntegrationsServiceStack extends Stack {
 
     Grant.addToPrincipal({
       grantee: integrations,
-      actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:DeleteItem'],
+      actions: [
+        'dynamodb:GetItem',
+        'dynamodb:Query',
+        'dynamodb:PutItem',
+        'dynamodb:DeleteItem',
+        'dynamodb:TransactWriteItems',
+      ],
       resourceArns: [integrationData.tableArn],
     }).applyBefore(integrations.resourceRevision);
     googleTokenKey.grantEncryptDecrypt(integrations);

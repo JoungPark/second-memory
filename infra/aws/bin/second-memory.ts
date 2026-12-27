@@ -38,6 +38,14 @@ function requiredSsmParameterName(name: string): string {
   return value;
 }
 
+function optionalInteger(name: string, fallback: string, minimum: number): string {
+  const value = process.env[name]?.trim() || fallback;
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < minimum) {
+    throw new Error(`${name} must be ${minimum === 0 ? 'a non-negative' : 'a positive'} integer`);
+  }
+  return value;
+}
+
 const env = { account: required('AWS_ACCOUNT'), region: required('AWS_REGION') };
 const alarmTopicArn = process.env.ALARM_TOPIC_ARN?.trim();
 const corsOrigins = required('CORS_ORIGINS')
@@ -64,6 +72,9 @@ const llmTimeoutMs = process.env.INTEGRATION_LLM_TIMEOUT_MS?.trim() || '25000';
 if (!/^\d+$/.test(llmTimeoutMs) || !Number.isSafeInteger(Number(llmTimeoutMs)) || Number(llmTimeoutMs) <= 0) {
   throw new Error('INTEGRATION_LLM_TIMEOUT_MS must be a positive integer');
 }
+const calendarSyncPastDays = optionalInteger('CALENDAR_SYNC_PAST_DAYS', '90', 0);
+const calendarSyncFutureDays = optionalInteger('CALENDAR_SYNC_FUTURE_DAYS', '180', 0);
+const calendarSyncBatchLimit = optionalInteger('CALENDAR_SYNC_BATCH_LIMIT', '25', 1);
 const googleClientId = required('GOOGLE_OAUTH_CLIENT_ID');
 const googleRedirectUri = requiredHttpsUrl('GOOGLE_OAUTH_REDIRECT_URI');
 if (new URL(googleRedirectUri).pathname !== '/v1/connections/google/callback') {
@@ -160,6 +171,9 @@ const integrations = new IntegrationsServiceStack(app, 'SecondMemoryIntegrations
   llmTimeoutMs,
   llmApiKeyParameterName,
   llmApiKeyKmsKeyArn: process.env.INTEGRATION_LLM_SSM_PARAMETER_KMS_KEY_ARN?.trim(),
+  calendarSyncPastDays,
+  calendarSyncFutureDays,
+  calendarSyncBatchLimit,
   webConnectionsReturnUrl,
   userServiceUrl,
   userServiceEndpointArn,

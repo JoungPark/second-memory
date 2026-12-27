@@ -1,17 +1,7 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  Logger,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import type { CalendarListResponse, RequestContext } from '@second-memory/shared-types';
-import type { ConnectionRecord } from '../connections/connection-record';
-import { DynamoConnectionsStore } from '../connections/dynamo-connections-store';
-import { hasGoogleIntegrationScopes } from '../connections/google-oauth.client';
-import { ConnectionNeedsReauthError, GoogleTokenService } from '../connections/google-token.service';
 import { CalendarClient, type GoogleCalendar } from './calendar.client';
+import { CalendarGoogleAccessService } from './calendar-google-access.service';
 import { DynamoCalendarSelectionStore, type CalendarSelectionInput } from './calendar-selection-store';
 
 @Injectable()
@@ -19,15 +9,13 @@ export class CalendarSelectionService {
   private readonly logger = new Logger(CalendarSelectionService.name);
 
   constructor(
-    private readonly connections: DynamoConnectionsStore,
-    private readonly googleTokens: GoogleTokenService,
+    private readonly googleAccess: CalendarGoogleAccessService,
     private readonly calendarClient: CalendarClient,
     private readonly selectionStore: DynamoCalendarSelectionStore,
   ) {}
 
   async listCalendars(context: RequestContext, connectionId: string): Promise<CalendarListResponse> {
-    const connection = await this.authorizeConnection(context, connectionId);
-    const accessToken = await this.getAccessToken(connection);
+    const { connection, accessToken } = await this.googleAccess.authorize(context, connectionId);
     const calendars = await this.fetchCalendars(accessToken);
     await this.initializeSelectionIfNeeded(context.userId, connection.providerAccountId, calendars);
     const selected = await this.selectionStore.listSelectedCalendars(context.userId, connection.providerAccountId);
@@ -39,8 +27,7 @@ export class CalendarSelectionService {
     connectionId: string,
     calendarIds: string[],
   ): Promise<CalendarListResponse> {
-    const connection = await this.authorizeConnection(context, connectionId);
-    const accessToken = await this.getAccessToken(connection);
+    const { connection, accessToken } = await this.googleAccess.authorize(context, connectionId);
     const calendars = await this.fetchCalendars(accessToken);
 
     const requestedIds = new Set(calendarIds);
@@ -56,27 +43,6 @@ export class CalendarSelectionService {
       new Date(),
     );
     return toResponse(connectionId, calendars, requestedIds);
-  }
-
-  private async authorizeConnection(context: RequestContext, connectionId: string): Promise<ConnectionRecord> {
-    const connection = await this.connections.findById(context.userId, connectionId);
-    if (!connection || connection.provider !== 'google') {
-      throw new NotFoundException('Connection not found');
-    }
-    if (connection.status !== 'active' || !hasGoogleIntegrationScopes(connection.scopes, 'calendar')) {
-      throw this.needsReauth();
-    }
-    return connection;
-  }
-
-  private async getAccessToken(connection: ConnectionRecord): Promise<string> {
-    try {
-      return await this.googleTokens.getAccessToken(connection);
-    } catch (error) {
-      if (error instanceof ConnectionNeedsReauthError) throw this.needsReauth();
-      this.logger.warn(`Calendar token refresh failed: ${error instanceof Error ? error.name : 'UnknownError'}`);
-      throw new ServiceUnavailableException('Google Calendar unavailable');
-    }
   }
 
   private async fetchCalendars(accessToken: string): Promise<GoogleCalendar[]> {
@@ -102,14 +68,6 @@ export class CalendarSelectionService {
       return;
     }
     await this.selectionStore.replaceSelection(userId, providerAccountId, [], new Date());
-  }
-
-  private needsReauth(): ConflictException {
-    return new ConflictException({
-      statusCode: 409,
-      code: 'NEEDS_REAUTH',
-      message: 'Google connection needs to be reconnected',
-    });
   }
 }
 

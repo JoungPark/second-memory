@@ -35,5 +35,10 @@ export default () => {
     gmailSync: {
       batchLimit: parseInt(process.env.GMAIL_SYNC_BATCH_LIMIT ?? '5', 10),
     },
+    calendarSync: {
+      pastDays: parseInt(process.env.CALENDAR_SYNC_PAST_DAYS ?? '90', 10),
+      futureDays: parseInt(process.env.CALENDAR_SYNC_FUTURE_DAYS ?? '180', 10),
+      batchLimit: parseInt(process.env.CALENDAR_SYNC_BATCH_LIMIT ?? '25', 10),
+    },
   };
 };

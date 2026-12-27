@@ -1,5 +1,6 @@
 import type {
   CalendarListResponse,
+  CalendarSyncResponse,
   GmailSyncResponse,
   ListConnectionsResponse,
   StartConnectionRequest,
@@ -24,6 +25,34 @@ export class GmailSyncConflictError extends Error {
     super(message);
     this.name = 'GmailSyncConflictError';
   }
+}
+
+export type CalendarSyncConflictCode = 'NEEDS_REAUTH' | 'SYNC_IN_PROGRESS';
+
+export class CalendarSyncConflictError extends Error {
+  constructor(
+    readonly code: CalendarSyncConflictCode,
+    message = code === 'NEEDS_REAUTH' ? 'Google connection needs to be reconnected' : 'A sync is already in progress',
+  ) {
+    super(message);
+    this.name = 'CalendarSyncConflictError';
+  }
+}
+
+function mapCalendarSyncError(status: number, _statusText: string, body: string): Error | undefined {
+  if (status !== 409) return undefined;
+  try {
+    const parsed = JSON.parse(body) as { code?: unknown; message?: unknown };
+    if (parsed.code === 'NEEDS_REAUTH' || parsed.code === 'SYNC_IN_PROGRESS') {
+      return new CalendarSyncConflictError(
+        parsed.code,
+        typeof parsed.message === 'string' ? parsed.message : undefined,
+      );
+    }
+  } catch {
+    // Fall through to the standard integrations API error.
+  }
+  return undefined;
 }
 
 export class IntegrationNeedsReauthError extends Error {
@@ -121,6 +150,18 @@ export class IntegrationsApiClient {
       { mapError: mapNeedsReauthError },
     );
     return response.json() as Promise<CalendarListResponse>;
+  }
+
+  async syncCalendarConnection(connectionId: string): Promise<CalendarSyncResponse> {
+    const response = await authenticatedRequest(
+      this.baseUrl,
+      this.getIdToken,
+      '/v1/integrations/calendar/sync',
+      { method: 'POST', body: JSON.stringify({ connectionId }) },
+      'Integrations API',
+      { mapError: mapCalendarSyncError },
+    );
+    return response.json() as Promise<CalendarSyncResponse>;
   }
 
   private async request(path: string, init: RequestInit): Promise<Response> {

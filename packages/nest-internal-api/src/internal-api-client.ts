@@ -27,23 +27,53 @@ export class InternalApiClient {
     timeoutMs: number | undefined,
     requestHeaders: Record<string, string> = {},
   ): Promise<T> {
+    return (await this.request<T>('POST', address, request, timeoutMs, requestHeaders)) as T;
+  }
+
+  async put<T>(
+    address: string,
+    request: object,
+    timeoutMs: number | undefined,
+    requestHeaders: Record<string, string> = {},
+  ): Promise<T> {
+    return (await this.request<T>('PUT', address, request, timeoutMs, requestHeaders)) as T;
+  }
+
+  async delete(
+    address: string,
+    timeoutMs: number | undefined,
+    requestHeaders: Record<string, string> = {},
+  ): Promise<void> {
+    await this.request<void>('DELETE', address, undefined, timeoutMs, requestHeaders);
+  }
+
+  private async request<T>(
+    method: 'POST' | 'PUT' | 'DELETE',
+    address: string,
+    request: object | undefined,
+    timeoutMs: number | undefined,
+    requestHeaders: Record<string, string>,
+  ): Promise<T | undefined> {
     const url = new URL(address);
-    const body = JSON.stringify(request);
-    const headers = { 'content-type': 'application/json', ...requestHeaders };
+    const body = request === undefined ? undefined : JSON.stringify(request);
+    const headers: Record<string, string> = {
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...requestHeaders,
+    };
     const signed = this.signer
       ? await this.signer.sign({
-          method: 'POST',
+          method,
           protocol: url.protocol,
           hostname: url.hostname,
           path: url.pathname,
-          body,
+          ...(body === undefined ? {} : { body }),
           headers: { ...headers, host: url.host },
         })
       : undefined;
     const response = await fetch(url, {
-      method: 'POST',
+      method,
       headers: signed?.headers ?? headers,
-      body,
+      ...(body === undefined ? {} : { body }),
       ...(timeoutMs === undefined ? {} : { signal: AbortSignal.timeout(timeoutMs), redirect: 'error' as const }),
     });
     if (!response.ok) {
@@ -56,6 +86,7 @@ export class InternalApiClient {
       }
       throw new InternalApiResponseError(response.status, code);
     }
+    if (response.status === 204) return undefined;
     return (await response.json()) as T;
   }
 }

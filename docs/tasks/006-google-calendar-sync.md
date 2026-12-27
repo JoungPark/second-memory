@@ -209,10 +209,10 @@ All public routes use the Firebase bearer token and ownership checks.
 
 ### 006-6 Implement manual Calendar sync
 
-- [ ] Add event mapping and lease records, the sync endpoint, diffing, and bounded batch processing with remaining-work reporting.
-- [ ] Handle creates, updates, no-op events, removals, aged-out events, per-calendar failures, and Memory `404` as a user-deleted memory.
-- [ ] Add internal Memory update and delete client methods, Calendar configuration, and stack environment settings.
-- [ ] Verify repeated syncs do not duplicate or re-embed unchanged events, remaining work resumes, no credit calls occur, and user-deleted memories stay suppressed.
+- [x] Add event mapping and lease records, the sync endpoint, diffing, and bounded batch processing with remaining-work reporting.
+- [x] Handle creates, updates, no-op events, removals, aged-out events, per-calendar failures, and Memory `404` as a user-deleted memory.
+- [x] Add internal Memory update and delete client methods, Calendar configuration, and stack environment settings.
+- [x] Verify repeated syncs do not duplicate or re-embed unchanged events, remaining work resumes, no credit calls occur, and user-deleted memories stay suppressed.
 
 ### 006-7 Build the Calendar UI
 

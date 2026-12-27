@@ -130,7 +130,7 @@ If the log says `Unable to read the chat API key SecureString from SSM Parameter
 
 ## Integrations service
 
-Set `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`, `GOOGLE_OAUTH_REDIRECT_URI`, `WEB_CONNECTIONS_RETURN_URL`, `INTEGRATION_LLM_BASE_URL`, `INTEGRATION_LLM_MODEL`, and `INTEGRATION_LLM_API_KEY_PARAMETER_NAME`. Set `INTEGRATION_LLM_TIMEOUT_MS` to override the default 25000 ms timeout. Set `INTEGRATIONS_SSM_PARAMETER_KMS_KEY_ARN` or `INTEGRATION_LLM_SSM_PARAMETER_KMS_KEY_ARN` if the corresponding SSM parameter uses a customer-managed KMS key.
+Set `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`, `GOOGLE_OAUTH_REDIRECT_URI`, `WEB_CONNECTIONS_RETURN_URL`, `INTEGRATION_LLM_BASE_URL`, `INTEGRATION_LLM_MODEL`, and `INTEGRATION_LLM_API_KEY_PARAMETER_NAME`. Set `INTEGRATION_LLM_TIMEOUT_MS` to override the default 25000 ms timeout. Calendar sync defaults to 90 past days, 180 future days, and 25 event changes per manual sync; override them with `CALENDAR_SYNC_PAST_DAYS`, `CALENDAR_SYNC_FUTURE_DAYS`, and `CALENDAR_SYNC_BATCH_LIMIT`. Set `INTEGRATIONS_SSM_PARAMETER_KMS_KEY_ARN` or `INTEGRATION_LLM_SSM_PARAMETER_KMS_KEY_ARN` if the corresponding SSM parameter uses a customer-managed KMS key.
 
 Create a Google Cloud project and enable the Gmail API. Configure an OAuth consent screen in Testing mode with the Google accounts that will connect while developing. Create a **Web application** OAuth client and register `GOOGLE_OAUTH_REDIRECT_URI` as an authorized redirect URI. Store the client secret in `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME` as an SSM `SecureString`.
 

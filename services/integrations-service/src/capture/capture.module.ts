@@ -7,6 +7,6 @@ import { MemoryCaptureService } from './memory-capture.service';
 @Module({
   imports: [InternalApiModule],
   providers: [IntegrationCreditsClient, InternalMemoryClient, MemoryCaptureService],
-  exports: [MemoryCaptureService],
+  exports: [MemoryCaptureService, InternalMemoryClient],
 })
 export class CaptureModule {}
