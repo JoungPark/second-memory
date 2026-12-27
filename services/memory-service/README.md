@@ -130,9 +130,19 @@ Response (`200`):
 
 ### `POST /internal/v1/memories`
 
-Create an internal memory (requires `x-tenant-id` and `x-user-id` headers). Ask handles the charge for summaries.
+Create an internal memory (requires `x-tenant-id` and `x-user-id` headers). Ask handles the charge for summaries. Internal create accepts `conversation_summary`, `email`, and `calendar_event`; public create remains limited to `note` and `self_talk`.
 
 A `503` with `code: MEMORY_WRITE_REJECTED` confirms that the request did not save a memory. Ask uses this to refund the charge.
+
+### `PUT /internal/v1/memories/{memoryId}`
+
+Update an owned internal memory using `x-tenant-id` and `x-user-id` headers. Send `content` and optionally `occurredAt` and `sourceReferences`. Omitted optional fields are preserved. Entry type, tags, and idempotency key do not change.
+
+The update re-embeds `content` and replaces the entry and embedding in one transaction. It returns `200` with `{ "id": "uuid" }` and does not charge credits. Unknown or foreign memory IDs return `404` before embedding. Invalid input returns `400`; embedding or database failure returns `503` without saving.
+
+### `DELETE /internal/v1/memories/{memoryId}`
+
+Delete an owned memory using the same account headers. Returns `204` on success. The entry's embeddings and tags are removed by database cascade. Unknown or foreign IDs return `404`; database failure returns `503`.
 
 ### `POST /internal/v1/memories/by-ids`
 

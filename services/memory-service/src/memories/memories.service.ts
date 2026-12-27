@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CreditsClientService } from '@second-memory/nest-credits';
 import { MEMORY_WRITE_REJECTED } from '@second-memory/shared-types';
@@ -15,6 +15,8 @@ import type {
   SearchMemoriesResponse,
   SearchMemoryResult,
   SummaryBySessionResponse,
+  UpdateInternalMemoryRequest,
+  UpdateInternalMemoryResponse,
 } from '@second-memory/shared-types';
 import type { EmbeddingStorageMode } from '../config/configuration';
 import { EmbeddingService, EmbeddingUnavailableError } from '../embedding/embedding.service';
@@ -91,6 +93,54 @@ export class MemoriesService {
       }
       throw error;
     }
+  }
+
+  async updateInternalMemory(
+    context: RequestContext,
+    memoryId: string,
+    request: UpdateInternalMemoryRequest,
+  ): Promise<UpdateInternalMemoryResponse> {
+    let ownedId: string | undefined;
+    try {
+      ownedId = await this.repository.findOwnedId(context, memoryId);
+    } catch {
+      throw new ServiceUnavailableException('Memory update unavailable');
+    }
+    if (!ownedId) throw new NotFoundException('Memory not found');
+
+    let embedding: { vector: number[]; model: string };
+    try {
+      embedding = {
+        vector: await this.embeddingService.embedText(request.content),
+        model: this.embeddingModel,
+      };
+    } catch (error) {
+      if (error instanceof EmbeddingUnavailableError) {
+        throw new ServiceUnavailableException('Memory update unavailable');
+      }
+      throw error;
+    }
+
+    let updated: UpdateInternalMemoryResponse | undefined;
+    try {
+      updated = await this.repository.update(context, memoryId, request, embedding);
+    } catch {
+      throw new ServiceUnavailableException('Memory update unavailable');
+    }
+
+    if (!updated) throw new NotFoundException('Memory not found');
+    return updated;
+  }
+
+  async deleteInternalMemory(context: RequestContext, memoryId: string): Promise<void> {
+    let deleted: boolean;
+    try {
+      deleted = await this.repository.delete(context, memoryId);
+    } catch {
+      throw new ServiceUnavailableException('Memory delete unavailable');
+    }
+
+    if (!deleted) throw new NotFoundException('Memory not found');
   }
 
   async getMemoriesByIds(

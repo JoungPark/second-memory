@@ -367,3 +367,167 @@ describe('MemoriesRepository create', () => {
     expect(response).toMatchObject({ created: true, memory: { id: 'entry-2' } });
   });
 });
+
+describe('MemoriesRepository update and delete', () => {
+  let repository: MemoriesRepository;
+  let prisma: {
+    entry: {
+      findFirst: jest.Mock;
+      update: jest.Mock;
+      deleteMany: jest.Mock;
+    };
+    $transaction: jest.Mock;
+  };
+  let entryEmbeddingStore: {
+    store: jest.Mock;
+  };
+  let tx: {
+    entry: {
+      findFirst: jest.Mock;
+      update: jest.Mock;
+    };
+  };
+
+  const context: RequestContext = {
+    tenantId: 'tenant-1',
+    userId: 'user-1',
+  };
+  const embedding = {
+    vector: [0, 1, 0],
+    model: 'text-embedding-3-small',
+  };
+
+  beforeEach(async () => {
+    tx = {
+      entry: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'entry-1' }),
+        update: jest.fn().mockResolvedValue({}),
+      },
+    };
+    entryEmbeddingStore = {
+      store: jest.fn().mockResolvedValue(undefined),
+    };
+    prisma = {
+      entry: {
+        findFirst: jest.fn(),
+        update: jest.fn(),
+        deleteMany: jest.fn(),
+      },
+      $transaction: jest.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        MemoriesRepository,
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn((key: string, defaultValue?: unknown) => {
+              if (key === 'search.minScore') {
+                return 0;
+              }
+
+              return defaultValue;
+            }),
+          },
+        },
+        {
+          provide: PrismaService,
+          useValue: prisma,
+        },
+        {
+          provide: EntryEmbeddingStore,
+          useValue: entryEmbeddingStore,
+        },
+      ],
+    }).compile();
+
+    repository = module.get(MemoriesRepository);
+  });
+
+  it('finds an owned entry ID scoped to the tenant and user', async () => {
+    prisma.entry.findFirst.mockResolvedValue({ id: 'entry-1' });
+
+    await expect(repository.findOwnedId(context, 'entry-1')).resolves.toBe('entry-1');
+    expect(prisma.entry.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'entry-1',
+        tenantId: context.tenantId,
+        userId: context.userId,
+      },
+      select: { id: true },
+    });
+
+    prisma.entry.findFirst.mockResolvedValue(null);
+    await expect(repository.findOwnedId(context, 'foreign-entry')).resolves.toBeUndefined();
+  });
+
+  it('updates an owned entry and replaces its embedding in one transaction', async () => {
+    const request = {
+      content: 'Updated calendar event',
+      occurredAt: '2026-12-29T09:00:00.000Z',
+      sourceReferences: ['https://calendar.google.com/event'],
+    };
+
+    const response = await repository.update(context, 'entry-1', request, embedding);
+
+    expect(response).toEqual({ id: 'entry-1' });
+    expect(tx.entry.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'entry-1',
+        tenantId: context.tenantId,
+        userId: context.userId,
+      },
+      select: { id: true },
+    });
+    expect(tx.entry.update).toHaveBeenCalledWith({
+      where: { id: 'entry-1' },
+      data: {
+        content: request.content,
+        occurredAt: new Date(request.occurredAt),
+        sourceReferences: request.sourceReferences,
+      },
+    });
+    expect(entryEmbeddingStore.store).toHaveBeenCalledWith(tx, 'entry-1', embedding.vector, embedding.model);
+    expect(prisma.entry.update).not.toHaveBeenCalled();
+  });
+
+  it('preserves occurredAt and sourceReferences when they are omitted', async () => {
+    await repository.update(context, 'entry-1', { content: 'Content only' }, embedding);
+
+    expect(tx.entry.update).toHaveBeenCalledWith({
+      where: { id: 'entry-1' },
+      data: { content: 'Content only' },
+    });
+  });
+
+  it('does not update or embed an unknown or foreign entry', async () => {
+    tx.entry.findFirst.mockResolvedValue(null);
+
+    const response = await repository.update(context, 'foreign-entry', { content: 'Updated' }, embedding);
+
+    expect(response).toBeUndefined();
+    expect(tx.entry.update).not.toHaveBeenCalled();
+    expect(entryEmbeddingStore.store).not.toHaveBeenCalled();
+  });
+
+  it('deletes only an entry owned by the scoped tenant and user', async () => {
+    prisma.entry.deleteMany.mockResolvedValue({ count: 1 });
+
+    await expect(repository.delete(context, 'entry-1')).resolves.toBe(true);
+
+    expect(prisma.entry.deleteMany).toHaveBeenCalledWith({
+      where: {
+        id: 'entry-1',
+        tenantId: context.tenantId,
+        userId: context.userId,
+      },
+    });
+  });
+
+  it('reports false when no owned entry was deleted', async () => {
+    prisma.entry.deleteMany.mockResolvedValue({ count: 0 });
+
+    await expect(repository.delete(context, 'foreign-entry')).resolves.toBe(false);
+  });
+});

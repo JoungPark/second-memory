@@ -178,9 +178,9 @@ All public routes use the Firebase bearer token and ownership checks.
 
 ### 006-1 Add `calendar_event` and Memory update/delete support
 
-- [ ] Extend shared types and Memory validators with `calendar_event` for internal create, update, list, and search filters. Keep public create limited to `note` and `self_talk`.
-- [ ] Add scoped internal update and delete routes. Updates re-embed before saving. Deletes cascade to embeddings.
-- [ ] Verify with tests for validators, tenant isolation, re-embedding, and cascade deletion.
+- [x] Extend shared types and Memory validators with `calendar_event` for internal create, update, list, and search filters. Keep public create limited to `note` and `self_talk`.
+- [x] Add scoped internal update and delete routes. Updates re-embed before saving. Deletes cascade to embeddings.
+- [x] Verify with tests for validators, tenant isolation, re-embedding, and cascade deletion.
 
 ### 006-2 Extend Google OAuth for Calendar
 

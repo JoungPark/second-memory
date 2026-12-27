@@ -1,4 +1,4 @@
-import { HttpException, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { HttpException, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CreditsClientService } from '@second-memory/nest-credits';
@@ -26,11 +26,14 @@ describe('MemoriesService', () => {
   const createService = async (storageMode: 'worker' | 'inline', options: { withCredits?: boolean } = {}) => {
     repository = {
       create: jest.fn(),
+      delete: jest.fn(),
       findByIdempotencyKey: jest.fn(),
+      findOwnedId: jest.fn(),
       findByIds: jest.fn(),
       list: jest.fn(),
       searchByVector: jest.fn(),
       searchByKeyword: jest.fn(),
+      update: jest.fn(),
     } as unknown as jest.Mocked<MemoriesRepository>;
     outboxRelay = {
       relayPendingEvents: jest.fn().mockResolvedValue(0),
@@ -307,6 +310,98 @@ describe('MemoriesService', () => {
     expect(repository.create).toHaveBeenCalledWith(context, request, undefined);
     expect(credits.charge).not.toHaveBeenCalled();
     expect(credits.refund).not.toHaveBeenCalled();
+  });
+
+  it('updates an internal memory with a fresh embedding and no credit charge', async () => {
+    service = await createService('inline');
+    const vector = [0, 1, 0];
+    const request = {
+      content: 'Updated calendar event memory',
+      occurredAt: '2026-12-29T09:00:00.000Z',
+      sourceReferences: ['https://calendar.google.com/event'],
+    };
+    repository.findOwnedId.mockResolvedValue('memory-1');
+    embeddingService.embedText.mockResolvedValue(vector);
+    repository.update.mockResolvedValue({ id: 'memory-1' });
+
+    await expect(service.updateInternalMemory(context, 'memory-1', request)).resolves.toEqual({ id: 'memory-1' });
+
+    expect(repository.findOwnedId).toHaveBeenCalledWith(context, 'memory-1');
+    expect(embeddingService.embedText).toHaveBeenCalledWith(request.content);
+    expect(repository.update).toHaveBeenCalledWith(context, 'memory-1', request, {
+      vector,
+      model: 'sentence-transformers/all-MiniLM-L6-v2',
+    });
+    expect(credits.charge).not.toHaveBeenCalled();
+    expect(credits.refund).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 before embedding when an internal memory update has no owned memory', async () => {
+    service = await createService('inline');
+    repository.findOwnedId.mockResolvedValue(undefined);
+
+    await expect(
+      service.updateInternalMemory(context, 'missing-memory', { content: 'Updated memory' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(embeddingService.embedText).not.toHaveBeenCalled();
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 when an owned memory disappears before the update is saved', async () => {
+    service = await createService('inline');
+    repository.findOwnedId.mockResolvedValue('memory-1');
+    embeddingService.embedText.mockResolvedValue([1, 0, 0]);
+    repository.update.mockResolvedValue(undefined);
+
+    await expect(
+      service.updateInternalMemory(context, 'memory-1', { content: 'Updated memory' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('returns 503 without writing when update embedding fails', async () => {
+    service = await createService('inline');
+    repository.findOwnedId.mockResolvedValue('memory-1');
+    embeddingService.embedText.mockRejectedValue(new EmbeddingUnavailableError('Provider unavailable'));
+
+    await expect(
+      service.updateInternalMemory(context, 'memory-1', { content: 'Updated memory' }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+    expect(repository.update).not.toHaveBeenCalled();
+    expect(credits.charge).not.toHaveBeenCalled();
+  });
+
+  it('returns 503 when the internal memory update repository fails', async () => {
+    service = await createService('inline');
+    repository.findOwnedId.mockResolvedValue('memory-1');
+    embeddingService.embedText.mockResolvedValue([1, 0, 0]);
+    repository.update.mockRejectedValue(new Error('Database unavailable'));
+
+    await expect(
+      service.updateInternalMemory(context, 'memory-1', { content: 'Updated memory' }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('deletes an internal memory through the scoped repository', async () => {
+    repository.delete.mockResolvedValue(true);
+
+    await expect(service.deleteInternalMemory(context, 'memory-1')).resolves.toBeUndefined();
+
+    expect(repository.delete).toHaveBeenCalledWith(context, 'memory-1');
+    expect(credits.charge).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 when an internal memory delete finds no owned memory', async () => {
+    repository.delete.mockResolvedValue(false);
+
+    await expect(service.deleteInternalMemory(context, 'missing-memory')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('returns 503 when the internal memory delete repository fails', async () => {
+    repository.delete.mockRejectedValue(new Error('Database unavailable'));
+
+    await expect(service.deleteInternalMemory(context, 'memory-1')).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('skips embedding for duplicate idempotency keys in inline mode', async () => {

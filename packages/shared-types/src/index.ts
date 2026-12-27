@@ -4,7 +4,7 @@ export * from './integrations';
 
 export type MemoryId = string;
 
-export const ENTRY_TYPES = ['note', 'self_talk', 'conversation_summary', 'email'] as const;
+export const ENTRY_TYPES = ['note', 'self_talk', 'conversation_summary', 'email', 'calendar_event'] as const;
 export type EntryType = (typeof ENTRY_TYPES)[number];
 
 export interface MemoryRecord {
@@ -39,7 +39,7 @@ export interface CreateMemoryRequest {
 }
 
 export interface CreateInternalMemoryRequest {
-  entryType: 'conversation_summary' | 'email';
+  entryType: 'conversation_summary' | 'email' | 'calendar_event';
   content: string;
   occurredAt?: string;
   sourceReferences?: string[];
@@ -50,6 +50,16 @@ export interface CreateMemoryResponse {
   id: string;
   createdAt: string;
   relatedMemories?: SearchMemoryResult[];
+}
+
+export interface UpdateInternalMemoryRequest {
+  content: string;
+  occurredAt?: string;
+  sourceReferences?: string[];
+}
+
+export interface UpdateInternalMemoryResponse {
+  id: string;
 }
 
 export interface ListMemoriesQuery {

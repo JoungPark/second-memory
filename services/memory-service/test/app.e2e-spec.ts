@@ -748,4 +748,193 @@ describe('MemoryService inline storage mode (e2e)', () => {
     expect(await prisma.entryEmbedding.count()).toBe(0);
     expect(await prisma.outboxEvent.count()).toBe(0);
   });
+
+  it('rejects public calendar_event creation without charging or embedding', async () => {
+    createTestAccount('firebase-calendar-public');
+    testCredits.charge.mockClear();
+    testCredits.refund.mockClear();
+    jest.mocked(app.get(EmbeddingService).embedText).mockClear();
+
+    await request(app.getHttpServer())
+      .post('/v1/memories')
+      .set('Authorization', 'Bearer firebase-calendar-public')
+      .send({ entryType: 'calendar_event', content: 'Not allowed for public capture' })
+      .expect(400);
+
+    expect(testCredits.charge).not.toHaveBeenCalled();
+    expect(testCredits.refund).not.toHaveBeenCalled();
+    expect(jest.mocked(app.get(EmbeddingService).embedText)).not.toHaveBeenCalled();
+    expect(await prisma.entry.count()).toBe(0);
+  });
+
+  it('creates, updates, and deletes calendar_event memories through scoped internal routes', async () => {
+    const owner = createTestAccount('calendar-owner');
+    const otherTenant = createTestAccount('calendar-other-tenant');
+    const sameTenantOtherUser = createTestAccount('calendar-same-tenant', owner.tenantId);
+    const accountHeaders = (account: { tenantId: string; userId: string }) => ({
+      'x-tenant-id': account.tenantId,
+      'x-user-id': account.userId,
+    });
+
+    const initialVector = axisVector(3);
+    const updatedVector = axisVector(4);
+    const createdContent = 'Project review\nWhen: Tuesday, 29 December 2026, 10:00–11:00 (Europe/Berlin)';
+    const updatedContent = 'Project review (moved)\nWhen: Wednesday, 30 December 2026, 10:00–11:00 (Europe/Berlin)';
+    const createBody = {
+      entryType: 'calendar_event',
+      content: createdContent,
+      occurredAt: '2026-12-29T09:00:00.000Z',
+      sourceReferences: ['https://calendar.google.com/old-event'],
+      idempotencyKey: 'calendar:owner-test-1',
+    };
+    const updateBody = {
+      content: updatedContent,
+      occurredAt: '2026-12-30T09:00:00.000Z',
+      sourceReferences: ['https://calendar.google.com/new-event'],
+    };
+    const embedText = jest.fn(async (text: string) => {
+      if (text === updatedContent || text === 'Updated calendar') return updatedVector;
+      return initialVector;
+    });
+
+    const internalModule = await Test.createTestingModule({
+      imports: [AppModule.forProfile('lambda-web-internal')],
+    })
+      .overrideProvider(EmbeddingService)
+      .useValue({ embedText })
+      .compile();
+    const internalApp = internalModule.createNestApplication();
+    configureHttp(internalApp, 'lambda-web-internal');
+    await internalApp.init();
+
+    try {
+      testCredits.charge.mockClear();
+      testCredits.refund.mockClear();
+
+      const created = await request(internalApp.getHttpServer())
+        .post('/internal/v1/memories')
+        .set(accountHeaders(owner))
+        .send(createBody)
+        .expect(201);
+      const memoryId = created.body.id as string;
+      expect(memoryId).toEqual(expect.any(String));
+      expect(embedText).toHaveBeenCalledTimes(1);
+      expect(embedText).toHaveBeenCalledWith(createdContent);
+
+      const stored = await prisma.entry.findUniqueOrThrow({ where: { id: memoryId } });
+      expect(stored).toMatchObject({
+        entryType: 'calendar_event',
+        content: createdContent,
+        idempotencyKey: createBody.idempotencyKey,
+        sourceReferences: createBody.sourceReferences,
+      });
+      expect(stored.occurredAt.toISOString()).toBe(createBody.occurredAt);
+
+      for (const account of [otherTenant, sameTenantOtherUser]) {
+        await request(internalApp.getHttpServer())
+          .put(`/internal/v1/memories/${memoryId}`)
+          .set(accountHeaders(account))
+          .send(updateBody)
+          .expect(404);
+      }
+      await request(internalApp.getHttpServer())
+        .put(`/internal/v1/memories/${memoryId}`)
+        .set(accountHeaders(owner))
+        .send({ ...updateBody, entryType: 'note' })
+        .expect(400);
+      await request(internalApp.getHttpServer())
+        .put(`/internal/v1/memories/${randomUUID()}`)
+        .set(accountHeaders(owner))
+        .send(updateBody)
+        .expect(404);
+      await request(internalApp.getHttpServer())
+        .put('/internal/v1/memories/not-a-uuid')
+        .set(accountHeaders(owner))
+        .send(updateBody)
+        .expect(400);
+
+      expect(embedText).toHaveBeenCalledTimes(1);
+      expect(await prisma.entry.findUniqueOrThrow({ where: { id: memoryId } })).toMatchObject({
+        content: createdContent,
+        sourceReferences: createBody.sourceReferences,
+      });
+
+      const updated = await request(internalApp.getHttpServer())
+        .put(`/internal/v1/memories/${memoryId}`)
+        .set(accountHeaders(owner))
+        .send(updateBody)
+        .expect(200);
+      expect(updated.body).toEqual({ id: memoryId });
+      expect(embedText).toHaveBeenCalledTimes(2);
+      expect(embedText).toHaveBeenLastCalledWith(updatedContent);
+
+      const storedUpdate = await prisma.entry.findUniqueOrThrow({ where: { id: memoryId } });
+      expect(storedUpdate).toMatchObject({
+        entryType: 'calendar_event',
+        content: updatedContent,
+        idempotencyKey: createBody.idempotencyKey,
+        sourceReferences: updateBody.sourceReferences,
+      });
+      expect(storedUpdate.occurredAt.toISOString()).toBe(updateBody.occurredAt);
+      expect(storedUpdate.createdAt.toISOString()).toBe(stored.createdAt.toISOString());
+
+      const updatedVectorLiteral = `[${updatedVector.join(',')}]`;
+      const embeddings = await prisma.$queryRaw<Array<{ model: string; similarity: number }>>`
+        SELECT model, 1 - (embedding <=> ${updatedVectorLiteral}::vector) AS similarity
+        FROM entry_embeddings
+        WHERE entry_id = ${memoryId}::uuid
+      `;
+      expect(embeddings).toHaveLength(1);
+      expect(embeddings[0]?.model).toBe('text-embedding-3-small');
+      expect(Number(embeddings[0]?.similarity)).toBeCloseTo(1, 5);
+
+      const listing = await request(app.getHttpServer())
+        .get('/v1/memories')
+        .set('Authorization', 'Bearer calendar-owner')
+        .expect(200);
+      expect(listing.body.items).toEqual([
+        expect.objectContaining({ id: memoryId, entryType: 'calendar_event', content: updatedContent }),
+      ]);
+
+      const filteredSearch = await request(internalApp.getHttpServer())
+        .post('/internal/v1/memories/search')
+        .set(accountHeaders(owner))
+        .send({ query: 'Updated calendar', topK: 5, filters: { entryType: 'calendar_event' } })
+        .expect(201);
+      expect(filteredSearch.body.results).toEqual([
+        expect.objectContaining({ id: memoryId, entryType: 'calendar_event', content: updatedContent }),
+      ]);
+
+      const excludedSearch = await request(internalApp.getHttpServer())
+        .post('/internal/v1/memories/search')
+        .set(accountHeaders(owner))
+        .send({ query: 'Updated calendar', topK: 5, filters: { entryType: 'note' } })
+        .expect(201);
+      expect(excludedSearch.body.results).toEqual([]);
+
+      for (const account of [otherTenant, sameTenantOtherUser]) {
+        await request(internalApp.getHttpServer())
+          .delete(`/internal/v1/memories/${memoryId}`)
+          .set(accountHeaders(account))
+          .expect(404);
+      }
+      expect(await prisma.entry.findUnique({ where: { id: memoryId } })).not.toBeNull();
+
+      await request(internalApp.getHttpServer())
+        .delete(`/internal/v1/memories/${memoryId}`)
+        .set(accountHeaders(owner))
+        .expect(204);
+      expect(await prisma.entry.findUnique({ where: { id: memoryId } })).toBeNull();
+      expect(await prisma.entryEmbedding.findUnique({ where: { entryId: memoryId } })).toBeNull();
+      await request(internalApp.getHttpServer())
+        .delete(`/internal/v1/memories/${memoryId}`)
+        .set(accountHeaders(owner))
+        .expect(404);
+
+      expect(testCredits.charge).not.toHaveBeenCalled();
+      expect(testCredits.refund).not.toHaveBeenCalled();
+    } finally {
+      await internalApp.close();
+    }
+  });
 });

@@ -13,6 +13,8 @@ import type {
   SearchMemoriesRequest,
   SearchMemoriesResponse,
   SearchMemoryResult,
+  UpdateInternalMemoryRequest,
+  UpdateInternalMemoryResponse,
 } from '@second-memory/shared-types';
 import { Prisma } from '../../prisma/generated';
 import { PrismaService } from '../database/prisma.service';
@@ -121,6 +123,61 @@ export class MemoriesRepository {
       if (!readyToCommit) throw new MemoryWriteRejectedError(error);
       throw error;
     }
+  }
+
+  async findOwnedId(context: RequestContext, memoryId: string): Promise<string | undefined> {
+    const entry = await this.prisma.entry.findFirst({
+      where: {
+        id: memoryId,
+        tenantId: context.tenantId,
+        userId: context.userId,
+      },
+      select: { id: true },
+    });
+    return entry?.id;
+  }
+
+  async update(
+    context: RequestContext,
+    memoryId: string,
+    request: UpdateInternalMemoryRequest,
+    embedding: { vector: number[]; model: string },
+  ): Promise<UpdateInternalMemoryResponse | undefined> {
+    const data: Prisma.EntryUpdateInput = {
+      content: request.content,
+      ...(request.occurredAt !== undefined ? { occurredAt: new Date(request.occurredAt) } : {}),
+      ...(request.sourceReferences !== undefined ? { sourceReferences: request.sourceReferences } : {}),
+    };
+
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.entry.findFirst({
+        where: {
+          id: memoryId,
+          tenantId: context.tenantId,
+          userId: context.userId,
+        },
+        select: { id: true },
+      });
+      if (!existing) return undefined;
+
+      await tx.entry.update({
+        where: { id: existing.id },
+        data,
+      });
+      await this.entryEmbeddingStore.store(tx, existing.id, embedding.vector, embedding.model);
+      return { id: existing.id };
+    });
+  }
+
+  async delete(context: RequestContext, memoryId: string): Promise<boolean> {
+    const result = await this.prisma.entry.deleteMany({
+      where: {
+        id: memoryId,
+        tenantId: context.tenantId,
+        userId: context.userId,
+      },
+    });
+    return result.count > 0;
   }
 
   async list(context: RequestContext, query: ListMemoriesQuery): Promise<ListMemoriesResponse> {

@@ -66,8 +66,8 @@ export class CreateMemoryDto {
 }
 
 export class CreateInternalMemoryDto {
-  @IsIn(['conversation_summary', 'email'])
-  entryType!: 'conversation_summary' | 'email';
+  @IsIn(['conversation_summary', 'email', 'calendar_event'])
+  entryType!: 'conversation_summary' | 'email' | 'calendar_event';
 
   @IsString()
   @MinLength(1)
@@ -87,6 +87,22 @@ export class CreateInternalMemoryDto {
   @IsString()
   @MaxLength(128)
   idempotencyKey?: string;
+}
+
+export class UpdateInternalMemoryDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(10000)
+  content!: string;
+
+  @IsOptional()
+  @IsISO8601()
+  occurredAt?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  sourceReferences?: string[];
 }
 
 export class ListMemoriesQueryDto {
