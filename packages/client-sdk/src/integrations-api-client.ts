@@ -1,4 +1,5 @@
 import type {
+  CalendarListResponse,
   GmailSyncResponse,
   ListConnectionsResponse,
   StartConnectionRequest,
@@ -23,6 +24,28 @@ export class GmailSyncConflictError extends Error {
     super(message);
     this.name = 'GmailSyncConflictError';
   }
+}
+
+export class IntegrationNeedsReauthError extends Error {
+  readonly code = 'NEEDS_REAUTH' as const;
+
+  constructor(message = 'Google connection needs to be reconnected') {
+    super(message);
+    this.name = 'IntegrationNeedsReauthError';
+  }
+}
+
+function mapNeedsReauthError(status: number, _statusText: string, body: string): Error | undefined {
+  if (status !== 409) return undefined;
+  try {
+    const parsed = JSON.parse(body) as { code?: unknown; message?: unknown };
+    if (parsed.code === 'NEEDS_REAUTH') {
+      return new IntegrationNeedsReauthError(typeof parsed.message === 'string' ? parsed.message : undefined);
+    }
+  } catch {
+    // Fall through to the standard integrations API error.
+  }
+  return undefined;
 }
 
 function mapGmailSyncError(status: number, _statusText: string, body: string): Error | undefined {
@@ -74,6 +97,30 @@ export class IntegrationsApiClient {
       { mapError: mapGmailSyncError },
     );
     return response.json() as Promise<GmailSyncResponse>;
+  }
+
+  async listCalendars(connectionId: string): Promise<CalendarListResponse> {
+    const response = await authenticatedRequest(
+      this.baseUrl,
+      this.getIdToken,
+      `/v1/integrations/calendar/calendars?connectionId=${encodeURIComponent(connectionId)}`,
+      { method: 'GET' },
+      'Integrations API',
+      { mapError: mapNeedsReauthError },
+    );
+    return response.json() as Promise<CalendarListResponse>;
+  }
+
+  async updateCalendarSelection(connectionId: string, calendarIds: string[]): Promise<CalendarListResponse> {
+    const response = await authenticatedRequest(
+      this.baseUrl,
+      this.getIdToken,
+      '/v1/integrations/calendar/selection',
+      { method: 'PUT', body: JSON.stringify({ connectionId, calendarIds }) },
+      'Integrations API',
+      { mapError: mapNeedsReauthError },
+    );
+    return response.json() as Promise<CalendarListResponse>;
   }
 
   private async request(path: string, init: RequestInit): Promise<Response> {

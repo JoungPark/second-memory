@@ -14,9 +14,9 @@ import { ConnectionLinkConflictError, DynamoConnectionsStore } from './dynamo-co
 import { DynamoStateStore } from './dynamo-state-store';
 import {
   GOOGLE_IDENTITY_SCOPES,
-  GOOGLE_INTEGRATION_SCOPES,
   GoogleOAuthClient,
   googleScopesForIntegration,
+  hasGoogleIntegrationScopes,
 } from './google-oauth.client';
 import { TokenCipher } from './token-cipher';
 
@@ -182,7 +182,7 @@ export class ConnectionsService {
     } else {
       existing = await this.connections.findByGoogleAccount(stateRecord.userId, userInfo.providerAccountId);
       if (existing) {
-        result = hasIntegrationScopes(existing.scopes, integration) ? 'reconnected' : 'connected';
+        result = hasGoogleIntegrationScopes(existing.scopes, integration) ? 'reconnected' : 'connected';
       }
     }
 
@@ -256,8 +256,4 @@ function uniqueScopes(scopes: readonly string[]): string[] {
 
 function missingScopes(granted: readonly string[], required: readonly string[]): string[] {
   return required.filter((scope) => !granted.includes(scope));
-}
-
-function hasIntegrationScopes(scopes: readonly string[], integration: GoogleIntegration): boolean {
-  return GOOGLE_INTEGRATION_SCOPES[integration].every((scope) => scopes.includes(scope));
 }

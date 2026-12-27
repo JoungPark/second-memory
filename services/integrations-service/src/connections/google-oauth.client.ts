@@ -15,6 +15,10 @@ export function googleScopesForIntegration(integration: GoogleIntegration): stri
   return [...GOOGLE_IDENTITY_SCOPES, ...GOOGLE_INTEGRATION_SCOPES[integration]];
 }
 
+export function hasGoogleIntegrationScopes(scopes: readonly string[], integration: GoogleIntegration): boolean {
+  return GOOGLE_INTEGRATION_SCOPES[integration].every((scope) => scopes.includes(scope));
+}
+
 const AUTHORIZATION_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';

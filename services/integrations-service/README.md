@@ -2,7 +2,7 @@
 
 NestJS service for external integrations. It owns provider connections, OAuth flows, encrypted refresh tokens, sync state, and provider-specific logic.
 
-The service provides Google connection linking and management routes, manual Gmail sync, and `GET /health`.
+The service provides Google connection linking and management routes, manual Gmail sync, Calendar picker and selection routes, and `GET /health`.
 
 ## API
 
@@ -11,7 +11,11 @@ The service provides Google connection linking and management routes, manual Gma
 - `GET /v1/connections` — Firebase bearer. Lists the caller's connections without token fields.
 - `DELETE /v1/connections/:connectionId` — Firebase bearer. Revokes Google access and removes the connection.
 - `POST /v1/integrations/gmail/sync` — Firebase bearer. Manually syncs labelled `second-memory` mail for an owned connection (`{ connectionId }`).
+- `GET /v1/integrations/calendar/calendars?connectionId=<uuid>` — Firebase bearer. Lists calendars with owner access, including hidden owned calendars, with `selected` flags. On first use it selects the primary calendar and records that selection was initialized.
+- `PUT /v1/integrations/calendar/selection` — Firebase bearer. Body `{ "connectionId": "uuid", "calendarIds": ["..."] }`. Validates IDs against the live owner-access calendar list, replaces the selection, and returns the updated list. An empty array clears the selection without reseeding the primary later.
 - `GET /health` — Service health.
+
+Calendar picker routes require an active connection with both Calendar scopes. Unknown or unowned connections return `404`; missing authorization returns `409` with `code: NEEDS_REAUTH`; unavailable or shared calendar IDs return `400`; Google failures return `503`.
 
 ## Local development
 

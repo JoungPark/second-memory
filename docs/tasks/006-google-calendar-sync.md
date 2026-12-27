@@ -203,9 +203,9 @@ All public routes use the Firebase bearer token and ownership checks.
 
 ### 006-5 Add picker and selection APIs
 
-- [ ] Add `GET /v1/integrations/calendar/calendars` and `PUT /v1/integrations/calendar/selection`, shared contracts, and client SDK methods.
-- [ ] Validate selected IDs against live owner-access calendars and persist selection changes.
-- [ ] Verify ownership checks, rejection of unknown or shared calendar IDs, primary preselection, and an empty saved selection.
+- [x] Add `GET /v1/integrations/calendar/calendars` and `PUT /v1/integrations/calendar/selection`, shared contracts, and client SDK methods.
+- [x] Validate selected IDs against live owner-access calendars and persist selection changes.
+- [x] Verify ownership checks, rejection of unknown or shared calendar IDs, primary preselection, and an empty saved selection.
 
 ### 006-6 Implement manual Calendar sync
 

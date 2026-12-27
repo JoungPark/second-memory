@@ -4,7 +4,9 @@ export function configureHttp(app: INestApplication, corsOrigins: readonly strin
   app.enableCors({
     origin: [...corsOrigins],
     allowedHeaders: ['Authorization', 'Content-Type'],
-    methods: lambdaWeb ? ['GET', 'POST', 'DELETE', 'OPTIONS'] : ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: lambdaWeb
+      ? ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
+      : ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
   app.useGlobalPipes(
     new ValidationPipe({

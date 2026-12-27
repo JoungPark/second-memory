@@ -3,6 +3,7 @@ export { checkAskServiceHealth } from './ask-health.js';
 export { InsufficientCreditsError } from './credits-response.js';
 export {
   GmailSyncConflictError,
+  IntegrationNeedsReauthError,
   IntegrationsApiClient,
   type GmailSyncConflictCode,
   type IntegrationsApiClientOptions,
@@ -14,6 +15,7 @@ export { UserApiClient, type UserApiClientOptions } from './user-api-client.js';
 export { wakeBackendServices } from './wake-backend.js';
 
 export type {
+  CalendarListResponse,
   CapturedEmailMemory,
   ConnectionProvider,
   ConnectionStatus,
@@ -24,8 +26,10 @@ export type {
   GmailSyncStoppedReason,
   ListConnectionsResponse,
   MemoryRecord,
+  SelectableCalendar,
   StartConnectionRequest,
   StartConnectionResponse,
+  UpdateCalendarSelectionRequest,
 } from '@second-memory/shared-types';
 
 export interface ListMemoriesResponseLegacy {

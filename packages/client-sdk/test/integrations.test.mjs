@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GmailSyncConflictError, IntegrationsApiClient } from '../dist/index.js';
+import { GmailSyncConflictError, IntegrationNeedsReauthError, IntegrationsApiClient } from '../dist/index.js';
 
 const baseUrl = 'https://api.example.test';
 const options = { baseUrl: `${baseUrl}/`, getIdToken: async () => 'firebase-token' };
@@ -100,12 +100,69 @@ test('exposes typed Gmail sync conflicts for NEEDS_REAUTH and SYNC_IN_PROGRESS',
   });
 });
 
+test('lists selectable calendars for a connection', async (t) => {
+  const payload = {
+    connectionId: connection.id,
+    calendars: [
+      {
+        id: 'alice@example.com',
+        summary: 'alice@example.com',
+        timeZone: 'Europe/Berlin',
+        primary: true,
+        selected: true,
+      },
+    ],
+  };
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, `${baseUrl}/v1/integrations/calendar/calendars?connectionId=${connection.id}`);
+    assert.equal(init.method, 'GET');
+    assert.equal(init.headers.get('Authorization'), 'Bearer firebase-token');
+    return Response.json(payload);
+  });
+
+  assert.deepEqual(await new IntegrationsApiClient(options).listCalendars(connection.id), payload);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('updates the calendar selection with PUT and returns the updated list', async (t) => {
+  const payload = { connectionId: connection.id, calendars: [] };
+  const calendarIds = ['alice@example.com', 'work@group.calendar.google.com'];
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, `${baseUrl}/v1/integrations/calendar/selection`);
+    assert.equal(init.method, 'PUT');
+    assert.equal(init.headers.get('Authorization'), 'Bearer firebase-token');
+    assert.equal(init.headers.get('Content-Type'), 'application/json');
+    assert.deepEqual(JSON.parse(init.body), { connectionId: connection.id, calendarIds });
+    return Response.json(payload);
+  });
+
+  assert.deepEqual(
+    await new IntegrationsApiClient(options).updateCalendarSelection(connection.id, calendarIds),
+    payload,
+  );
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('maps Calendar NEEDS_REAUTH conflicts to a typed error', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ statusCode: 409, code: 'NEEDS_REAUTH', message: 'Reconnect Google' }, { status: 409 }),
+  );
+  await assert.rejects(new IntegrationsApiClient(options).listCalendars(connection.id), (error) => {
+    assert.ok(error instanceof IntegrationNeedsReauthError);
+    assert.equal(error.code, 'NEEDS_REAUTH');
+    assert.equal(error.message, 'Reconnect Google');
+    return true;
+  });
+});
+
 test('requires a Firebase token before calling integrations endpoints', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch');
   const client = new IntegrationsApiClient({ ...options, getIdToken: async () => null });
   await assert.rejects(client.listConnections(), /Not authenticated/);
   await assert.rejects(client.startConnection(), /Not authenticated/);
   await assert.rejects(client.deleteConnection(connection.id), /Not authenticated/);
+  await assert.rejects(client.listCalendars(connection.id), /Not authenticated/);
+  await assert.rejects(client.updateCalendarSelection(connection.id, []), /Not authenticated/);
   assert.equal(fetch.mock.callCount(), 0);
 });
 
