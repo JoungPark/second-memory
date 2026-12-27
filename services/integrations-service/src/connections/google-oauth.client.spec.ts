@@ -2,6 +2,7 @@ import {
   GMAIL_READONLY_SCOPE,
   GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
   GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
+  GOOGLE_USERINFO_EMAIL_SCOPE,
   GoogleOAuthClient,
   GoogleOAuthError,
   googleScopesForIntegration,
@@ -28,7 +29,7 @@ describe('GoogleOAuthClient', () => {
       client_id: config.clientId,
       redirect_uri: config.redirectUri,
       response_type: 'code',
-      scope: `openid email ${GMAIL_READONLY_SCOPE}`,
+      scope: `openid ${GOOGLE_USERINFO_EMAIL_SCOPE} ${GMAIL_READONLY_SCOPE}`,
       access_type: 'offline',
       prompt: 'consent',
       include_granted_scopes: 'true',
@@ -43,7 +44,7 @@ describe('GoogleOAuthClient', () => {
     const url = new URL(client().buildAuthorizationUrl({ state: 'state-2', codeChallenge: 'challenge-2', scopes }));
     expect(url.searchParams.get('scope')!.split(' ')).toEqual([
       'openid',
-      'email',
+      GOOGLE_USERINFO_EMAIL_SCOPE,
       GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
       GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
     ]);
@@ -51,10 +52,10 @@ describe('GoogleOAuthClient', () => {
     expect(url.searchParams.get('include_granted_scopes')).toBe('true');
   });
 
-  it('deduplicates scopes and rejects an empty scope list', () => {
-    const scopes = [...googleScopesForIntegration('gmail'), GMAIL_READONLY_SCOPE, 'openid'];
+  it('normalizes the email alias, deduplicates scopes, and rejects an empty scope list', () => {
+    const scopes = ['openid', 'email', GOOGLE_USERINFO_EMAIL_SCOPE, GMAIL_READONLY_SCOPE, GMAIL_READONLY_SCOPE];
     const url = new URL(client().buildAuthorizationUrl({ state: 'state-1', codeChallenge: 'challenge-1', scopes }));
-    expect(url.searchParams.get('scope')).toBe(`openid email ${GMAIL_READONLY_SCOPE}`);
+    expect(url.searchParams.get('scope')).toBe(`openid ${GOOGLE_USERINFO_EMAIL_SCOPE} ${GMAIL_READONLY_SCOPE}`);
     expect(() =>
       client().buildAuthorizationUrl({ state: 'state-1', codeChallenge: 'challenge-1', scopes: [] }),
     ).toThrow('At least one OAuth scope is required');
@@ -65,7 +66,7 @@ describe('GoogleOAuthClient', () => {
       Response.json({
         access_token: 'access-token',
         refresh_token: 'refresh-token',
-        scope: `openid email ${GMAIL_READONLY_SCOPE}`,
+        scope: `openid ${GOOGLE_USERINFO_EMAIL_SCOPE} ${GMAIL_READONLY_SCOPE}`,
         token_type: 'Bearer',
         expires_in: 3600,
       }),
@@ -73,7 +74,7 @@ describe('GoogleOAuthClient', () => {
     await expect(client().exchangeCode('auth-code', 'code-verifier')).resolves.toEqual({
       accessToken: 'access-token',
       refreshToken: 'refresh-token',
-      scopes: ['openid', 'email', GMAIL_READONLY_SCOPE],
+      scopes: ['openid', GOOGLE_USERINFO_EMAIL_SCOPE, GMAIL_READONLY_SCOPE],
     });
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toBe('https://oauth2.googleapis.com/token');

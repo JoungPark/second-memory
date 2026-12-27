@@ -3,7 +3,10 @@ import {
   GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
   GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
   GOOGLE_INTEGRATION_SCOPES,
+  GOOGLE_USERINFO_EMAIL_SCOPE,
   hasGoogleIntegrationScopes,
+  missingGoogleScopes,
+  normalizeGoogleScopes,
   type GoogleIntegration,
 } from '@second-memory/shared-types';
 
@@ -12,13 +15,16 @@ export {
   GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
   GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
   GOOGLE_INTEGRATION_SCOPES,
+  GOOGLE_USERINFO_EMAIL_SCOPE,
   hasGoogleIntegrationScopes,
+  missingGoogleScopes,
+  normalizeGoogleScopes,
 };
 
-export const GOOGLE_IDENTITY_SCOPES = ['openid', 'email'] as const;
+export const GOOGLE_IDENTITY_SCOPES = ['openid', GOOGLE_USERINFO_EMAIL_SCOPE] as const;
 
 export function googleScopesForIntegration(integration: GoogleIntegration): string[] {
-  return [...GOOGLE_IDENTITY_SCOPES, ...GOOGLE_INTEGRATION_SCOPES[integration]];
+  return normalizeGoogleScopes([...GOOGLE_IDENTITY_SCOPES, ...GOOGLE_INTEGRATION_SCOPES[integration]]);
 }
 
 const AUTHORIZATION_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -67,7 +73,7 @@ export class GoogleOAuthClient {
   }
 
   buildAuthorizationUrl(params: { state: string; codeChallenge: string; scopes: readonly string[] }): string {
-    const scopes = [...new Set(params.scopes)];
+    const scopes = normalizeGoogleScopes(params.scopes);
     if (scopes.length === 0) throw new GoogleOAuthError('At least one OAuth scope is required');
 
     const url = new URL(AUTHORIZATION_URL);

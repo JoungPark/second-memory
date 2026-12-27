@@ -17,6 +17,8 @@ import {
   GoogleOAuthClient,
   googleScopesForIntegration,
   hasGoogleIntegrationScopes,
+  missingGoogleScopes,
+  normalizeGoogleScopes,
 } from './google-oauth.client';
 import { TokenCipher } from './token-cipher';
 
@@ -90,7 +92,7 @@ export class ConnectionsService {
       if (!existing || existing.provider !== 'google') {
         throw new NotFoundException('Connection not found');
       }
-      requestedScopes = uniqueScopes([...GOOGLE_IDENTITY_SCOPES, ...existing.scopes]);
+      requestedScopes = normalizeGoogleScopes([...GOOGLE_IDENTITY_SCOPES, ...existing.scopes]);
     } else {
       requestedScopes = googleScopesForIntegration(integration);
     }
@@ -162,7 +164,9 @@ export class ConnectionsService {
     if (!query.code) return this.redirect('error', integration);
 
     const grant = await this.oauth.exchangeCode(query.code, stateRecord.codeVerifier);
-    if (missingScopes(grant.scopes, stateRecord.requestedScopes).length > 0) {
+    const missingRequested = missingGoogleScopes(grant.scopes, stateRecord.requestedScopes);
+    if (missingRequested.length > 0) {
+      this.logger.warn(`Google OAuth grant missing scopes: ${missingRequested.join(' ')}`);
       return this.redirect('missing_scope', integration);
     }
     if (!grant.refreshToken) return this.redirect('missing_refresh_token', integration);
@@ -186,8 +190,10 @@ export class ConnectionsService {
       }
     }
 
-    const requiredScopes = uniqueScopes([...stateRecord.requestedScopes, ...(existing?.scopes ?? [])]);
-    if (missingScopes(grant.scopes, requiredScopes).length > 0) {
+    const requiredScopes = normalizeGoogleScopes([...stateRecord.requestedScopes, ...(existing?.scopes ?? [])]);
+    const missingRequired = missingGoogleScopes(grant.scopes, requiredScopes);
+    if (missingRequired.length > 0) {
+      this.logger.warn(`Google OAuth grant missing scopes: ${missingRequired.join(' ')}`);
       return this.redirect('missing_scope', integration);
     }
 
@@ -205,7 +211,7 @@ export class ConnectionsService {
       provider: 'google',
       providerAccountId: userInfo.providerAccountId,
       email: userInfo.email,
-      scopes: uniqueScopes(grant.scopes),
+      scopes: normalizeGoogleScopes(grant.scopes),
       refreshTokenCiphertext: encrypted.ciphertext,
       refreshTokenKeyId: encrypted.keyId,
       status: 'active',
@@ -248,12 +254,4 @@ function encryptionContext(record: ConnectionRecord) {
     providerAccountId: record.providerAccountId,
     connectionId: record.connectionId,
   };
-}
-
-function uniqueScopes(scopes: readonly string[]): string[] {
-  return [...new Set(scopes)];
-}
-
-function missingScopes(granted: readonly string[], required: readonly string[]): string[] {
-  return required.filter((scope) => !granted.includes(scope));
 }

@@ -10,6 +10,7 @@ import {
   GMAIL_READONLY_SCOPE,
   GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
   GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
+  GOOGLE_USERINFO_EMAIL_SCOPE,
   type GoogleOAuthClient,
 } from './google-oauth.client';
 import type { TokenCipher } from './token-cipher';
@@ -106,7 +107,7 @@ function fixture() {
   return { service, connections, states, oauth, cipher };
 }
 
-const identityScopes = ['openid', 'email'];
+const identityScopes = ['openid', GOOGLE_USERINFO_EMAIL_SCOPE];
 const gmailScopes = [...identityScopes, GMAIL_READONLY_SCOPE];
 const calendarScopes = [
   ...identityScopes,
@@ -443,6 +444,39 @@ describe('ConnectionsService', () => {
       refreshTokenCiphertext: original.refreshTokenCiphertext,
       status: 'active',
       updatedAt: original.updatedAt,
+    });
+  });
+
+  it('treats email and userinfo.email as equivalent and upgrades legacy stored scopes on reconnect', async () => {
+    const { service, states, oauth, connections } = fixture();
+    const legacy = connectionRecord({
+      scopes: ['openid', 'email', GMAIL_READONLY_SCOPE],
+      status: 'needs_reauth',
+    });
+    await connections.saveConnection(legacy);
+
+    const flow = await startFlow(service, states, alice, {
+      connectionId: existingConnectionId,
+      integration: 'gmail',
+    });
+    expect(flow.record.requestedScopes).toEqual(['openid', GOOGLE_USERINFO_EMAIL_SCOPE, GMAIL_READONLY_SCOPE]);
+    expect(flow.url.searchParams.get('scope')).toBe(`openid ${GOOGLE_USERINFO_EMAIL_SCOPE} ${GMAIL_READONLY_SCOPE}`);
+
+    oauth.exchangeCode.mockResolvedValueOnce({
+      ...grant,
+      refreshToken: 'legacy-reconnected',
+      scopes: ['openid', 'email', GMAIL_READONLY_SCOPE],
+    });
+    oauth.getUserInfo.mockResolvedValueOnce(userInfo);
+    const outcome = await service.handleCallback({ state: flow.state, code: 'code' });
+
+    expect(outcome).toMatchObject({ result: 'reconnected' });
+    expect(connections.records.size).toBe(1);
+    expect([...connections.records.values()][0]).toMatchObject({
+      connectionId: existingConnectionId,
+      scopes: ['openid', GOOGLE_USERINFO_EMAIL_SCOPE, GMAIL_READONLY_SCOPE],
+      status: 'active',
+      refreshTokenCiphertext: Buffer.from('legacy-reconnected').toString('base64'),
     });
   });
 
