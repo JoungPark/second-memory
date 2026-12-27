@@ -190,10 +190,10 @@ All public routes use the Firebase bearer token and ownership checks.
 
 ### 006-3 Add the Calendar API client and selection storage
 
-- [ ] Add Calendar API methods for listing calendars and paginated events in the sync window.
-- [ ] Keep only owner-access calendars and include hidden owned calendars.
-- [ ] Add DynamoDB records for selection initialization and selected calendars, keyed by Google account.
-- [ ] Verify shared read/write calendars are excluded, primary seeding works, empty selection stays empty, and pagination and time windows are handled.
+- [x] Add Calendar API methods for listing calendars and paginated events in the sync window.
+- [x] Keep only owner-access calendars and include hidden owned calendars.
+- [x] Add DynamoDB records for selection initialization and selected calendars, keyed by Google account.
+- [x] Verify shared read/write calendars are excluded, primary seeding works, empty selection stays empty, and pagination and time windows are handled.
 
 ### 006-4 Add deterministic event formatting
 
