@@ -197,9 +197,9 @@ All public routes use the Firebase bearer token and ownership checks.
 
 ### 006-4 Add deterministic event formatting
 
-- [ ] Build the memory text and stable event identity. Cover timed, all-day, multi-day, recurring, and moved events. Skip cancelled and declined events.
-- [ ] Add the content hash over rendered content, start time, and source link.
-- [ ] Verify output is fixed across server time zones and DST, recurring instances keep their identity, caps are enforced, and unchanged events keep the same hash.
+- [x] Build the memory text and stable event identity. Cover timed, all-day, multi-day, recurring, and moved events. Skip cancelled and declined events.
+- [x] Add the content hash over rendered content, start time, and source link.
+- [x] Verify output is fixed across server time zones and DST, recurring instances keep their identity, caps are enforced, and unchanged events keep the same hash.
 
 ### 006-5 Add picker and selection APIs
 
