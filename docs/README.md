@@ -10,10 +10,11 @@ This folder contains product and architecture documents and project tasks.
 4. [PO: Backlog and Release Cuts](product/backlog-and-release-cuts.md)
 5. [PO: Metrics and Evaluation](product/metrics-and-evaluation.md)
 6. [PO: Risks, Assumptions, Open Questions](product/risks-assumptions-open-questions.md)
-7. [Architecture: V1 System Architecture](architecture/v1-system-architecture.md)
-8. [Architecture: V1 Implementation Decisions](architecture/v1-implementation-decisions.md)
-9. [Architecture: V1 Monorepo Structure](architecture/v1-monorepo-structure.md)
-10. [AWS Architecture](architecture/aws-architecture.md)
+7. [Ideas](product/ideas.md)
+8. [Architecture: V1 System Architecture](architecture/v1-system-architecture.md)
+9. [Architecture: V1 Implementation Decisions](architecture/v1-implementation-decisions.md)
+10. [Architecture: V1 Monorepo Structure](architecture/v1-monorepo-structure.md)
+11. [AWS Architecture](architecture/aws-architecture.md)
 
 ## Tasks
 
