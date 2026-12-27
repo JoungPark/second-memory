@@ -184,9 +184,9 @@ All public routes use the Firebase bearer token and ownership checks.
 
 ### 006-2 Extend Google OAuth for Calendar
 
-- [ ] Add the optional `integration` field to Google connection starts, capability scopes, requested scopes in OAuth state, and integration in redirect results.
-- [ ] Require requested and existing scopes on callback before replacing a refresh token. Leave an existing connection unchanged when a scope is missing.
-- [ ] Verify Gmail-only, Calendar-only, adding Calendar to Gmail, adding Gmail to Calendar, and reconnecting a connection with both scopes.
+- [x] Add the optional `integration` field to Google connection starts, capability scopes, requested scopes in OAuth state, and integration in redirect results.
+- [x] Require requested and existing scopes on callback before replacing a refresh token. Leave an existing connection unchanged when a scope is missing.
+- [x] Verify Gmail-only, Calendar-only, adding Calendar to Gmail, adding Gmail to Calendar, and reconnecting a connection with both scopes.
 
 ### 006-3 Add the Calendar API client and selection storage
 

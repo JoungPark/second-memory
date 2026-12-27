@@ -6,8 +6,8 @@ The service provides Google connection linking and management routes, manual Gma
 
 ## API
 
-- `POST /v1/connections/google/start` — Firebase bearer. Starts Google OAuth linking or reconnecting (`connectionId` optional). Returns `{ authorizationUrl }`.
-- `GET /v1/connections/google/callback` - Public OAuth callback. Validates single-use state, exchanges the code, and redirects to the configured web app's `/integrations` route with a `result` query parameter.
+- `POST /v1/connections/google/start` — Firebase bearer. Starts Google OAuth linking or reconnecting. Accepts optional `connectionId` and `integration` (`gmail` or `calendar`, default `gmail`). Returns `{ authorizationUrl }`. A link requests the capability's scopes; a reconnect requests every scope already stored on the connection.
+- `GET /v1/connections/google/callback` - Public OAuth callback. Validates single-use state, exchanges the code, and redirects to the configured web app's `/integrations` route with `result` and `integration` query parameters. Adding an integration to an existing Google connection requires the grant to include both the new and existing scopes; a missing scope leaves the connection unchanged.
 - `GET /v1/connections` — Firebase bearer. Lists the caller's connections without token fields.
 - `DELETE /v1/connections/:connectionId` — Firebase bearer. Revokes Google access and removes the connection.
 - `POST /v1/integrations/gmail/sync` — Firebase bearer. Manually syncs labelled `second-memory` mail for an owned connection (`{ connectionId }`).
@@ -93,7 +93,7 @@ The response reports `scanned`, `captured`, `skipped`, `remaining`, and `stopped
 3. Configure the OAuth consent screen. Use **Testing** publishing status during development and add the test Google accounts under **Test users**. Refresh tokens issued in Testing mode expire after 7 days.
 4. Create an OAuth client of type **Web application**.
 5. Add the exact callback URL to **Authorized redirect URIs**. For local development this is `http://localhost:3004/v1/connections/google/callback`. Use the deployed HTTPS callback URL in production.
-6. Use the scopes `openid`, `email`, and `https://www.googleapis.com/auth/gmail.readonly`. The service requests offline access so Google returns a refresh token.
+6. Add the scopes `openid`, `email`, `https://www.googleapis.com/auth/gmail.readonly`, `https://www.googleapis.com/auth/calendar.calendarlist.readonly`, and `https://www.googleapis.com/auth/calendar.events.owned.readonly`. Gmail links request the Gmail scope, Calendar links request the Calendar scopes, and reconnects request every scope stored on the connection. The service requests offline access so Google returns a refresh token.
 7. Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` locally. On AWS, store the secret in an SSM `SecureString` parameter and set `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`.
 
 `gmail.readonly` is a restricted Google scope. Serving external users requires Google verification and may require a security assessment. Keep the OAuth app in Testing mode until that is ready.

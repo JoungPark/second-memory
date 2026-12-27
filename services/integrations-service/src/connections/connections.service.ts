@@ -3,6 +3,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
   ConnectionSummary,
+  GoogleIntegration,
   ListConnectionsResponse,
   RequestContext,
   StartConnectionRequest,
@@ -11,7 +12,12 @@ import type {
 import { toInstant, type ConnectionRecord } from './connection-record';
 import { ConnectionLinkConflictError, DynamoConnectionsStore } from './dynamo-connections-store';
 import { DynamoStateStore } from './dynamo-state-store';
-import { GMAIL_READONLY_SCOPE, GoogleOAuthClient } from './google-oauth.client';
+import {
+  GOOGLE_IDENTITY_SCOPES,
+  GOOGLE_INTEGRATION_SCOPES,
+  GoogleOAuthClient,
+  googleScopesForIntegration,
+} from './google-oauth.client';
 import { TokenCipher } from './token-cipher';
 
 export const GOOGLE_CALLBACK_RESULTS = [
@@ -76,12 +82,19 @@ export class ConnectionsService {
   }
 
   async start(context: RequestContext, request: StartConnectionRequest): Promise<StartConnectionResponse> {
+    const integration = request.integration ?? 'gmail';
+    let requestedScopes: string[];
+
     if (request.connectionId) {
       const existing = await this.connections.findById(context.userId, request.connectionId);
       if (!existing || existing.provider !== 'google') {
         throw new NotFoundException('Connection not found');
       }
+      requestedScopes = uniqueScopes([...GOOGLE_IDENTITY_SCOPES, ...existing.scopes]);
+    } else {
+      requestedScopes = googleScopesForIntegration(integration);
     }
+
     const state = createOAuthState();
     const codeVerifier = createCodeVerifier();
     await this.states.createState({
@@ -89,12 +102,18 @@ export class ConnectionsService {
       userId: context.userId,
       tenantId: context.tenantId,
       kind: request.connectionId ? 'reconnect' : 'link',
+      integration,
+      requestedScopes,
       ...(request.connectionId ? { connectionId: request.connectionId } : {}),
       codeVerifier,
       expiresAt: toInstant(new Date(Date.now() + STATE_TTL_MS)),
     });
     return {
-      authorizationUrl: this.oauth.buildAuthorizationUrl({ state, codeChallenge: codeChallenge(codeVerifier) }),
+      authorizationUrl: this.oauth.buildAuthorizationUrl({
+        state,
+        codeChallenge: codeChallenge(codeVerifier),
+        scopes: requestedScopes,
+      }),
     };
   }
 
@@ -135,30 +154,41 @@ export class ConnectionsService {
   private async processCallback(query: GoogleCallbackQuery): Promise<CallbackRedirect> {
     const stateRecord = query.state ? await this.states.consumeState(query.state) : undefined;
     if (!stateRecord) return this.redirect('invalid_state');
+    const integration = stateRecord.integration;
+
     if (query.error) {
-      return this.redirect(query.error === 'access_denied' ? 'denied' : 'error');
+      return this.redirect(query.error === 'access_denied' ? 'denied' : 'error', integration);
     }
-    if (!query.code) return this.redirect('error');
+    if (!query.code) return this.redirect('error', integration);
 
     const grant = await this.oauth.exchangeCode(query.code, stateRecord.codeVerifier);
-    if (!grant.scopes.includes(GMAIL_READONLY_SCOPE)) return this.redirect('missing_scope');
-    if (!grant.refreshToken) return this.redirect('missing_refresh_token');
+    if (missingScopes(grant.scopes, stateRecord.requestedScopes).length > 0) {
+      return this.redirect('missing_scope', integration);
+    }
+    if (!grant.refreshToken) return this.redirect('missing_refresh_token', integration);
 
     const userInfo = await this.oauth.getUserInfo(grant.accessToken);
     let existing: ConnectionRecord | undefined;
     let result: GoogleCallbackResult = 'connected';
 
     if (stateRecord.kind === 'reconnect') {
-      if (!stateRecord.connectionId) return this.redirect('error');
+      if (!stateRecord.connectionId) return this.redirect('error', integration);
       const target = await this.connections.findById(stateRecord.userId, stateRecord.connectionId);
       if (!target || target.provider !== 'google' || target.providerAccountId !== userInfo.providerAccountId) {
-        return this.redirect('error');
+        return this.redirect('error', integration);
       }
       existing = target;
       result = 'reconnected';
     } else {
       existing = await this.connections.findByGoogleAccount(stateRecord.userId, userInfo.providerAccountId);
-      if (existing) result = 'reconnected';
+      if (existing) {
+        result = hasIntegrationScopes(existing.scopes, integration) ? 'reconnected' : 'connected';
+      }
+    }
+
+    const requiredScopes = uniqueScopes([...stateRecord.requestedScopes, ...(existing?.scopes ?? [])]);
+    if (missingScopes(grant.scopes, requiredScopes).length > 0) {
+      return this.redirect('missing_scope', integration);
     }
 
     const connectionId = existing?.connectionId ?? randomUUID();
@@ -175,7 +205,7 @@ export class ConnectionsService {
       provider: 'google',
       providerAccountId: userInfo.providerAccountId,
       email: userInfo.email,
-      scopes: grant.scopes,
+      scopes: uniqueScopes(grant.scopes),
       refreshTokenCiphertext: encrypted.ciphertext,
       refreshTokenKeyId: encrypted.keyId,
       status: 'active',
@@ -185,15 +215,16 @@ export class ConnectionsService {
     try {
       await this.connections.saveConnection(record);
     } catch (error) {
-      if (error instanceof ConnectionLinkConflictError) return this.redirect('error');
+      if (error instanceof ConnectionLinkConflictError) return this.redirect('error', integration);
       throw error;
     }
-    return this.redirect(result);
+    return this.redirect(result, integration);
   }
 
-  private redirect(result: GoogleCallbackResult): CallbackRedirect {
+  private redirect(result: GoogleCallbackResult, integration?: GoogleIntegration): CallbackRedirect {
     const url = new URL('/integrations', this.webReturnUrl);
     url.searchParams.set('result', result);
+    if (integration) url.searchParams.set('integration', integration);
     return { result, redirectUrl: url.toString() };
   }
 }
@@ -217,4 +248,16 @@ function encryptionContext(record: ConnectionRecord) {
     providerAccountId: record.providerAccountId,
     connectionId: record.connectionId,
   };
+}
+
+function uniqueScopes(scopes: readonly string[]): string[] {
+  return [...new Set(scopes)];
+}
+
+function missingScopes(granted: readonly string[], required: readonly string[]): string[] {
+  return required.filter((scope) => !granted.includes(scope));
+}
+
+function hasIntegrationScopes(scopes: readonly string[], integration: GoogleIntegration): boolean {
+  return GOOGLE_INTEGRATION_SCOPES[integration].every((scope) => scopes.includes(scope));
 }

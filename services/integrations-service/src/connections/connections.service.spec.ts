@@ -1,12 +1,17 @@
 import { NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { RequestContext } from '@second-memory/shared-types';
+import type { GoogleIntegration, RequestContext } from '@second-memory/shared-types';
 import { Logger } from '@nestjs/common';
 import { type ConnectionRecord, type OAuthStateRecord } from './connection-record';
 import { ConnectionLinkConflictError, DynamoConnectionsStore } from './dynamo-connections-store';
 import { DynamoStateStore } from './dynamo-state-store';
 import { ConnectionsService } from './connections.service';
-import { GMAIL_READONLY_SCOPE, type GoogleOAuthClient } from './google-oauth.client';
+import {
+  GMAIL_READONLY_SCOPE,
+  GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
+  GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
+  type GoogleOAuthClient,
+} from './google-oauth.client';
 import type { TokenCipher } from './token-cipher';
 
 const alice: RequestContext = {
@@ -69,8 +74,13 @@ function fixture() {
   const states = new MemoryStateStore();
   const oauth = {
     buildAuthorizationUrl: jest.fn(
-      ({ state, codeChallenge }: { state: string; codeChallenge: string }) =>
-        `https://accounts.google.com/o/oauth2/v2/auth?state=${state}&code_challenge=${codeChallenge}`,
+      ({ state, codeChallenge, scopes }: { state: string; codeChallenge: string; scopes: string[] }) => {
+        const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+        url.searchParams.set('state', state);
+        url.searchParams.set('code_challenge', codeChallenge);
+        url.searchParams.set('scope', scopes.join(' '));
+        return url.toString();
+      },
     ),
     exchangeCode: jest.fn(),
     getUserInfo: jest.fn(),
@@ -96,18 +106,45 @@ function fixture() {
   return { service, connections, states, oauth, cipher };
 }
 
+const identityScopes = ['openid', 'email'];
+const gmailScopes = [...identityScopes, GMAIL_READONLY_SCOPE];
+const calendarScopes = [
+  ...identityScopes,
+  GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
+  GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
+];
+const combinedScopes = [...identityScopes, GMAIL_READONLY_SCOPE, ...calendarScopes.slice(2)];
 const grant = {
   accessToken: 'access-token',
   refreshToken: 'refresh-token',
-  scopes: ['openid', 'email', GMAIL_READONLY_SCOPE],
+  scopes: gmailScopes,
 };
+const calendarGrant = { ...grant, scopes: calendarScopes };
+const combinedGrant = { ...grant, scopes: combinedScopes };
 const userInfo = { providerAccountId: '123456789012345678901', email: 'alice@example.com' };
+
+function connectionRecord(overrides: Partial<ConnectionRecord> = {}): ConnectionRecord {
+  return {
+    connectionId: existingConnectionId,
+    userId: alice.userId,
+    provider: 'google',
+    providerAccountId: userInfo.providerAccountId,
+    email: userInfo.email,
+    scopes: combinedScopes,
+    refreshTokenCiphertext: Buffer.from('existing-token').toString('base64'),
+    refreshTokenKeyId: `key:${existingConnectionId}`,
+    status: 'active',
+    linkedAt: '2026-12-01T00:00:00.000000Z',
+    updatedAt: '2026-12-01T00:00:00.000000Z',
+    ...overrides,
+  };
+}
 
 async function startFlow(
   service: ConnectionsService,
   states: MemoryStateStore,
   context: RequestContext,
-  request: { connectionId?: string } = {},
+  request: { connectionId?: string; integration?: GoogleIntegration } = {},
 ) {
   const response = await service.start(context, request);
   const url = new URL(response.authorizationUrl);
@@ -130,7 +167,10 @@ describe('ConnectionsService', () => {
       userId: alice.userId,
       tenantId: alice.tenantId,
       kind: 'link',
+      integration: 'gmail',
+      requestedScopes: gmailScopes,
     });
+    expect(first.url.searchParams.get('scope')).toBe(gmailScopes.join(' '));
     expect(first.record.connectionId).toBeUndefined();
     expect(first.record.codeVerifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(new Date(first.record.expiresAt).getTime()).toBeGreaterThanOrEqual(before + 10 * 60 * 1000 - 1000);
@@ -281,6 +321,182 @@ describe('ConnectionsService', () => {
       provider: 'google',
       providerAccountId: userInfo.providerAccountId,
       connectionId: original.connectionId,
+    });
+  });
+
+  it('links a Calendar-only account with read-only Calendar scopes and redirects with the integration', async () => {
+    const { service, states, oauth, connections } = fixture();
+    const flow = await startFlow(service, states, alice, { integration: 'calendar' });
+
+    expect(flow.record).toMatchObject({ integration: 'calendar', requestedScopes: calendarScopes });
+    expect(flow.url.searchParams.get('scope')).toBe(calendarScopes.join(' '));
+    expect(flow.url.searchParams.get('scope')).not.toContain(GMAIL_READONLY_SCOPE);
+
+    oauth.exchangeCode.mockResolvedValueOnce(calendarGrant);
+    oauth.getUserInfo.mockResolvedValueOnce(userInfo);
+    const outcome = await service.handleCallback({ state: flow.state, code: 'code' });
+
+    expect(outcome).toEqual({
+      result: 'connected',
+      redirectUrl: 'https://localhost:3000/integrations?result=connected&integration=calendar',
+    });
+    expect(connections.records.size).toBe(1);
+    expect([...connections.records.values()][0]).toMatchObject({
+      email: userInfo.email,
+      scopes: calendarScopes,
+      status: 'active',
+    });
+  });
+
+  it('adds Calendar to an existing Gmail connection without losing Gmail', async () => {
+    const { service, states, oauth, cipher, connections } = fixture();
+    const gmailFlow = await startFlow(service, states, alice);
+    oauth.exchangeCode.mockResolvedValueOnce(grant);
+    oauth.getUserInfo.mockResolvedValueOnce(userInfo);
+    await service.handleCallback({ state: gmailFlow.state, code: 'code' });
+    const original = [...connections.records.values()][0];
+
+    const calendarFlow = await startFlow(service, states, alice, { integration: 'calendar' });
+    expect(calendarFlow.record).toMatchObject({ integration: 'calendar', requestedScopes: calendarScopes });
+    oauth.exchangeCode.mockResolvedValueOnce({ ...combinedGrant, refreshToken: 'calendar-refresh' });
+    oauth.getUserInfo.mockResolvedValueOnce(userInfo);
+    const outcome = await service.handleCallback({ state: calendarFlow.state, code: 'code' });
+
+    expect(outcome).toEqual({
+      result: 'connected',
+      redirectUrl: 'https://localhost:3000/integrations?result=connected&integration=calendar',
+    });
+    expect(connections.records.size).toBe(1);
+    const updated = [...connections.records.values()][0];
+    expect(updated).toMatchObject({
+      connectionId: original.connectionId,
+      linkedAt: original.linkedAt,
+      scopes: combinedScopes,
+      status: 'active',
+      refreshTokenCiphertext: Buffer.from('calendar-refresh').toString('base64'),
+    });
+    expect(updated.scopes).toContain(GMAIL_READONLY_SCOPE);
+    expect(updated.scopes).toContain(GOOGLE_CALENDAR_LIST_READONLY_SCOPE);
+    expect(updated.scopes).toContain(GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE);
+    expect(cipher.encrypt).toHaveBeenLastCalledWith('calendar-refresh', {
+      userId: alice.userId,
+      provider: 'google',
+      providerAccountId: userInfo.providerAccountId,
+      connectionId: original.connectionId,
+    });
+  });
+
+  it('adds Gmail to an existing Calendar-only connection without losing Calendar', async () => {
+    const { service, states, oauth, connections } = fixture();
+    const calendarFlow = await startFlow(service, states, alice, { integration: 'calendar' });
+    oauth.exchangeCode.mockResolvedValueOnce(calendarGrant);
+    oauth.getUserInfo.mockResolvedValueOnce(userInfo);
+    await service.handleCallback({ state: calendarFlow.state, code: 'code' });
+    const original = [...connections.records.values()][0];
+
+    const gmailFlow = await startFlow(service, states, alice, { integration: 'gmail' });
+    expect(gmailFlow.record).toMatchObject({ integration: 'gmail', requestedScopes: gmailScopes });
+    oauth.exchangeCode.mockResolvedValueOnce({ ...combinedGrant, refreshToken: 'gmail-refresh' });
+    oauth.getUserInfo.mockResolvedValueOnce(userInfo);
+    const outcome = await service.handleCallback({ state: gmailFlow.state, code: 'code' });
+
+    expect(outcome).toEqual({
+      result: 'connected',
+      redirectUrl: 'https://localhost:3000/integrations?result=connected&integration=gmail',
+    });
+    expect(connections.records.size).toBe(1);
+    const updated = [...connections.records.values()][0];
+    expect(updated).toMatchObject({
+      connectionId: original.connectionId,
+      linkedAt: original.linkedAt,
+      scopes: combinedScopes,
+      status: 'active',
+      refreshTokenCiphertext: Buffer.from('gmail-refresh').toString('base64'),
+    });
+    expect(updated.scopes).toContain(GOOGLE_CALENDAR_LIST_READONLY_SCOPE);
+    expect(updated.scopes).toContain(GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE);
+  });
+
+  it('rejects adding an integration when the grant omits existing connection scopes and leaves the connection unchanged', async () => {
+    const { service, states, oauth, cipher, connections } = fixture();
+    const gmailFlow = await startFlow(service, states, alice);
+    oauth.exchangeCode.mockResolvedValueOnce(grant);
+    oauth.getUserInfo.mockResolvedValueOnce(userInfo);
+    await service.handleCallback({ state: gmailFlow.state, code: 'code' });
+    const original = [...connections.records.values()][0];
+    cipher.encrypt.mockClear();
+
+    const calendarFlow = await startFlow(service, states, alice, { integration: 'calendar' });
+    oauth.exchangeCode.mockResolvedValueOnce(calendarGrant);
+    oauth.getUserInfo.mockResolvedValueOnce(userInfo);
+    const outcome = await service.handleCallback({ state: calendarFlow.state, code: 'code' });
+
+    expect(outcome).toEqual({
+      result: 'missing_scope',
+      redirectUrl: 'https://localhost:3000/integrations?result=missing_scope&integration=calendar',
+    });
+    expect(cipher.encrypt).not.toHaveBeenCalled();
+    expect(connections.records.size).toBe(1);
+    expect([...connections.records.values()][0]).toMatchObject({
+      connectionId: original.connectionId,
+      scopes: gmailScopes,
+      refreshTokenCiphertext: original.refreshTokenCiphertext,
+      status: 'active',
+      updatedAt: original.updatedAt,
+    });
+  });
+
+  it('reconnect requests every stored scope and preserves both integrations', async () => {
+    const { service, states, oauth, cipher, connections } = fixture();
+    const existing = connectionRecord({ scopes: combinedScopes, status: 'needs_reauth' });
+    await connections.saveConnection(existing);
+
+    const missingFlow = await startFlow(service, states, alice, {
+      connectionId: existingConnectionId,
+      integration: 'calendar',
+    });
+    expect(missingFlow.record).toMatchObject({
+      kind: 'reconnect',
+      connectionId: existingConnectionId,
+      integration: 'calendar',
+      requestedScopes: combinedScopes,
+    });
+    expect(missingFlow.url.searchParams.get('scope')).toBe(combinedScopes.join(' '));
+
+    oauth.exchangeCode.mockResolvedValueOnce(calendarGrant);
+    const missing = await service.handleCallback({ state: missingFlow.state, code: 'code' });
+    expect(missing).toEqual({
+      result: 'missing_scope',
+      redirectUrl: 'https://localhost:3000/integrations?result=missing_scope&integration=calendar',
+    });
+    expect(oauth.getUserInfo).not.toHaveBeenCalled();
+    expect(cipher.encrypt).not.toHaveBeenCalled();
+    expect([...connections.records.values()][0]).toMatchObject({
+      scopes: combinedScopes,
+      status: 'needs_reauth',
+      refreshTokenCiphertext: existing.refreshTokenCiphertext,
+      updatedAt: existing.updatedAt,
+    });
+
+    const reconnectFlow = await startFlow(service, states, alice, {
+      connectionId: existingConnectionId,
+      integration: 'calendar',
+    });
+    oauth.exchangeCode.mockResolvedValueOnce({ ...combinedGrant, refreshToken: 'both-reconnected' });
+    oauth.getUserInfo.mockResolvedValueOnce(userInfo);
+    const outcome = await service.handleCallback({ state: reconnectFlow.state, code: 'code' });
+
+    expect(outcome).toEqual({
+      result: 'reconnected',
+      redirectUrl: 'https://localhost:3000/integrations?result=reconnected&integration=calendar',
+    });
+    expect(connections.records.size).toBe(1);
+    expect([...connections.records.values()][0]).toMatchObject({
+      connectionId: existingConnectionId,
+      linkedAt: existing.linkedAt,
+      scopes: combinedScopes,
+      status: 'active',
+      refreshTokenCiphertext: Buffer.from('both-reconnected').toString('base64'),
     });
   });
 

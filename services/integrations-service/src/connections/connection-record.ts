@@ -1,4 +1,5 @@
 import type { AttributeValue } from '@aws-sdk/client-dynamodb';
+import { GOOGLE_INTEGRATIONS, type GoogleIntegration } from '@second-memory/shared-types';
 
 export type Item = Record<string, AttributeValue>;
 
@@ -38,6 +39,8 @@ export interface OAuthStateRecord {
   userId: string;
   tenantId: string;
   kind: OAuthStateKind;
+  integration: GoogleIntegration;
+  requestedScopes: string[];
   connectionId?: string;
   codeVerifier: string;
   expiresAt: string;
@@ -119,15 +122,24 @@ function stateKind(value: string): OAuthStateKind {
   return value as OAuthStateKind;
 }
 
-function scopes(item: Item): string[] {
-  const attribute = item.scopes;
+function stringList(item: Item, field: string): string[] {
+  const attribute = item[field];
   if (!attribute || !Array.isArray(attribute.L)) invalidItem();
   const values = attribute.L.map((entry) => {
-    if (typeof entry.S !== 'string' || !entry.S) invalidItem();
+    if (typeof entry.S !== 'string' || !entry.S || entry.S.length > 256) invalidItem();
     return entry.S;
   });
   if (values.length > 100) invalidItem();
   return values;
+}
+
+function scopes(item: Item): string[] {
+  return stringList(item, 'scopes');
+}
+
+function googleIntegration(value: string): GoogleIntegration {
+  if (!GOOGLE_INTEGRATIONS.includes(value as GoogleIntegration)) invalidItem();
+  return value as GoogleIntegration;
 }
 
 export function isUuid(value: string): boolean {
@@ -250,15 +262,26 @@ export function encodeOAuthStateItem(record: OAuthStateRecord): Item {
   const userId = uuid(record.userId);
   const tenantId = uuid(record.tenantId);
   const kind = stateKind(record.kind);
+  const integration = googleIntegration(record.integration);
   const verifier = codeVerifier(record.codeVerifier);
   const expiresAt = parseInstant(record.expiresAt, 'expiresAt');
   if (record.connectionId !== undefined) uuid(record.connectionId);
+  if (
+    !Array.isArray(record.requestedScopes) ||
+    record.requestedScopes.length === 0 ||
+    record.requestedScopes.length > 100 ||
+    record.requestedScopes.some((scope) => typeof scope !== 'string' || !scope || scope.length > 256)
+  ) {
+    invalidItem();
+  }
   const expiresMilliseconds = new Date(`${expiresAt.slice(0, 23)}Z`).getTime();
   return {
     ...oauthStateKey(state),
     userId: { S: userId },
     tenantId: { S: tenantId },
     kind: { S: kind },
+    integration: { S: integration },
+    requestedScopes: { L: record.requestedScopes.map((scope) => ({ S: scope })) },
     ...(record.connectionId === undefined ? {} : { connectionId: { S: record.connectionId } }),
     codeVerifier: { S: verifier },
     expiresAt: { S: expiresAt },
@@ -272,11 +295,15 @@ export function decodeOAuthStateItem(item: Item): OAuthStateRecord {
   if (!pk.startsWith('STATE#') || sk !== STATE_SORT_KEY) invalidItem();
   const state = oauthState(pk.slice('STATE#'.length));
   const connectionId = optionalString(item, 'connectionId');
+  const requestedScopes = stringList(item, 'requestedScopes');
+  if (requestedScopes.length === 0) invalidItem();
   return {
     state,
     userId: uuid(requiredString(item, 'userId')),
     tenantId: uuid(requiredString(item, 'tenantId')),
     kind: stateKind(requiredString(item, 'kind')),
+    integration: googleIntegration(requiredString(item, 'integration')),
+    requestedScopes,
     ...(connectionId === undefined ? {} : { connectionId: uuid(connectionId) }),
     codeVerifier: codeVerifier(requiredString(item, 'codeVerifier')),
     expiresAt: instant(requiredString(item, 'expiresAt')),

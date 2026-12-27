@@ -67,14 +67,22 @@ describe('ConnectionsController', () => {
     const response = await fetch(`${baseUrl}/v1/connections/google/start`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: 'Bearer firebase-token' },
-      body: JSON.stringify({ connectionId }),
+      body: JSON.stringify({ connectionId, integration: 'calendar' }),
     });
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ authorizationUrl: 'https://accounts.google.com/oauth' });
     expect(identity.resolveIdentity).toHaveBeenCalledWith({ idToken: 'firebase-token' });
-    expect(service.start).toHaveBeenCalledWith(context, expect.objectContaining({ connectionId }));
+    expect(service.start).toHaveBeenCalledWith(
+      context,
+      expect.objectContaining({ connectionId, integration: 'calendar' }),
+    );
 
-    for (const body of [{ connectionId: 'not-a-uuid' }, { extra: true }]) {
+    for (const body of [
+      { connectionId: 'not-a-uuid' },
+      { integration: 'slack' },
+      { integration: 42 },
+      { extra: true },
+    ]) {
       const invalid = await fetch(`${baseUrl}/v1/connections/google/start`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: 'Bearer firebase-token' },

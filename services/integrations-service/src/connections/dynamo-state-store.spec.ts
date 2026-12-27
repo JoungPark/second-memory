@@ -12,6 +12,13 @@ const state: OAuthStateRecord = {
   userId: '00000000-0000-4000-8000-000000000001',
   tenantId: '00000000-0000-4000-8000-000000000002',
   kind: 'link',
+  integration: 'calendar',
+  requestedScopes: [
+    'openid',
+    'email',
+    'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+    'https://www.googleapis.com/auth/calendar.events.owned.readonly',
+  ],
   codeVerifier: 'verifier_1234567890-._~',
   expiresAt: '2026-12-24T01:12:03.000000Z',
 };

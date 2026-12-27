@@ -44,6 +44,8 @@ const state: OAuthStateRecord = {
   userId,
   tenantId,
   kind: 'link',
+  integration: 'gmail',
+  requestedScopes: ['openid', 'email', 'https://www.googleapis.com/auth/gmail.readonly'],
   codeVerifier: 'verifier_1234567890-._~',
   expiresAt: '2026-12-24T01:12:03.000000Z',
 };
@@ -113,25 +115,43 @@ describe('connection record encoding', () => {
     expect(() => googleLinkKey(userId, 'bad account')).toThrow('Invalid DynamoDB integration item');
   });
 
-  it('round-trips OAuth state with a TTL and optional reconnect connection', () => {
+  it('round-trips OAuth state with a TTL, requested scopes, integration, and optional reconnect connection', () => {
     const item = encodeOAuthStateItem({ ...state, kind: 'reconnect', connectionId });
     expect(item).toMatchObject({
       pk: { S: `STATE#${state.state}` },
       sk: { S: 'STATE' },
       kind: { S: 'reconnect' },
+      integration: { S: 'gmail' },
+      requestedScopes: { L: state.requestedScopes.map((scope) => ({ S: scope })) },
       connectionId: { S: connectionId },
       ttl: { N: String(Math.ceil(Date.parse('2026-12-24T01:12:03.000Z') / 1000)) },
     });
     expect(decodeOAuthStateItem(item)).toEqual({ ...state, kind: 'reconnect', connectionId });
+
+    const calendarState: OAuthStateRecord = {
+      ...state,
+      integration: 'calendar',
+      requestedScopes: [
+        'openid',
+        'email',
+        'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+        'https://www.googleapis.com/auth/calendar.events.owned.readonly',
+      ],
+    };
+    expect(decodeOAuthStateItem(encodeOAuthStateItem(calendarState))).toEqual(calendarState);
     expect(oauthStateKey(state.state)).toEqual({ pk: { S: `STATE#${state.state}` }, sk: { S: 'STATE' } });
   });
 
   it('rejects malformed OAuth state items', () => {
     const item = encodeOAuthStateItem(state);
     const invalid: Array<Record<string, unknown>> = [
-      { ...item, pk: { S: `STATE#bad state` } },
+      { ...item, pk: { S: 'STATE#bad state' } },
       { ...item, sk: { S: 'OTHER' } },
       { ...item, kind: { S: 'refresh' } },
+      { ...item, integration: { S: 'slack' } },
+      { ...item, requestedScopes: { S: 'openid' } },
+      { ...item, requestedScopes: { L: [] } },
+      { ...item, requestedScopes: { L: [{ S: '' }] } },
       { ...item, connectionId: { S: 'bad' } },
       { ...item, codeVerifier: { S: '' } },
       { ...item, expiresAt: { S: 'tomorrow' } },
@@ -142,6 +162,16 @@ describe('connection record encoding', () => {
         'Invalid DynamoDB integration item',
       );
     }
+  });
+
+  it('rejects OAuth state records with invalid integration or requested scopes while encoding', () => {
+    expect(() => encodeOAuthStateItem({ ...state, integration: 'slack' as never })).toThrow(
+      'Invalid DynamoDB integration item',
+    );
+    expect(() => encodeOAuthStateItem({ ...state, requestedScopes: [] })).toThrow('Invalid DynamoDB integration item');
+    expect(() => encodeOAuthStateItem({ ...state, requestedScopes: [''] })).toThrow(
+      'Invalid DynamoDB integration item',
+    );
   });
 
   it('formats instants with microseconds', () => {

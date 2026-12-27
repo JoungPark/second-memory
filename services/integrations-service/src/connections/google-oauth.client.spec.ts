@@ -1,4 +1,11 @@
-import { GMAIL_READONLY_SCOPE, GOOGLE_OAUTH_SCOPES, GoogleOAuthClient, GoogleOAuthError } from './google-oauth.client';
+import {
+  GMAIL_READONLY_SCOPE,
+  GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
+  GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
+  GoogleOAuthClient,
+  GoogleOAuthError,
+  googleScopesForIntegration,
+} from './google-oauth.client';
 
 const config = {
   clientId: 'client-id',
@@ -13,14 +20,15 @@ function client() {
 afterEach(() => jest.restoreAllMocks());
 
 describe('GoogleOAuthClient', () => {
-  it('builds an offline PKCE authorization URL with only the required scopes', () => {
-    const url = new URL(client().buildAuthorizationUrl({ state: 'state-1', codeChallenge: 'challenge-1' }));
+  it('builds an offline PKCE authorization URL with the requested scopes', () => {
+    const scopes = googleScopesForIntegration('gmail');
+    const url = new URL(client().buildAuthorizationUrl({ state: 'state-1', codeChallenge: 'challenge-1', scopes }));
     expect(`${url.origin}${url.pathname}`).toBe('https://accounts.google.com/o/oauth2/v2/auth');
     expect(Object.fromEntries(url.searchParams)).toEqual({
       client_id: config.clientId,
       redirect_uri: config.redirectUri,
       response_type: 'code',
-      scope: GOOGLE_OAUTH_SCOPES.join(' '),
+      scope: `openid email ${GMAIL_READONLY_SCOPE}`,
       access_type: 'offline',
       prompt: 'consent',
       include_granted_scopes: 'true',
@@ -28,7 +36,28 @@ describe('GoogleOAuthClient', () => {
       code_challenge: 'challenge-1',
       code_challenge_method: 'S256',
     });
-    expect(url.searchParams.get('scope')).toContain(GMAIL_READONLY_SCOPE);
+  });
+
+  it('builds Calendar authorization with read-only calendar list and owned event scopes', () => {
+    const scopes = googleScopesForIntegration('calendar');
+    const url = new URL(client().buildAuthorizationUrl({ state: 'state-2', codeChallenge: 'challenge-2', scopes }));
+    expect(url.searchParams.get('scope')!.split(' ')).toEqual([
+      'openid',
+      'email',
+      GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
+      GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
+    ]);
+    expect(url.searchParams.get('scope')).not.toContain(GMAIL_READONLY_SCOPE);
+    expect(url.searchParams.get('include_granted_scopes')).toBe('true');
+  });
+
+  it('deduplicates scopes and rejects an empty scope list', () => {
+    const scopes = [...googleScopesForIntegration('gmail'), GMAIL_READONLY_SCOPE, 'openid'];
+    const url = new URL(client().buildAuthorizationUrl({ state: 'state-1', codeChallenge: 'challenge-1', scopes }));
+    expect(url.searchParams.get('scope')).toBe(`openid email ${GMAIL_READONLY_SCOPE}`);
+    expect(() =>
+      client().buildAuthorizationUrl({ state: 'state-1', codeChallenge: 'challenge-1', scopes: [] }),
+    ).toThrow('At least one OAuth scope is required');
   });
 
   it('exchanges an authorization code and returns the grant details', async () => {
