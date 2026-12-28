@@ -10,7 +10,7 @@ describe('DynamoDB identity storage', () => {
 
     const client = new DynamoDBClient({
       endpoint,
-      region: 'us-east-1',
+      region: 'ap-southeast-2',
       credentials: { accessKeyId: 'local', secretAccessKey: 'local' },
     });
     const table = `user-data-${randomUUID()}`;

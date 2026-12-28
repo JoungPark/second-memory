@@ -23,7 +23,7 @@ describe('DynamoDB credit transactions', () => {
     if (!endpoint) throw new Error('Set USER_TEST_DYNAMODB_ENDPOINT to a disposable DynamoDB Local endpoint.');
     client = new DynamoDBClient({
       endpoint,
-      region: 'us-east-1',
+      region: 'ap-southeast-2',
       credentials: { accessKeyId: 'local', secretAccessKey: 'local' },
     });
     await client.send(

@@ -1,6 +1,6 @@
 # Deploy to AWS with GitHub Actions
 
-Every push to `main` queues an AWS deployment of that commit, including web-only and documentation changes. You can also start a deployment manually from `main`. Both triggers use the same production queue. GitHub Actions builds four Arm64 ZIPs, diffs all stacks, applies pending Memory Service Prisma migrations, and deploys the stacks. A migration failure stops deployment. Vercel handles the web app and mobile releases stay manual. [Deployment workflow](../../.github/workflows/deploy-aws.yml)
+Every push to `main` queues an AWS deployment of that commit, including web-only and documentation changes. You can also start a deployment manually from `main`. Both triggers use the same production queue. GitHub Actions builds five Arm64 ZIPs, diffs all stacks, applies pending Memory Service Prisma migrations, and deploys the stacks. A migration failure stops deployment. Vercel handles the web app and mobile releases stay manual. [Deployment workflow](../../.github/workflows/deploy-aws.yml)
 
 ## Run a deployment manually
 
@@ -33,6 +33,7 @@ Under **Settings → Secrets and variables → Actions**, add the following repo
 | Memory       | `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, `EMBEDDING_API_KEY_PARAMETER_NAME`                                                                                                                                                                                                               |
 | Ask          | `ASK_OPENAI_BASE_URL`, `ASK_OPENAI_MODEL`, `ASK_OPENAI_API_KEY_PARAMETER_NAME`                                                                                                                                                                                                            |
 | Integrations | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`, `GOOGLE_OAUTH_REDIRECT_URI`, `WEB_CONNECTIONS_RETURN_URL`, `INTEGRATION_LLM_BASE_URL`, `INTEGRATION_LLM_MODEL`, `INTEGRATION_LLM_API_KEY_PARAMETER_NAME`, `INTEGRATION_LLM_TIMEOUT_MS`                             |
+| OAuth        | `OAUTH_ISSUER_URL`, `OAUTH_MCP_RESOURCE_URL`, `OAUTH_CONSENT_URL`                                                                                                                                                                                                                         |
 | Credits      | `NOTE_DAILY_CREDIT_LIMIT` (default 100), `ASK_DAILY_CREDIT_LIMIT` (default 10)                                                                                                                                                                                                            |
 | Optional     | `ALARM_TOPIC_ARN`, `SSM_PARAMETER_KMS_KEY_ARN`, `ASK_SSM_PARAMETER_KMS_KEY_ARN`, `INTEGRATIONS_SSM_PARAMETER_KMS_KEY_ARN`, `INTEGRATION_LLM_SSM_PARAMETER_KMS_KEY_ARN`, `INTEGRATION_LLM_TIMEOUT_MS`, `CALENDAR_SYNC_PAST_DAYS`, `CALENDAR_SYNC_FUTURE_DAYS`, `CALENDAR_SYNC_BATCH_LIMIT` |
 

@@ -1,6 +1,6 @@
 # AWS deployment and operations
 
-One CDK app deploys four stacks. `SecondMemoryMemoryService` runs the public Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` exposes a Firebase-authenticated balance read and IAM-protected identity, charge, and refund routes. `SecondMemoryAskService` runs public Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. `SecondMemoryIntegrations` runs Google connection linking and owns encrypted OAuth connections and integration state in its own DynamoDB table. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
+One CDK app deploys five stacks. `SecondMemoryMemoryService` runs the public Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` exposes a Firebase-authenticated balance read and IAM-protected identity, charge, and refund routes. `SecondMemoryAskService` runs public Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. `SecondMemoryIntegrations` runs Google connection linking and owns encrypted OAuth connections and integration state in its own DynamoDB table. `SecondMemoryOAuthService` runs the public and IAM-protected internal OAuth Service functions and owns its own authorization table. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
 
 The User Service stack outputs `PublicUserServiceUrl` for `GET /v1/credits`. Set `NOTE_DAILY_CREDIT_LIMIT` and `ASK_DAILY_CREDIT_LIMIT` to configure both User Service functions. The default settings are 100 and 10. [User Service setup](../../services/user-service/README.md)
 
@@ -10,7 +10,7 @@ Use Node.js, the pnpm version pinned in the root `package.json`, Docker Buildx w
 
 Copy `infra/aws/.env.example` to `infra/aws/.env` for a new workspace. Set the AWS account, Region, and exact HTTPS origins for browser clients. Set `ALARM_TOPIC_ARN` to an existing SNS topic if you want alarm notifications. [Example configuration](.env.example)
 
-CDK synthesizes all stacks even when you select one. Configure all four services and make their ZIPs available before running a diff or deploy. For subsequent updates, rebuild the ZIPs affected by your changes.
+CDK synthesizes all stacks even when you select one. Configure all five services and make their ZIPs available before running a diff or deploy. For subsequent updates, rebuild the ZIPs affected by your changes.
 
 Both providers require an HTTPS base URL without credentials, a query, or a fragment, and a nonempty model name. Before starting the functions, create five separate, nonempty SSM Parameter Store `SecureString` values in the target account and Region. The settings in `infra/aws/.env` identify existing parameters.
 
@@ -51,7 +51,7 @@ pnpm --filter @second-memory/aws cdk diff --method=template
 pnpm --filter @second-memory/aws cdk deploy --all
 ```
 
-The diff compares the synthesized and deployed templates for all stacks. Use `--all` on deploy to select all stacks. CDK deploys User Service first, then Memory, then Ask and Integrations in dependency order. Each dependent stack uses the endpoint URL and ARN exports published by its upstream stacks.
+The diff compares the synthesized and deployed templates for all stacks. Use `--all` on deploy to select all stacks. CDK deploys User Service first, then the dependent services in dependency order. Each dependent stack uses the endpoint URL and ARN exports published by its upstream stacks.
 
 ## Memory service
 
@@ -165,6 +165,29 @@ Check the `lambda-web-error-type` response header and the serving revision's Clo
 
 If the log says `Unable to read the configured SecureString credentials from SSM Parameter Store`, check the serving revision's `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME` and `INTEGRATION_LLM_API_KEY_PARAMETER_NAME`. Verify both exact paths exist in the same account and Region, contain nonempty `SecureString` values, and the execution role can read and decrypt them. If a parameter is missing, create it at the configured path and retry `GET /health`. A fresh environment reads them on startup. If a path or KMS key in the stack configuration changes, redeploy Integrations.
 
+## OAuth service
+
+Set `OAUTH_ISSUER_URL`, `OAUTH_MCP_RESOURCE_URL`, and `OAUTH_CONSENT_URL`. Issuer and MCP resource must be exact HTTPS origins. The consent URL is the web page that shows the approval screen. `OAUTH_MCP_RESOURCE_URL` may use the planned MCP origin until Task 008 is deployed.
+
+The stack creates the `OAuthData` DynamoDB table with TTL and point-in-time recovery. The public Web Function can invoke the User Service internal endpoint for identity resolution. The internal Web Function has IAM endpoint authentication and read-only table access.
+
+### Deploy OAuth
+
+If the public endpoint URL is not known yet, deploy once with an HTTPS placeholder in `OAUTH_ISSUER_URL`. Copy `OAuthServiceUrl` from the outputs, update `infra/aws/.env`, and deploy again.
+
+```powershell
+pnpm --filter @second-memory/aws build:zip:oauth
+pnpm --filter @second-memory/aws build
+pnpm --filter @second-memory/aws cdk diff SecondMemoryOAuthService --method=template
+pnpm --filter @second-memory/aws cdk deploy SecondMemoryOAuthService
+```
+
+Record `OAuthServiceUrl`, `OAuthServiceRevision`, `OAuthInternalUrl`, `OAuthInternalEndpointArn`, `OAuthInternalRevision`, and `OAuthDataTableName`.
+
+### Verify OAuth
+
+Send `GET /health` to `OAuthServiceUrl` and `OAuthInternalUrl`. The public request returns HTTP 200 and the public `/docs` page is available. An unsigned request to `OAuthInternalUrl` returns HTTP 403; the internal function does not serve `/docs`. [OAuth Service setup](../../services/oauth-service/README.md)
+
 ## Roll back a revision or rotate credentials
 
 Archive each verified ZIP and its CDK inputs. To roll back, set the corresponding artifact path in `infra/aws/.env` to the absolute path of the archived ZIP.
@@ -176,6 +199,7 @@ Archive each verified ZIP and its CDK inputs. To roll back, set the correspondin
 | Ask             | `ASK_ARTIFACT_PATH`             |
 | User            | `USER_ARTIFACT_PATH`            |
 | Integrations    | `INTEGRATIONS_ARTIFACT_PATH`    |
+| OAuth           | `OAUTH_ARTIFACT_PATH`           |
 
 Restore compatible inputs. For a Memory rollback, use a ZIP with the CA that matches the database endpoint and keep the other function pointed at its serving ZIP. For Ask, use a ZIP compatible with the deployed DynamoDB session table. Review the diff for endpoint replacement before deploying, then verify the restored revision serves the same URL and passes its smoke checks.
 

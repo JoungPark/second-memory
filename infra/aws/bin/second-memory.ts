@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { MemoryServiceStack } from '../lib/memory-service-stack';
 import { AskServiceStack } from '../lib/ask-service-stack';
 import { IntegrationsServiceStack } from '../lib/integrations-service-stack';
+import { OAuthServiceStack } from '../lib/oauth-service-stack';
 import { UserServiceStack } from '../lib/user-service-stack';
 
 function required(name: string): string {
@@ -28,6 +29,15 @@ function requiredHttpsUrl(name: string): string {
     throw new Error(`${name} must be an HTTPS URL without credentials, a query, or a fragment`);
   }
   return url.href.replace(/\/$/, '');
+}
+
+function requiredHttpsOrigin(name: string): string {
+  const value = required(name);
+  const url = URL.parse(value);
+  if (!url || url.protocol !== 'https:' || url.origin !== value) {
+    throw new Error(`${name} must be an exact HTTPS origin without a path, query, or fragment`);
+  }
+  return url.origin;
 }
 
 function requiredSsmParameterName(name: string): string {
@@ -75,6 +85,9 @@ if (!/^\d+$/.test(llmTimeoutMs) || !Number.isSafeInteger(Number(llmTimeoutMs)) |
 const calendarSyncPastDays = optionalInteger('CALENDAR_SYNC_PAST_DAYS', '90', 0);
 const calendarSyncFutureDays = optionalInteger('CALENDAR_SYNC_FUTURE_DAYS', '180', 0);
 const calendarSyncBatchLimit = optionalInteger('CALENDAR_SYNC_BATCH_LIMIT', '25', 1);
+const oauthIssuerUrl = requiredHttpsOrigin('OAUTH_ISSUER_URL');
+const oauthMcpResourceUrl = requiredHttpsOrigin('OAUTH_MCP_RESOURCE_URL');
+const oauthConsentUrl = requiredHttpsUrl('OAUTH_CONSENT_URL');
 const googleClientId = required('GOOGLE_OAUTH_CLIENT_ID');
 const googleRedirectUri = requiredHttpsUrl('GOOGLE_OAUTH_REDIRECT_URI');
 if (new URL(googleRedirectUri).pathname !== '/v1/connections/google/callback') {
@@ -115,6 +128,22 @@ const userServiceUrl = user.exportValue(user.internalUrl, {
 const userServiceEndpointArn = user.exportValue(user.internalEndpointArn, {
   name: `${user.stackName}:UserServiceEndpointArn`,
 });
+
+const oauth = new OAuthServiceStack(app, 'SecondMemoryOAuthService', {
+  env,
+  artifactPath: resolve(process.env.OAUTH_ARTIFACT_PATH?.trim() || 'dist/assets/oauth-service.zip'),
+  corsOrigins,
+  issuerUrl: oauthIssuerUrl,
+  mcpResourceUrl: oauthMcpResourceUrl,
+  consentUrl: oauthConsentUrl,
+  userServiceUrl,
+  userServiceEndpointArn,
+  alarmTopicArn,
+});
+oauth.addStackDependency(user);
+oauth.exportValue(oauth.publicUrl, { name: `${oauth.stackName}:OAuthServiceUrl` });
+oauth.exportValue(oauth.internalUrl, { name: `${oauth.stackName}:OAuthInternalUrl` });
+oauth.exportValue(oauth.internalEndpointArn, { name: `${oauth.stackName}:OAuthInternalEndpointArn` });
 
 const defaultMemoryArtifactPath = 'dist/assets/memory-service.zip';
 const memory = new MemoryServiceStack(app, 'SecondMemoryMemoryService', {

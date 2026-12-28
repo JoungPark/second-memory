@@ -16,6 +16,7 @@ This repository is a pnpm + Turborepo monorepo aligned with the V1 architecture 
 | `services/worker-embeddings`    | Optional | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`)                 |
 | `services/ask-service`          | Done     | NestJS RAG/chat orchestration, sessions, injected memory context, and conversation summaries                                 |
 | `services/user-service`         | Done     | Resolves Firebase identity and manages daily credit balances                                                                 |
+| `services/oauth-service`        | Scaffold | NestJS OAuth 2.1 service - health checks, AWS stack, and signed User Service identity client; OAuth endpoints pending        |
 | `services/integrations-service` | Done     | NestJS integrations service - Google connection linking, manual Gmail and Calendar sync, and integration memory capture      |
 | `packages/*`                    | Partial  | Shared types, NestJS auth and credits clients, client SDK, UI hooks                                                          |
 
@@ -28,6 +29,7 @@ apps/
 
 services/
 	user-service/        # Firebase identity resolution
+	oauth-service/       # OAuth 2.1 authorization server (scaffold)
 	memory-service/      # NestJS memory APIs, Prisma schema and migrations
 	ask-service/         # NestJS RAG/chat orchestration
 	integrations-service/ # NestJS integrations service (Google connection linking, Gmail and Calendar sync)
@@ -74,7 +76,7 @@ Start PostgreSQL and [set up DynamoDB Local for User Service](services/user-serv
 # Run from the repository root. Start each dev service in its own terminal.
 docker compose -f infra/docker/docker-compose.yml up -d postgres
 
-# Copy the User, Memory, Ask and Integrations Service .env.example files to .env and configure them.
+# Copy the User, OAuth, Memory, Ask and Integrations Service .env.example files to .env and configure them.
 pnpm install
 pnpm build:packages
 pnpm --filter @second-memory/memory-service db:migrate

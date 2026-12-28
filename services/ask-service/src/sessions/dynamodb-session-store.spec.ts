@@ -14,7 +14,7 @@ describeDynamoDb('DynamoDB session store across instances', () => {
   const config = new ConfigService({ session: { tableName, ttlMs } });
   const clientOptions = {
     endpoint,
-    region: 'us-east-1',
+    region: 'ap-southeast-2',
     credentials: { accessKeyId: 'local', secretAccessKey: 'local' },
     maxAttempts: 1,
   };

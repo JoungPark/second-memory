@@ -156,10 +156,10 @@ Inactive, expired, revoked, or unknown tokens return `{ "active": false }`.
 
 ### 007-1 Scaffold OAuth Service and infrastructure
 
-- [ ] Add `services/oauth-service` with public and internal profiles, configuration, Dockerfile, build zip script, and workspace wiring.
-- [ ] Add the `OAuthData` table, public and internal Web Functions, least-privilege IAM, alarms, stack outputs, and deployment workflow entry.
-- [ ] Add the signed internal identity client for User Service `/internal/v1/auth/resolve`.
-- [ ] Verify build, lint, unit tests, stack synthesis, health endpoints, and rejection of unsigned internal requests.
+- [x] Add `services/oauth-service` with public and internal profiles, configuration, Dockerfile, build zip script, and workspace wiring.
+- [x] Add the `OAuthData` table, public and internal Web Functions, least-privilege IAM, alarms, stack outputs, and deployment workflow entry.
+- [x] Add the signed internal identity client for User Service `/internal/v1/auth/resolve`.
+- [x] Verify build, lint, unit tests, stack synthesis, health endpoints, and rejection of unsigned internal requests.
 
 ### 007-2 Implement OAuth protocol endpoints
 
