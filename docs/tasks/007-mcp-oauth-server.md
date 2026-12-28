@@ -151,3 +151,39 @@ Inactive, expired, revoked, or unknown tokens return `{ "active": false }`.
 - **Rollout:** Deploy OAuth Service and web together. User Service remains unchanged. Confirm the OAuth function can invoke User Service identity resolution and that the internal introspection function rejects unsigned requests.
 - **Rollback:** Remove the web entry points and revoke active grants. The OAuth stack can then be removed without affecting User Service.
 - **Docs:** Update the root, OAuth Service, user service, web, and AWS architecture READMEs. Never log authorization codes, tokens, or client secrets.
+
+## Tasks
+
+### 007-1 Scaffold OAuth Service and infrastructure
+
+- [ ] Add `services/oauth-service` with public and internal profiles, configuration, Dockerfile, build zip script, and workspace wiring.
+- [ ] Add the `OAuthData` table, public and internal Web Functions, least-privilege IAM, alarms, stack outputs, and deployment workflow entry.
+- [ ] Add the signed internal identity client for User Service `/internal/v1/auth/resolve`.
+- [ ] Verify build, lint, unit tests, stack synthesis, health endpoints, and rejection of unsigned internal requests.
+
+### 007-2 Implement OAuth protocol endpoints
+
+- [ ] Add discovery metadata, CIMD validation, DCR fallback, authorization, token, and revocation routes.
+- [ ] Enforce PKCE `S256`, public clients only, exact redirect URIs, the MCP resource allowlist, and supported scopes.
+- [ ] Persist hashed codes and tokens with TTL. Enforce single-use codes, refresh rotation, and grant revocation on refresh reuse.
+- [ ] Verify success and failure cases for registration, authorization, code exchange, refresh, reuse, and revocation.
+
+### 007-3 Add consent, grants, and introspection
+
+- [ ] Add consent details and approve/deny routes. Resolve the Firebase token through User Service and return the client redirect with code or error, `state`, and `iss`.
+- [ ] Add connected-app list and revoke routes.
+- [ ] Add the IAM-only introspection route returning active grant context, resource, scopes, and expiry.
+- [ ] Verify deny, approve, grant isolation, immediate revocation, inactive token states, and unsigned introspection rejection.
+
+### 007-4 Build web consent and Connected apps
+
+- [ ] Add the public consent route with Firebase sign-in, client name, redirect host, scope descriptions, and allow/deny actions.
+- [ ] Add **Settings → Connected apps** with granted scopes and revoke.
+- [ ] Add shared OAuth contracts, web client methods, and OAuth Service URL configuration.
+- [ ] Verify the browser flow, denial, revocation, and unchanged existing login and Settings behavior.
+
+### 007-5 Deploy and verify end to end
+
+- [ ] Deploy OAuth Service and web. Configure issuer, consent, CORS, and User Service internal access.
+- [ ] Run a test client through discovery, registration, consent, token exchange, refresh, revocation, and introspection checks.
+- [ ] Confirm logs contain no codes or tokens and the table TTL is enabled. Update affected READMEs and provide outputs for Task 008.
