@@ -43,7 +43,7 @@ src/oauth/
 - DCR and CIMD clients are public only with `token_endpoint_auth_method: "none"`.
 - PKCE `S256` is mandatory. Redirect URIs must match registered metadata exactly.
 - The configured `OAUTH_MCP_RESOURCE_URL` and the `memories:read` and `memories:write` scopes are the only accepted values.
-- Authorization codes expire after 60 seconds and are consumed once. Authorized clients get 15-minute opaque access tokens and 30-day rotating refresh tokens. Only SHA-256 hashes are stored. Refresh reuse revokes the grant.
+- Authorization codes expire after 60 seconds and are consumed once. Grants are created or updated only when a code is exchanged, in the same transaction as the token pair. Concurrent exchanges share one active grant. Authorized clients get 15-minute opaque access tokens and 30-day rotating refresh tokens. Only SHA-256 hashes are stored. Refresh reuse revokes the grant.
 - The consent page opens at `OAUTH_CONSENT_URL?request_id=<id>`. Approving a pending request is exposed through `OAuthAuthorizationService` for the consent routes.
 
 ## Identity
@@ -52,7 +52,7 @@ src/oauth/
 
 ## Tests
 
-Run `pnpm --filter @second-memory/oauth-service test`. Tests cover health profiles, CORS and Swagger boundaries, Lambda Web address parsing, signed identity requests, CIMD and DCR validation, authorization request failures, PKCE exchange, code reuse and expiry, refresh rotation and reuse revocation, token revocation, and DCR rate limits.
+Run `pnpm --filter @second-memory/oauth-service test`. Tests cover health profiles, CORS and Swagger boundaries, Lambda Web address parsing, signed identity requests, CIMD and DCR validation, authorization request failures, PKCE exchange, code reuse and expiry, grant creation at exchange, abandoned approvals, revoked bound codes, concurrent exchanges, refresh rotation and reuse revocation, token revocation, and DCR rate limits.
 
 ## AWS deployment
 

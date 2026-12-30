@@ -91,6 +91,7 @@ Create a dedicated on-demand `OAuthData` DynamoDB table with point-in-time recov
 | `OAUTHACCESS#<tokenHash>`  | `TOKEN`                | Access token lookup: grant ID, client, resource, scopes, expiry.                                                   |
 | `OAUTHREFRESH#<tokenHash>` | `TOKEN`                | Refresh token lookup: grant ID, rotation state, expiry.                                                            |
 | `USER#<userId>`            | `OAUTHGRANT#<grantId>` | Consent grant: client name, resource, approved scopes, status, timestamps, last used.                              |
+| `USER#<userId>`            | `OAUTHACTIVE#<hash>`   | Pointer to the active grant for a user, client, and resource. Removed on revocation.                               |
 | `OAUTHCLIENT#<clientId>`   | `CLIENT`               | DCR client metadata. CIMD clients are validated from their metadata URL.                                           |
 
 - Every access-token introspection checks that the grant still exists and is active.
@@ -167,6 +168,15 @@ Inactive, expired, revoked, or unknown tokens return `{ "active": false }`.
 - [x] Enforce PKCE `S256`, public clients only, exact redirect URIs, the MCP resource allowlist, and supported scopes.
 - [x] Persist hashed codes and tokens with TTL. Enforce single-use codes, refresh rotation, and grant revocation on refresh reuse.
 - [x] Verify success and failure cases for registration, authorization, code exchange, refresh, reuse, and revocation.
+
+### 007-2-1 Create grants at code exchange
+
+Complete before 007-3.
+
+- [x] Stop creating or updating grants during approval. Store the identity and client details on the authorization code instead.
+- [x] Bind codes to any existing active grant for the user, client, and resource. Create or update the grant only when the code is exchanged, in the same DynamoDB transaction as the token pair.
+- [x] Prevent concurrent code exchanges from creating duplicate active grants.
+- [x] Verify abandoned approvals create no grant, revoked grants reject bound codes, scope changes apply only after exchange, and failed exchanges leave no grant.
 
 ### 007-3 Add consent, grants, and introspection
 

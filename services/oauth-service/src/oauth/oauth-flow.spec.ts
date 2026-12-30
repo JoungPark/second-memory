@@ -15,6 +15,7 @@ import {
   type OAuthRepository,
   type PendingAuthorizationRequest,
   type RefreshTokenRecord,
+  type SaveAuthorizationTokensInput,
 } from './persistence/oauth-repository';
 import { canonicalScopes } from './shared/oauth.constants';
 import { sha256Hex } from './shared/oauth-crypto';
@@ -34,6 +35,7 @@ class InMemoryOAuthRepository implements OAuthRepository {
   readonly pending = new Map<string, PendingAuthorizationRequest>();
   readonly codes = new Map<string, AuthorizationCodeRecord>();
   readonly grants = new Map<string, GrantRecord>();
+  readonly activeGrants = new Map<string, string>();
   readonly accessTokens = new Map<string, AccessTokenRecord>();
   readonly refreshTokens = new Map<string, RefreshTokenRecord>();
   readonly clients = new Map<string, DcrClientRecord>();
@@ -62,42 +64,14 @@ class InMemoryOAuthRepository implements OAuthRepository {
     return this.codes.delete(codeHash);
   }
 
-  async upsertGrant(input: {
-    userId: string;
-    tenantId: string;
-    clientId: string;
-    clientName: string;
-    resource: string;
-    scopes: import('./shared/oauth.constants').OAuthScope[];
-    now: string;
-  }): Promise<GrantRecord> {
-    const existing = [...this.grants.values()].find(
-      (grant) =>
-        grant.status === 'active' &&
-        grant.userId === input.userId &&
-        grant.clientId === input.clientId &&
-        grant.resource === input.resource,
-    );
-    if (existing) {
-      existing.scopes = canonicalScopes([...existing.scopes, ...input.scopes]) ?? input.scopes;
-      existing.clientName = input.clientName;
-      existing.updatedAt = input.now;
-      return existing;
+  async findActiveGrant(userId: string, clientId: string, resource: string): Promise<GrantRecord | undefined> {
+    const grantId = this.activeGrants.get(`${userId}:${clientId}:${resource}`);
+    if (!grantId) return undefined;
+    const grant = this.grants.get(`${userId}:${grantId}`);
+    if (!grant || grant.status !== 'active' || grant.clientId !== clientId || grant.resource !== resource) {
+      return undefined;
     }
-    const record: GrantRecord = {
-      grantId: randomBytes(16).toString('hex'),
-      userId: input.userId,
-      tenantId: input.tenantId,
-      clientId: input.clientId,
-      clientName: input.clientName,
-      resource: input.resource,
-      scopes: input.scopes,
-      status: 'active',
-      createdAt: input.now,
-      updatedAt: input.now,
-    };
-    this.grants.set(`${record.userId}:${record.grantId}`, record);
-    return record;
+    return grant;
   }
 
   async getGrant(userId: string, grantId: string): Promise<GrantRecord | undefined> {
@@ -114,7 +88,76 @@ class InMemoryOAuthRepository implements OAuthRepository {
     grant.status = 'revoked';
     grant.revokedAt = now;
     grant.updatedAt = now;
+    const claimKey = `${userId}:${grant.clientId}:${grant.resource}`;
+    if (this.activeGrants.get(claimKey) === grantId) this.activeGrants.delete(claimKey);
     return true;
+  }
+
+  async saveAuthorizationTokens(input: SaveAuthorizationTokensInput): Promise<boolean> {
+    const { grant: grantInput } = input;
+    const claimKey = `${grantInput.userId}:${grantInput.clientId}:${grantInput.resource}`;
+    let grantId = input.boundGrantId;
+    if (grantId !== undefined) {
+      const grant = this.grants.get(`${grantInput.userId}:${grantId}`);
+      if (
+        !grant ||
+        grant.status !== 'active' ||
+        grant.clientId !== grantInput.clientId ||
+        grant.resource !== grantInput.resource
+      ) {
+        return false;
+      }
+    } else {
+      const claimedGrantId = this.activeGrants.get(claimKey);
+      if (claimedGrantId !== undefined) {
+        const claimed = this.grants.get(`${grantInput.userId}:${claimedGrantId}`);
+        if (
+          claimed &&
+          claimed.status === 'active' &&
+          claimed.clientId === grantInput.clientId &&
+          claimed.resource === grantInput.resource
+        ) {
+          grantId = claimedGrantId;
+        } else {
+          this.activeGrants.delete(claimKey);
+        }
+      }
+      if (grantId === undefined) {
+        if (this.accessTokens.has(input.access.hash) || this.refreshTokens.has(input.refresh.hash)) return false;
+        grantId = randomBytes(16).toString('hex');
+        const record: GrantRecord = {
+          grantId,
+          userId: grantInput.userId,
+          tenantId: grantInput.tenantId,
+          clientId: grantInput.clientId,
+          clientName: grantInput.clientName,
+          resource: grantInput.resource,
+          scopes: grantInput.scopes,
+          status: 'active',
+          createdAt: input.now,
+          updatedAt: input.now,
+          lastUsedAt: input.now,
+        };
+        this.grants.set(`${record.userId}:${record.grantId}`, record);
+        this.activeGrants.set(claimKey, grantId);
+        this.setAuthorizationTokens(input, grantId);
+        return true;
+      }
+    }
+    const existing = this.grants.get(`${grantInput.userId}:${grantId}`);
+    if (!existing || existing.status !== 'active') return false;
+    if (this.accessTokens.has(input.access.hash) || this.refreshTokens.has(input.refresh.hash)) return false;
+    existing.scopes = canonicalScopes([...existing.scopes, ...grantInput.scopes]) ?? grantInput.scopes;
+    existing.clientName = grantInput.clientName;
+    existing.updatedAt = input.now;
+    existing.lastUsedAt = input.now;
+    this.setAuthorizationTokens(input, grantId);
+    return true;
+  }
+
+  private setAuthorizationTokens(input: SaveAuthorizationTokensInput, grantId: string): void {
+    this.accessTokens.set(input.access.hash, { ...input.access.record, grantId });
+    this.refreshTokens.set(input.refresh.hash, { ...input.refresh.record, grantId });
   }
 
   async saveTokenPair(input: {
@@ -677,6 +720,115 @@ describe('OAuth protocol endpoints', () => {
         })
         .expect(400)
         .expect((res) => expect(res.body.error).toBe('invalid_client'));
+    });
+
+    it('creates a grant only when the authorization code is exchanged', async () => {
+      const { code, verifier } = await approveAndGetCode(context);
+      expect(context.repository.grants.size).toBe(0);
+      expect(context.repository.activeGrants.size).toBe(0);
+      const storedCode = context.repository.codes.get(sha256Hex(code));
+      expect(storedCode).toMatchObject({ clientName: 'Example AI' });
+      expect(storedCode?.grantId).toBeUndefined();
+
+      const tokens = await exchangeCode(context, { code, verifier }).expect(200);
+
+      expect(context.repository.grants.size).toBe(1);
+      expect(context.repository.activeGrants.size).toBe(1);
+      const grant = [...context.repository.grants.values()][0];
+      expect(grant).toMatchObject({ status: 'active', scopes: ['memories:read', 'memories:write'] });
+      expect(grant?.lastUsedAt).toBeTruthy();
+      expect(context.repository.accessTokens.get(sha256Hex(tokens.body.access_token as string))?.grantId).toBe(
+        grant?.grantId,
+      );
+      expect(context.repository.refreshTokens.get(sha256Hex(tokens.body.refresh_token as string))?.grantId).toBe(
+        grant?.grantId,
+      );
+    });
+
+    it('leaves no grant when an exchange fails', async () => {
+      const { code, verifier } = await approveAndGetCode(context);
+      await exchangeCode(context, { code, verifier: `${verifier}x` }, 400).expect((response) =>
+        expect(response.body.error).toBe('invalid_grant'),
+      );
+      expect(context.repository.grants.size).toBe(0);
+      expect(context.repository.activeGrants.size).toBe(0);
+      expect(context.repository.accessTokens.size).toBe(0);
+      expect(context.repository.refreshTokens.size).toBe(0);
+    });
+
+    it('applies new scopes to an existing grant only after exchange', async () => {
+      const first = await approveAndGetCode(context, { scope: 'memories:read' });
+      const firstTokens = await exchangeCode(context, { code: first.code, verifier: first.verifier });
+      const existing = [...context.repository.grants.values()][0];
+      expect(existing?.scopes).toEqual(['memories:read']);
+
+      const { code, verifier } = await approveAndGetCode(context, { scope: 'memories:read memories:write' });
+      expect(context.repository.codes.get(sha256Hex(code))?.grantId).toBe(existing?.grantId);
+      expect([...context.repository.grants.values()][0]?.scopes).toEqual(['memories:read']);
+      expect(context.repository.grants.size).toBe(1);
+
+      const secondTokens = await exchangeCode(context, { code, verifier });
+      expect(context.repository.grants.size).toBe(1);
+      expect([...context.repository.grants.values()][0]).toMatchObject({
+        grantId: existing?.grantId,
+        scopes: ['memories:read', 'memories:write'],
+      });
+      expect(context.repository.accessTokens.get(sha256Hex(firstTokens.body.access_token))?.grantId).toBe(
+        existing?.grantId,
+      );
+      expect(context.repository.accessTokens.get(sha256Hex(secondTokens.body.access_token))?.grantId).toBe(
+        existing?.grantId,
+      );
+    });
+
+    it('rejects a code bound to a revoked grant', async () => {
+      const first = await approveAndGetCode(context);
+      await exchangeCode(context, { code: first.code, verifier: first.verifier });
+      const grant = [...context.repository.grants.values()][0];
+      if (!grant) throw new Error('Missing grant');
+
+      const { code, verifier } = await approveAndGetCode(context);
+      expect(context.repository.codes.get(sha256Hex(code))?.grantId).toBe(grant.grantId);
+      await expect(
+        context.repository.revokeGrant(ACCOUNT.userId, grant.grantId, new Date().toISOString()),
+      ).resolves.toBe(true);
+
+      await exchangeCode(context, { code, verifier }, 400).expect((response) =>
+        expect(response.body.error).toBe('invalid_grant'),
+      );
+      expect(context.repository.grants.size).toBe(1);
+      expect(context.repository.grants.get(`${ACCOUNT.userId}:${grant.grantId}`)?.status).toBe('revoked');
+      expect(context.repository.accessTokens.size).toBe(1);
+      expect(context.repository.refreshTokens.size).toBe(1);
+    });
+
+    it('creates one active grant for concurrent exchanges of different codes', async () => {
+      const readCode = await approveAndGetCode(context, { scope: 'memories:read' });
+      const writeCode = await approveAndGetCode(context, { scope: 'memories:write' });
+      expect(context.repository.grants.size).toBe(0);
+
+      const responses = await Promise.all([
+        exchangeCode(context, { code: readCode.code, verifier: readCode.verifier }),
+        exchangeCode(context, { code: writeCode.code, verifier: writeCode.verifier }),
+      ]);
+      expect(responses.map((response) => response.status)).toEqual([200, 200]);
+      expect(context.repository.grants.size).toBe(1);
+      expect(context.repository.activeGrants.size).toBe(1);
+      const grant = [...context.repository.grants.values()][0];
+      expect(grant).toMatchObject({
+        status: 'active',
+        scopes: ['memories:read', 'memories:write'],
+      });
+      for (const response of responses) {
+        expect(context.repository.accessTokens.get(sha256Hex(response.body.access_token as string))?.grantId).toBe(
+          grant?.grantId,
+        );
+        expect(context.repository.refreshTokens.get(sha256Hex(response.body.refresh_token as string))?.grantId).toBe(
+          grant?.grantId,
+        );
+      }
+      expect(context.repository.accessTokens.size).toBe(2);
+      expect(context.repository.refreshTokens.size).toBe(2);
     });
 
     it('allows only one concurrent exchange of the same code', async () => {

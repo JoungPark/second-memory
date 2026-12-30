@@ -10,10 +10,12 @@ import {
   TransactionCanceledException,
   UpdateItemCommand,
   type AttributeValue,
+  type TransactWriteItem,
 } from '@aws-sdk/client-dynamodb';
 import { canonicalScopes } from '../shared/oauth.constants';
 import {
   accessTokenKey,
+  activeGrantKey,
   authorizationCodeKey,
   dcrClientKey,
   dcrRateKey,
@@ -24,6 +26,7 @@ import {
   decodePendingRequest,
   decodeRefreshToken,
   encodeAccessToken,
+  encodeActiveGrant,
   encodeAuthorizationCode,
   encodeDcrClient,
   encodeGrant,
@@ -41,7 +44,7 @@ import type {
   OAuthRepository,
   PendingAuthorizationRequest,
   RefreshTokenRecord,
-  UpsertGrantInput,
+  SaveAuthorizationTokensInput,
 } from './oauth-repository';
 
 type Key = Record<string, AttributeValue>;
@@ -110,60 +113,185 @@ export class DynamoOAuthRepository implements OAuthRepository {
     return (await this.deleteWithOld(authorizationCodeKey(codeHash))) !== undefined;
   }
 
-  async upsertGrant(input: UpsertGrantInput): Promise<GrantRecord> {
-    const existing = (await this.listGrants(input.userId)).find(
-      (grant) => grant.status === 'active' && grant.clientId === input.clientId && grant.resource === input.resource,
-    );
-    if (existing) {
-      const scopes = canonicalScopes([...existing.scopes, ...input.scopes]) ?? input.scopes;
-      try {
-        const result = await this.send<{ Attributes?: Record<string, AttributeValue> }>(
-          new UpdateItemCommand({
-            TableName: this.table,
-            Key: grantKey(input.userId, existing.grantId),
-            ConditionExpression: 'attribute_exists(pk) AND #status = :active',
-            UpdateExpression: 'SET scopes = :scopes, clientName = :clientName, updatedAt = :now',
-            ExpressionAttributeNames: { '#status': 'status' },
-            ExpressionAttributeValues: {
-              ':active': { S: 'active' },
-              ':scopes': { S: scopes.join(' ') },
-              ':clientName': { S: input.clientName },
-              ':now': { S: input.now },
-            },
-            ReturnValues: 'ALL_NEW',
-          }),
-        );
-        if (result.Attributes) return decodeGrant(result.Attributes);
-      } catch (error) {
-        if (!(error instanceof ConditionalCheckFailedException)) throw error;
-      }
+  async findActiveGrant(userId: string, clientId: string, resource: string): Promise<GrantRecord | undefined> {
+    const claim = await this.get(activeGrantKey(userId, clientId, resource));
+    const grantId = claim?.grantId?.S;
+    if (!grantId) return undefined;
+    const grant = await this.getGrant(userId, grantId);
+    if (!grant || grant.status !== 'active' || grant.clientId !== clientId || grant.resource !== resource) {
+      return undefined;
     }
-
-    const record: GrantRecord = {
-      grantId: randomUUID(),
-      userId: input.userId,
-      tenantId: input.tenantId,
-      clientId: input.clientId,
-      clientName: input.clientName,
-      resource: input.resource,
-      scopes: input.scopes,
-      status: 'active',
-      createdAt: input.now,
-      updatedAt: input.now,
-    };
-    await this.send(
-      new PutItemCommand({
-        TableName: this.table,
-        Item: encodeGrant(record),
-        ConditionExpression: 'attribute_not_exists(pk)',
-      }),
-    );
-    return record;
+    return grant;
   }
 
   async getGrant(userId: string, grantId: string): Promise<GrantRecord | undefined> {
     const item = await this.get(grantKey(userId, grantId));
     return item ? decodeGrant(item) : undefined;
+  }
+
+  async saveAuthorizationTokens(input: SaveAuthorizationTokensInput): Promise<boolean> {
+    if (input.boundGrantId) {
+      return this.updateGrantAndSaveTokens(input, input.boundGrantId);
+    }
+    const { grant } = input;
+    const claimKey = activeGrantKey(grant.userId, grant.clientId, grant.resource);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const grantId = randomUUID();
+      const record: GrantRecord = {
+        grantId,
+        userId: grant.userId,
+        tenantId: grant.tenantId,
+        clientId: grant.clientId,
+        clientName: grant.clientName,
+        resource: grant.resource,
+        scopes: grant.scopes,
+        status: 'active',
+        createdAt: input.now,
+        updatedAt: input.now,
+        lastUsedAt: input.now,
+      };
+      try {
+        await this.client.send(
+          new TransactWriteItemsCommand({
+            ClientRequestToken: randomUUID(),
+            TransactItems: [
+              {
+                Put: {
+                  TableName: this.table,
+                  Item: encodeActiveGrant(grant.userId, grant.clientId, grant.resource, grantId),
+                  ConditionExpression: 'attribute_not_exists(pk)',
+                },
+              },
+              {
+                Put: {
+                  TableName: this.table,
+                  Item: encodeGrant(record),
+                  ConditionExpression: 'attribute_not_exists(pk)',
+                },
+              },
+              {
+                Put: {
+                  TableName: this.table,
+                  Item: {
+                    ...accessTokenKey(input.access.hash),
+                    ...encodeAccessToken({ ...input.access.record, grantId }),
+                  },
+                  ConditionExpression: 'attribute_not_exists(pk)',
+                },
+              },
+              {
+                Put: {
+                  TableName: this.table,
+                  Item: {
+                    ...refreshTokenKey(input.refresh.hash),
+                    ...encodeRefreshToken({ ...input.refresh.record, grantId }),
+                  },
+                  ConditionExpression: 'attribute_not_exists(pk)',
+                },
+              },
+            ],
+          }),
+          { abortSignal: AbortSignal.timeout(2_000) },
+        );
+        return true;
+      } catch (error) {
+        if (!(error instanceof TransactionCanceledException)) throw error;
+        const claim = await this.get(claimKey);
+        const existingGrantId = claim?.grantId?.S;
+        if (!existingGrantId) return false;
+        const existing = await this.getGrant(grant.userId, existingGrantId);
+        if (
+          existing &&
+          existing.status === 'active' &&
+          existing.clientId === grant.clientId &&
+          existing.resource === grant.resource
+        ) {
+          return this.updateGrantAndSaveTokens(input, existingGrantId);
+        }
+        try {
+          await this.send(
+            new DeleteItemCommand({
+              TableName: this.table,
+              Key: claimKey,
+              ConditionExpression: 'grantId = :grantId',
+              ExpressionAttributeValues: { ':grantId': { S: existingGrantId } },
+            }),
+          );
+        } catch (deleteError) {
+          if (!(deleteError instanceof ConditionalCheckFailedException)) throw deleteError;
+        }
+      }
+    }
+    return false;
+  }
+
+  private async updateGrantAndSaveTokens(input: SaveAuthorizationTokensInput, grantId: string): Promise<boolean> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const existing = await this.getGrant(input.grant.userId, grantId);
+      if (
+        !existing ||
+        existing.status !== 'active' ||
+        existing.clientId !== input.grant.clientId ||
+        existing.resource !== input.grant.resource
+      ) {
+        return false;
+      }
+      const scopes = canonicalScopes([...existing.scopes, ...input.grant.scopes]) ?? input.grant.scopes;
+      try {
+        await this.client.send(
+          new TransactWriteItemsCommand({
+            ClientRequestToken: randomUUID(),
+            TransactItems: [
+              {
+                Put: {
+                  TableName: this.table,
+                  Item: {
+                    ...accessTokenKey(input.access.hash),
+                    ...encodeAccessToken({ ...input.access.record, grantId }),
+                  },
+                  ConditionExpression: 'attribute_not_exists(pk)',
+                },
+              },
+              {
+                Put: {
+                  TableName: this.table,
+                  Item: {
+                    ...refreshTokenKey(input.refresh.hash),
+                    ...encodeRefreshToken({ ...input.refresh.record, grantId }),
+                  },
+                  ConditionExpression: 'attribute_not_exists(pk)',
+                },
+              },
+              {
+                Update: {
+                  TableName: this.table,
+                  Key: grantKey(input.grant.userId, grantId),
+                  ConditionExpression:
+                    'attribute_exists(pk) AND #status = :active AND scopes = :existingScopes AND clientId = :clientId AND resource = :resource',
+                  UpdateExpression:
+                    'SET scopes = :scopes, clientName = :clientName, updatedAt = :now, lastUsedAt = :now',
+                  ExpressionAttributeNames: { '#status': 'status' },
+                  ExpressionAttributeValues: {
+                    ':active': { S: 'active' },
+                    ':existingScopes': { S: existing.scopes.join(' ') },
+                    ':clientId': { S: input.grant.clientId },
+                    ':resource': { S: input.grant.resource },
+                    ':scopes': { S: scopes.join(' ') },
+                    ':clientName': { S: input.grant.clientName },
+                    ':now': { S: input.now },
+                  },
+                },
+              },
+            ],
+          }),
+          { abortSignal: AbortSignal.timeout(2_000) },
+        );
+        return true;
+      } catch (error) {
+        if (!(error instanceof TransactionCanceledException)) throw error;
+      }
+    }
+    return false;
   }
 
   async listGrants(userId: string): Promise<GrantRecord[]> {
@@ -192,25 +320,51 @@ export class DynamoOAuthRepository implements OAuthRepository {
   }
 
   async revokeGrant(userId: string, grantId: string, now: string): Promise<boolean> {
-    try {
-      await this.send(
-        new UpdateItemCommand({
-          TableName: this.table,
-          Key: grantKey(userId, grantId),
-          ConditionExpression: 'attribute_exists(pk)',
-          UpdateExpression: 'SET #status = :revoked, revokedAt = :now, updatedAt = :now',
-          ExpressionAttributeNames: { '#status': 'status' },
-          ExpressionAttributeValues: {
-            ':revoked': { S: 'revoked' },
-            ':now': { S: now },
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const grant = await this.getGrant(userId, grantId);
+      if (!grant) return false;
+      const claimKey = activeGrantKey(userId, grant.clientId, grant.resource);
+      const claim = await this.get(claimKey);
+      const ownsClaim = claim?.grantId?.S === grantId;
+      const transactItems: TransactWriteItem[] = [
+        {
+          Update: {
+            TableName: this.table,
+            Key: grantKey(userId, grantId),
+            ConditionExpression: 'attribute_exists(pk)',
+            UpdateExpression: 'SET #status = :revoked, revokedAt = :now, updatedAt = :now',
+            ExpressionAttributeNames: { '#status': 'status' },
+            ExpressionAttributeValues: {
+              ':revoked': { S: 'revoked' },
+              ':now': { S: now },
+            },
           },
-        }),
-      );
-      return true;
-    } catch (error) {
-      if (error instanceof ConditionalCheckFailedException) return false;
-      throw error;
+        },
+      ];
+      if (ownsClaim) {
+        transactItems.push({
+          Delete: {
+            TableName: this.table,
+            Key: claimKey,
+            ConditionExpression: 'grantId = :grantId',
+            ExpressionAttributeValues: { ':grantId': { S: grantId } },
+          },
+        });
+      }
+      try {
+        await this.client.send(
+          new TransactWriteItemsCommand({
+            ClientRequestToken: randomUUID(),
+            TransactItems: transactItems,
+          }),
+          { abortSignal: AbortSignal.timeout(2_000) },
+        );
+        return true;
+      } catch (error) {
+        if (!(error instanceof TransactionCanceledException)) throw error;
+      }
     }
+    return false;
   }
 
   async saveTokenPair(input: {

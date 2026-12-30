@@ -6,6 +6,7 @@ import {
   type OAuthGrantType,
   type OAuthScope,
 } from '../shared/oauth.constants';
+import { sha256Base64Url } from '../shared/oauth-crypto';
 import type {
   AccessTokenRecord,
   AuthorizationCodeRecord,
@@ -44,6 +45,15 @@ export const grantKey = (userId: string, grantId: string) => ({
   [PARTITION]: { S: `USER#${userId}` },
   [SORT]: { S: `OAUTHGRANT#${grantId}` },
 });
+
+export const activeGrantKey = (userId: string, clientId: string, resource: string) => ({
+  [PARTITION]: { S: `USER#${userId}` },
+  [SORT]: { S: `OAUTHACTIVE#${sha256Base64Url(`${clientId}\n${resource}`)}` },
+});
+
+export function encodeActiveGrant(userId: string, clientId: string, resource: string, grantId: string): Item {
+  return { ...activeGrantKey(userId, clientId, resource), grantId: { S: grantId } };
+}
 
 export const dcrClientKey = (clientId: string) => ({
   [PARTITION]: { S: `OAUTHCLIENT#${clientId}` },
@@ -88,8 +98,9 @@ export function decodePendingRequest(item: Item): PendingAuthorizationRequest {
 
 export function encodeAuthorizationCode(record: AuthorizationCodeRecord): Item {
   return {
-    grantId: { S: record.grantId },
+    ...(record.grantId === undefined ? {} : { grantId: { S: record.grantId } }),
     clientId: { S: record.clientId },
+    clientName: { S: record.clientName },
     userId: { S: record.userId },
     tenantId: { S: record.tenantId },
     redirectUri: { S: record.redirectUri },
@@ -103,9 +114,11 @@ export function encodeAuthorizationCode(record: AuthorizationCodeRecord): Item {
 }
 
 export function decodeAuthorizationCode(item: Item): AuthorizationCodeRecord {
+  const grantId = optionalString(item, 'grantId');
   return {
-    grantId: requiredString(item, 'grantId'),
+    ...(grantId === undefined ? {} : { grantId }),
     clientId: requiredString(item, 'clientId'),
+    clientName: requiredString(item, 'clientName'),
     userId: requiredString(item, 'userId'),
     tenantId: requiredString(item, 'tenantId'),
     redirectUri: requiredString(item, 'redirectUri'),

@@ -1,5 +1,6 @@
 import {
   accessTokenKey,
+  activeGrantKey,
   authorizationCodeKey,
   decodeAccessToken,
   decodeAuthorizationCode,
@@ -8,6 +9,7 @@ import {
   decodePendingRequest,
   decodeRefreshToken,
   encodeAccessToken,
+  encodeActiveGrant,
   encodeAuthorizationCode,
   encodeDcrClient,
   encodeGrant,
@@ -29,6 +31,7 @@ import type {
 
 const now = '2026-12-29T00:00:00.000Z';
 const expiresAt = '2026-12-29T00:15:00.000Z';
+const grantId = 'grant-id';
 
 const pending: PendingAuthorizationRequest = {
   requestId: 'request-id',
@@ -44,8 +47,9 @@ const pending: PendingAuthorizationRequest = {
 };
 
 const code: AuthorizationCodeRecord = {
-  grantId: 'grant-id',
+  grantId,
   clientId: pending.clientId,
+  clientName: pending.clientName,
   userId: 'user-id',
   tenantId: 'tenant-id',
   redirectUri: pending.redirectUri,
@@ -57,7 +61,7 @@ const code: AuthorizationCodeRecord = {
 };
 
 const access: AccessTokenRecord = {
-  grantId: code.grantId,
+  grantId,
   clientId: code.clientId,
   userId: code.userId,
   tenantId: code.tenantId,
@@ -73,7 +77,7 @@ const refresh: RefreshTokenRecord = {
 };
 
 const grant: GrantRecord = {
-  grantId: code.grantId,
+  grantId,
   userId: code.userId,
   tenantId: code.tenantId,
   clientId: code.clientId,
@@ -125,12 +129,20 @@ describe('OAuth DynamoDB item encoding', () => {
   it('round-trips OAuth records', () => {
     expect(decodePendingRequest(encodePendingRequest(pending))).toEqual(pending);
     expect(decodeAuthorizationCode(encodeAuthorizationCode(code))).toEqual(code);
+    const unboundCode: AuthorizationCodeRecord = { ...code };
+    delete unboundCode.grantId;
+    expect(decodeAuthorizationCode(encodeAuthorizationCode(unboundCode))).toEqual(unboundCode);
     expect(decodeAccessToken(encodeAccessToken(access))).toEqual(access);
     expect(decodeRefreshToken(encodeRefreshToken(refresh))).toEqual(refresh);
     expect(decodeGrant(encodeGrant(grant))).toEqual(grant);
     expect(grantKey(grant.userId, grant.grantId)).toMatchObject({
       pk: { S: `USER#${grant.userId}` },
       sk: { S: `OAUTHGRANT#${grant.grantId}` },
+    });
+    expect(activeGrantKey(grant.userId, grant.clientId, grant.resource).sk.S).toMatch(/^OAUTHACTIVE#/);
+    expect(encodeActiveGrant(grant.userId, grant.clientId, grant.resource, grant.grantId)).toMatchObject({
+      pk: { S: `USER#${grant.userId}` },
+      grantId: { S: grant.grantId },
     });
     expect(decodeDcrClient(encodeDcrClient(dcrClient))).toEqual(dcrClient);
   });

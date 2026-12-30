@@ -16,8 +16,9 @@ export interface PendingAuthorizationRequest {
 }
 
 export interface AuthorizationCodeRecord {
-  grantId: string;
+  grantId?: string;
   clientId: string;
+  clientName: string;
   userId: string;
   tenantId: string;
   redirectUri: string;
@@ -43,13 +44,20 @@ export interface GrantRecord {
   revokedAt?: string;
 }
 
-export interface UpsertGrantInput {
+export interface AuthorizationGrantInput {
   userId: string;
   tenantId: string;
   clientId: string;
   clientName: string;
   resource: string;
   scopes: OAuthScope[];
+}
+
+export interface SaveAuthorizationTokensInput {
+  boundGrantId?: string;
+  grant: AuthorizationGrantInput;
+  access: { hash: string; record: Omit<AccessTokenRecord, 'grantId'> };
+  refresh: { hash: string; record: Omit<RefreshTokenRecord, 'grantId'> };
   now: string;
 }
 
@@ -86,10 +94,11 @@ export interface OAuthRepository {
   putAuthorizationCode(codeHash: string, code: AuthorizationCodeRecord): Promise<void>;
   getAuthorizationCode(codeHash: string): Promise<AuthorizationCodeRecord | undefined>;
   consumeAuthorizationCode(codeHash: string): Promise<boolean>;
-  upsertGrant(input: UpsertGrantInput): Promise<GrantRecord>;
+  findActiveGrant(userId: string, clientId: string, resource: string): Promise<GrantRecord | undefined>;
   getGrant(userId: string, grantId: string): Promise<GrantRecord | undefined>;
   listGrants(userId: string): Promise<GrantRecord[]>;
   revokeGrant(userId: string, grantId: string, now: string): Promise<boolean>;
+  saveAuthorizationTokens(input: SaveAuthorizationTokensInput): Promise<boolean>;
   saveTokenPair(input: {
     access: { hash: string; record: AccessTokenRecord };
     refresh: { hash: string; record: RefreshTokenRecord };

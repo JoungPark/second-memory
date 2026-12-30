@@ -39,6 +39,7 @@ interface LibraryToken {
   accessTokenExpiresAt?: Date;
   refreshToken?: string;
   refreshTokenExpiresAt?: Date;
+  authorizationCode?: string;
   scope?: string[];
   tokenHash?: string;
   grantId?: string;
@@ -92,18 +93,11 @@ export class OAuthLibraryModel {
     if (!code.codeChallenge) {
       throw new OAuth2Server.InvalidGrantError('Invalid grant: authorization code is missing PKCE challenge');
     }
-    const grant = await this.repository.upsertGrant({
-      userId: user.userId,
-      tenantId: user.tenantId,
+    const existing = await this.repository.findActiveGrant(user.userId, client.id, user.resource);
+    await this.repository.putAuthorizationCode(sha256Hex(code.authorizationCode), {
+      ...(existing === undefined ? {} : { grantId: existing.grantId }),
       clientId: client.id,
       clientName: client.name ?? client.id,
-      resource: user.resource,
-      scopes,
-      now: new Date().toISOString(),
-    });
-    await this.repository.putAuthorizationCode(sha256Hex(code.authorizationCode), {
-      grantId: grant.grantId,
-      clientId: client.id,
       userId: user.userId,
       tenantId: user.tenantId,
       redirectUri: code.redirectUri,
@@ -113,7 +107,12 @@ export class OAuthLibraryModel {
       scopes,
       expiresAt: code.expiresAt.toISOString(),
     });
-    return { ...code, scope: scopes, client, user: { ...user, grantId: grant.grantId } };
+    return {
+      ...code,
+      scope: scopes,
+      client,
+      user: { ...user, ...(existing === undefined ? {} : { grantId: existing.grantId }) },
+    };
   }
 
   async getAuthorizationCode(authorizationCode: string): Promise<Record<string, unknown> | undefined> {
@@ -121,8 +120,17 @@ export class OAuthLibraryModel {
     if (!record) return undefined;
     if (Date.parse(record.expiresAt) <= Date.now()) return undefined;
     if (record.resource !== this.settings.mcpResourceUrl) return undefined;
-    const grant = await this.repository.getGrant(record.userId, record.grantId);
-    if (!grant || grant.status !== 'active') return undefined;
+    if (record.grantId !== undefined) {
+      const grant = await this.repository.getGrant(record.userId, record.grantId);
+      if (
+        !grant ||
+        grant.status !== 'active' ||
+        grant.clientId !== record.clientId ||
+        grant.resource !== record.resource
+      ) {
+        return undefined;
+      }
+    }
     return {
       authorizationCode,
       expiresAt: new Date(record.expiresAt),
@@ -130,11 +138,11 @@ export class OAuthLibraryModel {
       scope: record.scopes,
       codeChallenge: record.codeChallenge,
       codeChallengeMethod: record.codeChallengeMethod,
-      client: { id: record.clientId, grants: [...OAUTH_GRANTS] },
+      client: { id: record.clientId, name: record.clientName, grants: [...OAUTH_GRANTS] },
       user: {
         userId: record.userId,
         tenantId: record.tenantId,
-        grantId: record.grantId,
+        ...(record.grantId === undefined ? {} : { grantId: record.grantId }),
         resource: record.resource,
       },
     };
@@ -146,7 +154,7 @@ export class OAuthLibraryModel {
 
   async saveToken(token: LibraryToken, client: LibraryClient, user: LibraryUser): Promise<Record<string, unknown>> {
     const scopes = canonicalScopes(token.scope);
-    if (!scopes || !user.grantId || !user.userId || !user.tenantId || user.resource !== this.settings.mcpResourceUrl) {
+    if (!scopes || !user.userId || !user.tenantId || user.resource !== this.settings.mcpResourceUrl) {
       throw new OAuth2Server.InvalidGrantError('Invalid grant: token context is invalid');
     }
     if (!token.refreshToken) {
@@ -157,35 +165,52 @@ export class OAuthLibraryModel {
       token.accessTokenExpiresAt ?? new Date(now.getTime() + ACCESS_TOKEN_TTL_SECONDS * 1000);
     const refreshTokenExpiresAt =
       token.refreshTokenExpiresAt ?? new Date(now.getTime() + REFRESH_TOKEN_TTL_SECONDS * 1000);
-    const saved = await this.repository.saveTokenPair({
-      access: {
-        hash: sha256Hex(token.accessToken),
-        record: {
-          grantId: user.grantId,
-          clientId: client.id,
+    const accessRecord = {
+      clientId: client.id,
+      userId: user.userId,
+      tenantId: user.tenantId,
+      resource: user.resource,
+      scopes,
+      expiresAt: accessTokenExpiresAt.toISOString(),
+    };
+    const refreshRecord = {
+      ...accessRecord,
+      expiresAt: refreshTokenExpiresAt.toISOString(),
+      status: 'active' as const,
+      createdAt: now.toISOString(),
+    };
+    let saved: boolean;
+    if (token.authorizationCode !== undefined) {
+      saved = await this.repository.saveAuthorizationTokens({
+        ...(user.grantId === undefined ? {} : { boundGrantId: user.grantId }),
+        grant: {
           userId: user.userId,
           tenantId: user.tenantId,
-          resource: user.resource,
-          scopes,
-          expiresAt: accessTokenExpiresAt.toISOString(),
-        },
-      },
-      refresh: {
-        hash: sha256Hex(token.refreshToken),
-        record: {
-          grantId: user.grantId,
           clientId: client.id,
-          userId: user.userId,
-          tenantId: user.tenantId,
+          clientName: client.name ?? client.id,
           resource: user.resource,
           scopes,
-          expiresAt: refreshTokenExpiresAt.toISOString(),
-          status: 'active',
-          createdAt: now.toISOString(),
         },
-      },
-      now: now.toISOString(),
-    });
+        access: { hash: sha256Hex(token.accessToken), record: accessRecord },
+        refresh: { hash: sha256Hex(token.refreshToken), record: refreshRecord },
+        now: now.toISOString(),
+      });
+    } else {
+      if (!user.grantId) {
+        throw new OAuth2Server.InvalidGrantError('Invalid grant: token context is invalid');
+      }
+      saved = await this.repository.saveTokenPair({
+        access: {
+          hash: sha256Hex(token.accessToken),
+          record: { ...accessRecord, grantId: user.grantId },
+        },
+        refresh: {
+          hash: sha256Hex(token.refreshToken),
+          record: { ...refreshRecord, grantId: user.grantId },
+        },
+        now: now.toISOString(),
+      });
+    }
     if (!saved) throw new OAuth2Server.InvalidGrantError('Invalid grant: grant is not active');
     return {
       ...token,
