@@ -1,5 +1,7 @@
-export const OAUTH_SCOPES = ['memories:read', 'memories:write'] as const;
-export type OAuthScope = (typeof OAUTH_SCOPES)[number];
+import { OAUTH_SCOPES, type OAuthScope } from '@second-memory/shared-types';
+
+export { OAUTH_SCOPES };
+export type { OAuthScope };
 
 export const OAUTH_GRANTS = ['authorization_code', 'refresh_token'] as const;
 export const OAUTH_RESPONSE_TYPES = ['code'] as const;

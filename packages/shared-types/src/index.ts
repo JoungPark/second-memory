@@ -5,3 +5,4 @@ export * from './credits';
 export * from './identity';
 export * from './integrations';
 export * from './memory';
+export * from './oauth';

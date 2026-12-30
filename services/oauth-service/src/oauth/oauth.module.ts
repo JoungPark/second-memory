@@ -4,7 +4,10 @@ import { OAuthAuthorizationService } from './authorization/oauth-authorization.s
 import { CIMD_LOADER, HttpsCimdClientLoader } from './clients/cimd-loader';
 import { OAuthClientResolverService } from './clients/oauth-client-resolver.service';
 import { OAuthRegistrationService } from './clients/oauth-registration.service';
+import { OAuthConsentService } from './consent/oauth-consent.service';
 import { OAuthDiscoveryService } from './discovery/oauth-discovery.service';
+import { OAuthGrantsService } from './grants/oauth-grants.service';
+import { OAuthIntrospectionService } from './introspection/oauth-introspection.service';
 import { OAuthLibraryModel } from './library/oauth-library.model';
 import { DynamoOAuthRepository } from './persistence/dynamo-oauth.repository';
 import { OAUTH_REPOSITORY } from './persistence/oauth-repository';
@@ -32,6 +35,9 @@ import { OAuthTokenService } from './tokens/oauth-token.service';
     OAuthDiscoveryService,
     OAuthTokenService,
     OAuthAuthorizationService,
+    OAuthConsentService,
+    OAuthGrantsService,
+    OAuthIntrospectionService,
   ],
   exports: [
     OAuthSettings,
@@ -40,6 +46,9 @@ import { OAuthTokenService } from './tokens/oauth-token.service';
     OAuthDiscoveryService,
     OAuthTokenService,
     OAuthAuthorizationService,
+    OAuthConsentService,
+    OAuthGrantsService,
+    OAuthIntrospectionService,
   ],
 })
 export class OAuthModule {}

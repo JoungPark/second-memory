@@ -2,7 +2,7 @@
 
 OAuth 2.1 authorization server for connecting AI clients to Second Memory. [Task 007](../../docs/tasks/007-mcp-oauth-server.md) tracks the implementation.
 
-The service implements OAuth protocol endpoints, client discovery, DCR fallback, PKCE authorization requests, token exchange, refresh rotation, and token revocation. Consent APIs, connected-app routes, and introspection are added in later subtasks.
+The service implements OAuth protocol endpoints, client discovery, DCR fallback, PKCE authorization requests and consent APIs, token exchange, refresh rotation, token revocation, connected-app management, and internal token introspection.
 
 ## Local development
 
@@ -14,7 +14,7 @@ pnpm --filter @second-memory/oauth-service dev
 
 Local requests use loopback port 3005. `GET /health` returns `{ "status": "ok", "service": "oauth-service" }`. Swagger UI is available at `/docs` in the local and public profiles.
 
-`OAUTH_SERVICE_PROFILE` selects `public`, `internal`, or `local`. Local mode is the default outside AWS Lambda. Lambda defaults to `internal`; the public function sets `public`. The internal profile has no CORS or Swagger UI and does not serve OAuth protocol routes.
+`OAUTH_SERVICE_PROFILE` selects `public`, `internal`, or `local`. Local mode is the default outside AWS Lambda. Lambda defaults to `internal`; the public function sets `public`. The internal profile has no CORS or Swagger UI. It serves health and internal introspection only, while the public profile does not expose introspection.
 
 ## OAuth protocol
 
@@ -24,27 +24,37 @@ The service uses `@node-oauth/oauth2-server` for token grant mechanics and [Dyna
 src/oauth/
   discovery/      # authorization server metadata
   clients/        # CIMD/DCR resolution, registration, redirect URIs
-  authorization/  # authorize requests and future consent/grant routes
+  authorization/  # authorize request validation and pending request creation
+  consent/        # consent details, approve/deny routes, and consent service
+  grants/         # Firebase-authenticated connected-app routes
+  introspection/  # IAM-only internal token introspection
   tokens/         # token exchange, refresh, and revocation
   library/        # @node-oauth/oauth2-server model adapter
   persistence/    # repository interface and DynamoDB storage
   shared/         # settings, contracts, constants, crypto, error responses
 ```
 
-| Route                                         | Behavior                                                                                                      |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `GET /.well-known/oauth-authorization-server` | Discovery metadata for endpoints, scopes, `S256`, public clients, revocation, and CIMD.                       |
-| `GET /oauth/authorize`                        | Validates a public client, exact redirect URI, `response_type=code`, PKCE `S256`, resource, and scopes.       |
-| `POST /oauth/register`                        | Public-client DCR with a 10-per-hour per-address quota stored in DynamoDB. Returns `client_id` and no secret. |
-| `POST /oauth/token`                           | Handles `authorization_code` and `refresh_token` grants with `client_id` and the canonical MCP resource.      |
-| `POST /oauth/revoke`                          | Revokes an access token or the grant behind a refresh token when owned by the presented `client_id`.          |
+| Route                                               | Behavior                                                                                                            |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `GET /.well-known/oauth-authorization-server`       | Discovery metadata for endpoints, scopes, `S256`, public clients, revocation, and CIMD.                             |
+| `GET /oauth/authorize`                              | Validates a public client, exact redirect URI, `response_type=code`, PKCE `S256`, resource, and scopes.             |
+| `POST /oauth/register`                              | Public-client DCR with a 10-per-hour per-address quota stored in DynamoDB. Returns `client_id` and no secret.       |
+| `POST /oauth/token`                                 | Handles `authorization_code` and `refresh_token` grants with `client_id` and the canonical MCP resource.            |
+| `POST /oauth/revoke`                                | Revokes an access token or the grant behind a refresh token when owned by the presented `client_id`.                |
+| `GET /v1/oauth/authorizations/:requestId`           | Firebase-authenticated pending consent details: client name, scopes, resource, redirect URI and host, expiry.       |
+| `POST /v1/oauth/authorizations/:requestId/decision` | Firebase-authenticated `{ approve }`; returns `{ redirectUrl }` with a code or `access_denied`, `state`, and `iss`. |
+| `GET /v1/oauth/grants`                              | Firebase-authenticated list of active connected apps.                                                               |
+| `DELETE /v1/oauth/grants/:grantId`                  | Firebase-authenticated revoke. Returns `204`, or `404` for an unknown or inactive grant owned by the user.          |
+| `POST /internal/v1/oauth/introspect`                | IAM-only internal route accepting `{ token }`. Returns active grant context or `{ active: false }`.                 |
 
 - CIMD client IDs are HTTPS metadata document URLs. The service fetches them with public-address checks, no redirects, a 3-second limit, and a 16 KiB size limit.
 - DCR and CIMD clients are public only with `token_endpoint_auth_method: "none"`.
 - PKCE `S256` is mandatory. Redirect URIs must match registered metadata exactly.
 - The configured `OAUTH_MCP_RESOURCE_URL` and the `memories:read` and `memories:write` scopes are the only accepted values.
 - Authorization codes expire after 60 seconds and are consumed once. Grants are created or updated only when a code is exchanged, in the same transaction as the token pair. Concurrent exchanges share one active grant. Authorized clients get 15-minute opaque access tokens and 30-day rotating refresh tokens. Only SHA-256 hashes are stored. Refresh reuse revokes the grant.
-- The consent page opens at `OAUTH_CONSENT_URL?request_id=<id>`. Approving a pending request is exposed through `OAuthAuthorizationService` for the consent routes.
+- The consent page opens at `OAUTH_CONSENT_URL?request_id=<id>`. Viewing details does not consume the pending request; approving or denying consumes it once. Denial redirects with `access_denied`, `state`, and `iss`.
+- Connected apps list only active grants for the signed-in user. Revocation marks the grant revoked immediately, so introspection and refresh reject its tokens.
+- Introspection looks up the access token by SHA-256 hash, checks its expiry, and verifies its grant is still active. Raw tokens are never stored or logged.
 
 ## Identity
 
@@ -52,7 +62,7 @@ src/oauth/
 
 ## Tests
 
-Run `pnpm --filter @second-memory/oauth-service test`. Tests cover health profiles, CORS and Swagger boundaries, Lambda Web address parsing, signed identity requests, CIMD and DCR validation, authorization request failures, PKCE exchange, code reuse and expiry, grant creation at exchange, abandoned approvals, revoked bound codes, concurrent exchanges, refresh rotation and reuse revocation, token revocation, and DCR rate limits.
+Run `pnpm --filter @second-memory/oauth-service test`. Tests cover health profiles, CORS and Swagger boundaries, Lambda Web address parsing, signed identity requests, CIMD and DCR validation, authorization request failures, PKCE exchange, code reuse and expiry, grant creation at exchange, abandoned approvals, revoked bound codes, concurrent exchanges, consent details, approve and deny flows, connected-app isolation and revocation, introspection token states, refresh rotation and reuse revocation, token revocation, and DCR rate limits.
 
 ## AWS deployment
 

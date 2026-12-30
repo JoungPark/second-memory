@@ -5,7 +5,10 @@ import { HealthController } from './health/health.controller';
 import { IdentityModule } from './identity/identity.module';
 import { OAuthAuthorizationController } from './oauth/authorization/oauth-authorization.controller';
 import { OAuthRegistrationController } from './oauth/clients/oauth-registration.controller';
+import { OAuthConsentController } from './oauth/consent/oauth-consent.controller';
 import { OAuthDiscoveryController } from './oauth/discovery/oauth-discovery.controller';
+import { OAuthGrantsController } from './oauth/grants/oauth-grants.controller';
+import { OAuthIntrospectionController } from './oauth/introspection/oauth-introspection.controller';
 import { OAuthModule } from './oauth/oauth.module';
 import { OAuthTokenController } from './oauth/tokens/oauth-token.controller';
 
@@ -16,12 +19,16 @@ const publicControllers = [
   OAuthAuthorizationController,
   OAuthRegistrationController,
   OAuthTokenController,
+  OAuthConsentController,
+  OAuthGrantsController,
 ];
+
+const internalControllers = [OAuthIntrospectionController];
 
 const controllers: Record<OAuthServiceProfile, Type<unknown>[]> = {
   public: [HealthController, ...publicControllers],
-  internal: [HealthController],
-  local: [HealthController, ...publicControllers],
+  internal: [HealthController, ...internalControllers],
+  local: [HealthController, ...publicControllers, ...internalControllers],
 };
 
 @Module({

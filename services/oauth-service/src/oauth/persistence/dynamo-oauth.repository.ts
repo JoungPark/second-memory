@@ -89,6 +89,11 @@ export class DynamoOAuthRepository implements OAuthRepository {
     await this.send(new PutItemCommand({ TableName: this.table, Item: encodePendingRequest(request) }));
   }
 
+  async getPendingRequest(requestId: string): Promise<PendingAuthorizationRequest | undefined> {
+    const item = await this.get(pendingRequestKey(requestId));
+    return item ? decodePendingRequest(item) : undefined;
+  }
+
   async consumePendingRequest(requestId: string): Promise<PendingAuthorizationRequest | undefined> {
     const item = await this.deleteWithOld(pendingRequestKey(requestId));
     return item ? decodePendingRequest(item) : undefined;

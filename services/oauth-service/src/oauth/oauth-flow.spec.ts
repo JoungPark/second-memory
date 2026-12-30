@@ -1,11 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { INestApplication } from '@nestjs/common';
+import { UnauthorizedException, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { IdentityClientService } from '@second-memory/nest-auth';
 import request from 'supertest';
 import { configureHttp } from '../app-http';
 import { AppModule } from '../app.module';
 import { OAuthAuthorizationService } from './authorization/oauth-authorization.service';
 import { CIMD_LOADER, type CimdLoader } from './clients/cimd-loader';
+import { OAuthConsentService } from './consent/oauth-consent.service';
 import {
   OAUTH_REPOSITORY,
   type AccessTokenRecord,
@@ -30,6 +32,14 @@ const ACCOUNT = {
   userId: '11111111-1111-4111-8111-111111111111',
   tenantId: '22222222-2222-4222-8222-222222222222',
 };
+const OTHER_ACCOUNT = {
+  userId: '33333333-3333-4333-8333-333333333333',
+  tenantId: '44444444-4444-4444-8444-444444444444',
+};
+const ACCOUNT_TOKENS: Record<string, typeof ACCOUNT> = {
+  'firebase-token-a': ACCOUNT,
+  'firebase-token-b': OTHER_ACCOUNT,
+};
 
 class InMemoryOAuthRepository implements OAuthRepository {
   readonly pending = new Map<string, PendingAuthorizationRequest>();
@@ -43,6 +53,10 @@ class InMemoryOAuthRepository implements OAuthRepository {
 
   async putPendingRequest(record: PendingAuthorizationRequest): Promise<void> {
     this.pending.set(record.requestId, record);
+  }
+
+  async getPendingRequest(requestId: string): Promise<PendingAuthorizationRequest | undefined> {
+    return this.pending.get(requestId);
   }
 
   async consumePendingRequest(requestId: string): Promise<PendingAuthorizationRequest | undefined> {
@@ -216,6 +230,7 @@ interface TestContext {
   http: ReturnType<INestApplication['getHttpServer']>;
   repository: InMemoryOAuthRepository;
   authorization: OAuthAuthorizationService;
+  consent: OAuthConsentService;
   loader: jest.Mock;
 }
 
@@ -234,6 +249,17 @@ const cimdMetadata = new Map<string, unknown>([
   ],
 ]);
 
+async function bootInternal(repository: InMemoryOAuthRepository): Promise<INestApplication> {
+  const module = await Test.createTestingModule({ imports: [AppModule.forProfile('internal')] })
+    .overrideProvider(OAUTH_REPOSITORY)
+    .useValue(repository)
+    .compile();
+  const app = module.createNestApplication();
+  configureHttp(app, 'internal', []);
+  await app.init();
+  return app;
+}
+
 async function boot(): Promise<TestContext> {
   const repository = new InMemoryOAuthRepository();
   const loader: jest.Mock = jest.fn(async (clientId: string) => {
@@ -245,6 +271,14 @@ async function boot(): Promise<TestContext> {
     .useValue(repository)
     .overrideProvider(CIMD_LOADER)
     .useValue({ load: loader } satisfies CimdLoader)
+    .overrideProvider(IdentityClientService)
+    .useValue({
+      resolveIdentity: jest.fn(async ({ idToken }: { idToken: string }) => {
+        const account = ACCOUNT_TOKENS[idToken];
+        if (!account) throw new UnauthorizedException('Invalid or expired Firebase ID token');
+        return account;
+      }),
+    })
     .compile();
   const app = module.createNestApplication();
   configureHttp(app, 'public', ['https://app.example.test']);
@@ -254,6 +288,7 @@ async function boot(): Promise<TestContext> {
     http: app.getHttpServer(),
     repository,
     authorization: app.get(OAuthAuthorizationService),
+    consent: app.get(OAuthConsentService),
     loader,
   };
 }
@@ -299,7 +334,7 @@ async function approveAndGetCode(
   overrides: Record<string, string | undefined> = {},
 ): Promise<{ code: string; verifier: string; redirectUri: string }> {
   const { verifier, requestId } = await startAuthorization(context, overrides);
-  const { redirectUrl } = await context.authorization.approvePendingRequest(requestId, ACCOUNT);
+  const { redirectUrl } = await context.consent.approvePendingRequest(requestId, ACCOUNT);
   const url = new URL(redirectUrl);
   expect(url.searchParams.get('state')).toBe(overrides.state ?? 'state-123');
   expect(url.searchParams.get('iss')).toBe(ISSUER);
@@ -601,7 +636,7 @@ describe('OAuth protocol endpoints', () => {
       const pending = context.repository.pending.get(requestId);
       if (!pending) throw new Error('Missing pending request');
       pending.expiresAt = new Date(Date.now() - 1_000).toISOString();
-      await expect(context.authorization.approvePendingRequest(requestId, ACCOUNT)).rejects.toMatchObject({
+      await expect(context.consent.approvePendingRequest(requestId, ACCOUNT)).rejects.toMatchObject({
         error: 'invalid_request',
       });
     });
@@ -1042,9 +1077,263 @@ describe('OAuth protocol endpoints', () => {
         .expect((response) => expect(response.body.error).toBe('invalid_request'));
     });
   });
+
+  describe('consent APIs', () => {
+    it('returns pending details without consuming and approves through the resolved identity', async () => {
+      const { requestId } = await startAuthorization(context, { state: 'approve-state' });
+      const details = await request(context.http)
+        .get(`/v1/oauth/authorizations/${requestId}`)
+        .set('Authorization', 'Bearer firebase-token-a')
+        .expect(200);
+      expect(details.body).toMatchObject({
+        clientName: 'Example AI',
+        scopes: ['memories:read', 'memories:write'],
+        resource: RESOURCE,
+        redirectUri: REDIRECT_URI,
+        redirectHost: 'client.example',
+      });
+      expect(Date.parse(details.body.expiresAt as string)).toBeGreaterThan(Date.now());
+      expect(context.repository.pending.has(requestId)).toBe(true);
+
+      const decision = await request(context.http)
+        .post(`/v1/oauth/authorizations/${requestId}/decision`)
+        .set('Authorization', 'Bearer firebase-token-a')
+        .send({ approve: true })
+        .expect(200);
+      const redirectUrl = new URL(decision.body.redirectUrl as string);
+      expect(redirectUrl.searchParams.get('code')).toBeTruthy();
+      expect(redirectUrl.searchParams.get('state')).toBe('approve-state');
+      expect(redirectUrl.searchParams.get('iss')).toBe(ISSUER);
+      expect(context.repository.pending.has(requestId)).toBe(false);
+      const stored = context.repository.codes.get(sha256Hex(redirectUrl.searchParams.get('code') ?? ''));
+      expect(stored).toMatchObject({ userId: ACCOUNT.userId, tenantId: ACCOUNT.tenantId });
+      expect(context.repository.grants.size).toBe(0);
+    });
+
+    it('denies a pending request and consumes it', async () => {
+      const { requestId } = await startAuthorization(context, { state: 'deny-state' });
+      const decision = await request(context.http)
+        .post(`/v1/oauth/authorizations/${requestId}/decision`)
+        .set('Authorization', 'Bearer firebase-token-a')
+        .send({ approve: false })
+        .expect(200);
+      const redirectUrl = new URL(decision.body.redirectUrl as string);
+      expect(`${redirectUrl.origin}${redirectUrl.pathname}`).toBe(REDIRECT_URI);
+      expect(redirectUrl.searchParams.get('error')).toBe('access_denied');
+      expect(redirectUrl.searchParams.get('state')).toBe('deny-state');
+      expect(redirectUrl.searchParams.get('iss')).toBe(ISSUER);
+      expect(redirectUrl.searchParams.get('code')).toBeNull();
+      expect(context.repository.pending.has(requestId)).toBe(false);
+      expect(context.repository.codes.size).toBe(0);
+      expect(context.repository.grants.size).toBe(0);
+
+      await request(context.http)
+        .post(`/v1/oauth/authorizations/${requestId}/decision`)
+        .set('Authorization', 'Bearer firebase-token-a')
+        .send({ approve: true })
+        .expect(400)
+        .expect((response) => expect(response.body.error).toBe('invalid_request'));
+    });
+
+    it('rejects expired or missing consent requests', async () => {
+      const { requestId } = await startAuthorization(context);
+      const pending = context.repository.pending.get(requestId);
+      if (!pending) throw new Error('Missing pending request');
+      pending.expiresAt = new Date(Date.now() - 1_000).toISOString();
+
+      await request(context.http)
+        .get(`/v1/oauth/authorizations/${requestId}`)
+        .set('Authorization', 'Bearer firebase-token-a')
+        .expect(404)
+        .expect((response) => expect(response.body.error).toBe('invalid_request'));
+      await request(context.http)
+        .post(`/v1/oauth/authorizations/${requestId}/decision`)
+        .set('Authorization', 'Bearer firebase-token-a')
+        .send({ approve: true })
+        .expect(400)
+        .expect((response) => expect(response.body.error).toBe('invalid_request'));
+      await request(context.http)
+        .get('/v1/oauth/authorizations/missing-request')
+        .set('Authorization', 'Bearer firebase-token-a')
+        .expect(404);
+    });
+
+    it('requires a Firebase bearer token and a boolean decision', async () => {
+      const { requestId } = await startAuthorization(context);
+      await request(context.http).get(`/v1/oauth/authorizations/${requestId}`).expect(401);
+      await request(context.http)
+        .get(`/v1/oauth/authorizations/${requestId}`)
+        .set('Authorization', 'Bearer unknown-token')
+        .expect(401);
+      for (const body of [{}, { approve: 'yes' }, { approve: true, extra: true }]) {
+        await request(context.http)
+          .post(`/v1/oauth/authorizations/${requestId}/decision`)
+          .set('Authorization', 'Bearer firebase-token-a')
+          .send(body)
+          .expect(400);
+      }
+      expect(context.repository.pending.has(requestId)).toBe(true);
+    });
+  });
+
+  describe('connected apps', () => {
+    async function issueGrant(token: string): Promise<GrantRecord> {
+      const { requestId, verifier } = await startAuthorization(context);
+      const decision = await request(context.http)
+        .post(`/v1/oauth/authorizations/${requestId}/decision`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ approve: true })
+        .expect(200);
+      const code = new URL(decision.body.redirectUrl as string).searchParams.get('code') ?? '';
+      await exchangeCode(context, { code, verifier }).expect(200);
+      const account = ACCOUNT_TOKENS[token];
+      const grant = [...context.repository.grants.values()].find((item) => item.userId === account.userId);
+      if (!grant) throw new Error('Missing grant');
+      return grant;
+    }
+
+    it('lists only the signed-in user grants and isolates revocations', async () => {
+      const first = await issueGrant('firebase-token-a');
+      const second = await issueGrant('firebase-token-b');
+      expect(first.grantId).not.toBe(second.grantId);
+
+      const firstList = await request(context.http)
+        .get('/v1/oauth/grants')
+        .set('Authorization', 'Bearer firebase-token-a')
+        .expect(200);
+      expect(firstList.body.grants).toHaveLength(1);
+      expect(firstList.body.grants[0]).toMatchObject({
+        grantId: first.grantId,
+        clientId: CIMD_CLIENT_ID,
+        clientName: 'Example AI',
+        scopes: ['memories:read', 'memories:write'],
+        resource: RESOURCE,
+      });
+      expect(typeof firstList.body.grants[0].createdAt).toBe('string');
+
+      await request(context.http)
+        .delete(`/v1/oauth/grants/${first.grantId}`)
+        .set('Authorization', 'Bearer firebase-token-b')
+        .expect(404);
+      expect(context.repository.grants.get(`${ACCOUNT.userId}:${first.grantId}`)?.status).toBe('active');
+
+      await request(context.http)
+        .delete(`/v1/oauth/grants/${first.grantId}`)
+        .set('Authorization', 'Bearer firebase-token-a')
+        .expect(204);
+      expect(context.repository.grants.get(`${ACCOUNT.userId}:${first.grantId}`)?.status).toBe('revoked');
+      expect(context.repository.grants.get(`${OTHER_ACCOUNT.userId}:${second.grantId}`)?.status).toBe('active');
+
+      const afterRevoke = await request(context.http)
+        .get('/v1/oauth/grants')
+        .set('Authorization', 'Bearer firebase-token-a')
+        .expect(200);
+      expect(afterRevoke.body.grants).toEqual([]);
+      await request(context.http)
+        .delete(`/v1/oauth/grants/${first.grantId}`)
+        .set('Authorization', 'Bearer firebase-token-a')
+        .expect(404);
+    });
+
+    it('requires authentication', async () => {
+      await request(context.http).get('/v1/oauth/grants').expect(401);
+      await request(context.http).delete('/v1/oauth/grants/any-grant').expect(401);
+    });
+  });
+
+  describe('token introspection', () => {
+    async function issueTokens(): Promise<{ accessToken: string; grant: GrantRecord }> {
+      const { code, verifier } = await approveAndGetCode(context);
+      const response = await exchangeCode(context, { code, verifier }).expect(200);
+      const grant = [...context.repository.grants.values()][0];
+      if (!grant) throw new Error('Missing grant');
+      return { accessToken: response.body.access_token as string, grant };
+    }
+
+    it('returns active grant context and rejects immediately after revocation', async () => {
+      const { accessToken, grant } = await issueTokens();
+      const internal = await bootInternal(context.repository);
+      try {
+        const server = internal.getHttpServer();
+        const active = await request(server)
+          .post('/internal/v1/oauth/introspect')
+          .send({ token: accessToken })
+          .expect(200);
+        const access = context.repository.accessTokens.get(sha256Hex(accessToken));
+        expect(active.body).toEqual({
+          active: true,
+          userId: ACCOUNT.userId,
+          tenantId: ACCOUNT.tenantId,
+          clientId: CIMD_CLIENT_ID,
+          scopes: ['memories:read', 'memories:write'],
+          resource: RESOURCE,
+          expiresAt: access?.expiresAt,
+        });
+
+        await request(context.http)
+          .delete(`/v1/oauth/grants/${grant.grantId}`)
+          .set('Authorization', 'Bearer firebase-token-a')
+          .expect(204);
+        await request(server)
+          .post('/internal/v1/oauth/introspect')
+          .send({ token: accessToken })
+          .expect(200, { active: false });
+      } finally {
+        await internal.close();
+      }
+    });
+
+    it('returns inactive for unknown, expired, and revoked access tokens', async () => {
+      const { accessToken } = await issueTokens();
+      const internal = await bootInternal(context.repository);
+      try {
+        const server = internal.getHttpServer();
+        await request(server)
+          .post('/internal/v1/oauth/introspect')
+          .send({ token: 'unknown-token' })
+          .expect(200, { active: false });
+
+        const record = context.repository.accessTokens.get(sha256Hex(accessToken));
+        if (!record) throw new Error('Missing access token');
+        record.expiresAt = new Date(Date.now() - 1_000).toISOString();
+        await request(server)
+          .post('/internal/v1/oauth/introspect')
+          .send({ token: accessToken })
+          .expect(200, { active: false });
+
+        const second = await issueTokens();
+        await request(context.http)
+          .post('/oauth/revoke')
+          .type('form')
+          .send({ token: second.accessToken, client_id: CIMD_CLIENT_ID })
+          .expect(200);
+        await request(server)
+          .post('/internal/v1/oauth/introspect')
+          .send({ token: second.accessToken })
+          .expect(200, { active: false });
+      } finally {
+        await internal.close();
+      }
+    });
+
+    it('is not exposed on the public profile and validates the token input', async () => {
+      await request(context.http).post('/internal/v1/oauth/introspect').send({ token: 'test' }).expect(404);
+
+      const internal = await bootInternal(context.repository);
+      try {
+        const server = internal.getHttpServer();
+        for (const body of [{}, { token: '' }, { token: 123 }, { token: 'test', extra: true }]) {
+          await request(server).post('/internal/v1/oauth/introspect').send(body).expect(400);
+        }
+        await request(server).get('/v1/oauth/grants').expect(404);
+      } finally {
+        await internal.close();
+      }
+    });
+  });
 });
 
-describe('OAuth authorization service', () => {
+describe('OAuth consent service', () => {
   it('reports a missing pending request as invalid', async () => {
     process.env = {
       ...previousEnvironment,
@@ -1055,7 +1344,7 @@ describe('OAuth authorization service', () => {
     };
     const context = await boot();
     try {
-      await expect(context.authorization.approvePendingRequest('missing-request', ACCOUNT)).rejects.toBeInstanceOf(
+      await expect(context.consent.approvePendingRequest('missing-request', ACCOUNT)).rejects.toBeInstanceOf(
         OAuthProblem,
       );
     } finally {

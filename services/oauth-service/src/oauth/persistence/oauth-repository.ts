@@ -90,6 +90,7 @@ export interface DcrClientRecord {
 
 export interface OAuthRepository {
   putPendingRequest(request: PendingAuthorizationRequest): Promise<void>;
+  getPendingRequest(requestId: string): Promise<PendingAuthorizationRequest | undefined>;
   consumePendingRequest(requestId: string): Promise<PendingAuthorizationRequest | undefined>;
   putAuthorizationCode(codeHash: string, code: AuthorizationCodeRecord): Promise<void>;
   getAuthorizationCode(codeHash: string): Promise<AuthorizationCodeRecord | undefined>;

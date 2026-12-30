@@ -180,10 +180,10 @@ Complete before 007-3.
 
 ### 007-3 Add consent, grants, and introspection
 
-- [ ] Add consent details and approve/deny routes. Resolve the Firebase token through User Service and return the client redirect with code or error, `state`, and `iss`.
-- [ ] Add connected-app list and revoke routes.
-- [ ] Add the IAM-only introspection route returning active grant context, resource, scopes, and expiry.
-- [ ] Verify deny, approve, grant isolation, immediate revocation, inactive token states, and unsigned introspection rejection.
+- [x] Add consent details and approve/deny routes. Resolve the Firebase token through User Service and return the client redirect with code or error, `state`, and `iss`.
+- [x] Add connected-app list and revoke routes.
+- [x] Add the IAM-only introspection route returning active grant context, resource, scopes, and expiry.
+- [x] Verify deny, approve, grant isolation, immediate revocation, inactive token states, and unsigned introspection rejection.
 
 ### 007-4 Build web consent and Connected apps
 
