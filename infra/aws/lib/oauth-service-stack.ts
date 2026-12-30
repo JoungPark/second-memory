@@ -76,7 +76,14 @@ export class OAuthServiceStack extends Stack {
 
     Grant.addToPrincipal({
       grantee: publicService,
-      actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
+      actions: [
+        'dynamodb:GetItem',
+        'dynamodb:Query',
+        'dynamodb:PutItem',
+        'dynamodb:UpdateItem',
+        'dynamodb:DeleteItem',
+        'dynamodb:TransactWriteItems',
+      ],
       resourceArns: [oauthData.tableArn],
     }).applyBefore(publicService.resourceRevision);
     Grant.addToPrincipal({

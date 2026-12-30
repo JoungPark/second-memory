@@ -1,4 +1,5 @@
 export const DEFAULT_OAUTH_PORT = 3005;
+export const DEFAULT_LOCAL_OAUTH_DATA_TABLE_NAME = 'local-oauth-data';
 export const DEFAULT_LOCAL_USER_SERVICE_URL = 'http://127.0.0.1:3003';
 export const DEFAULT_LOCAL_OAUTH_ISSUER_URL = 'http://127.0.0.1:3005';
 export const DEFAULT_LOCAL_MCP_RESOURCE_URL = 'http://127.0.0.1:3006';
@@ -19,7 +20,8 @@ export default () => {
         .filter(Boolean),
     },
     oauth: {
-      tableName: process.env.OAUTH_DATA_TABLE_NAME?.trim(),
+      tableName:
+        process.env.OAUTH_DATA_TABLE_NAME?.trim() || (lambdaWeb ? undefined : DEFAULT_LOCAL_OAUTH_DATA_TABLE_NAME),
       issuerUrl: process.env.OAUTH_ISSUER_URL?.trim() || (lambdaWeb ? undefined : DEFAULT_LOCAL_OAUTH_ISSUER_URL),
       mcpResourceUrl:
         process.env.OAUTH_MCP_RESOURCE_URL?.trim() || (lambdaWeb ? undefined : DEFAULT_LOCAL_MCP_RESOURCE_URL),

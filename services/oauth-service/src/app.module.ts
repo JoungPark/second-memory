@@ -3,13 +3,25 @@ import { ConfigModule } from '@nestjs/config';
 import configuration from './config/configuration';
 import { HealthController } from './health/health.controller';
 import { IdentityModule } from './identity/identity.module';
+import { OAuthAuthorizationController } from './oauth/authorization/oauth-authorization.controller';
+import { OAuthRegistrationController } from './oauth/clients/oauth-registration.controller';
+import { OAuthDiscoveryController } from './oauth/discovery/oauth-discovery.controller';
+import { OAuthModule } from './oauth/oauth.module';
+import { OAuthTokenController } from './oauth/tokens/oauth-token.controller';
 
 export type OAuthServiceProfile = 'local' | 'public' | 'internal';
 
+const publicControllers = [
+  OAuthDiscoveryController,
+  OAuthAuthorizationController,
+  OAuthRegistrationController,
+  OAuthTokenController,
+];
+
 const controllers: Record<OAuthServiceProfile, Type<unknown>[]> = {
-  public: [HealthController],
+  public: [HealthController, ...publicControllers],
   internal: [HealthController],
-  local: [HealthController],
+  local: [HealthController, ...publicControllers],
 };
 
 @Module({
@@ -19,6 +31,7 @@ const controllers: Record<OAuthServiceProfile, Type<unknown>[]> = {
       load: [configuration],
     }),
     IdentityModule,
+    OAuthModule,
   ],
 })
 export class AppModule {

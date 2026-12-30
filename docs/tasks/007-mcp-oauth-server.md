@@ -163,10 +163,10 @@ Inactive, expired, revoked, or unknown tokens return `{ "active": false }`.
 
 ### 007-2 Implement OAuth protocol endpoints
 
-- [ ] Add discovery metadata, CIMD validation, DCR fallback, authorization, token, and revocation routes.
-- [ ] Enforce PKCE `S256`, public clients only, exact redirect URIs, the MCP resource allowlist, and supported scopes.
-- [ ] Persist hashed codes and tokens with TTL. Enforce single-use codes, refresh rotation, and grant revocation on refresh reuse.
-- [ ] Verify success and failure cases for registration, authorization, code exchange, refresh, reuse, and revocation.
+- [x] Add discovery metadata, CIMD validation, DCR fallback, authorization, token, and revocation routes.
+- [x] Enforce PKCE `S256`, public clients only, exact redirect URIs, the MCP resource allowlist, and supported scopes.
+- [x] Persist hashed codes and tokens with TTL. Enforce single-use codes, refresh rotation, and grant revocation on refresh reuse.
+- [x] Verify success and failure cases for registration, authorization, code exchange, refresh, reuse, and revocation.
 
 ### 007-3 Add consent, grants, and introspection
 

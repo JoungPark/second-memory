@@ -2,7 +2,7 @@
 
 OAuth 2.1 authorization server for connecting AI clients to Second Memory. [Task 007](../../docs/tasks/007-mcp-oauth-server.md) tracks the implementation.
 
-The current scaffold provides health checks, public and internal profiles, an AWS stack, and the signed internal identity client for User Service. OAuth endpoints and consent APIs are added in later subtasks.
+The service implements OAuth protocol endpoints, client discovery, DCR fallback, PKCE authorization requests, token exchange, refresh rotation, and token revocation. Consent APIs, connected-app routes, and introspection are added in later subtasks.
 
 ## Local development
 
@@ -14,7 +14,37 @@ pnpm --filter @second-memory/oauth-service dev
 
 Local requests use loopback port 3005. `GET /health` returns `{ "status": "ok", "service": "oauth-service" }`. Swagger UI is available at `/docs` in the local and public profiles.
 
-`OAUTH_SERVICE_PROFILE` selects `public`, `internal`, or `local`. Local mode is the default outside AWS Lambda. Lambda defaults to `internal`; the public function sets `public`. The internal profile has no CORS or Swagger UI.
+`OAUTH_SERVICE_PROFILE` selects `public`, `internal`, or `local`. Local mode is the default outside AWS Lambda. Lambda defaults to `internal`; the public function sets `public`. The internal profile has no CORS or Swagger UI and does not serve OAuth protocol routes.
+
+## OAuth protocol
+
+The service uses `@node-oauth/oauth2-server` for token grant mechanics and [DynamoDB](src/oauth/persistence/dynamo-oauth.repository.ts) for persisted OAuth state. Each HTTP-facing feature service has one controller. Client resolution is exposed through the `OAuthClientResolver` port, while registration has its own service.
+
+```text
+src/oauth/
+  discovery/      # authorization server metadata
+  clients/        # CIMD/DCR resolution, registration, redirect URIs
+  authorization/  # authorize requests and future consent/grant routes
+  tokens/         # token exchange, refresh, and revocation
+  library/        # @node-oauth/oauth2-server model adapter
+  persistence/    # repository interface and DynamoDB storage
+  shared/         # settings, contracts, constants, crypto, error responses
+```
+
+| Route                                         | Behavior                                                                                                      |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `GET /.well-known/oauth-authorization-server` | Discovery metadata for endpoints, scopes, `S256`, public clients, revocation, and CIMD.                       |
+| `GET /oauth/authorize`                        | Validates a public client, exact redirect URI, `response_type=code`, PKCE `S256`, resource, and scopes.       |
+| `POST /oauth/register`                        | Public-client DCR with a 10-per-hour per-address quota stored in DynamoDB. Returns `client_id` and no secret. |
+| `POST /oauth/token`                           | Handles `authorization_code` and `refresh_token` grants with `client_id` and the canonical MCP resource.      |
+| `POST /oauth/revoke`                          | Revokes an access token or the grant behind a refresh token when owned by the presented `client_id`.          |
+
+- CIMD client IDs are HTTPS metadata document URLs. The service fetches them with public-address checks, no redirects, a 3-second limit, and a 16 KiB size limit.
+- DCR and CIMD clients are public only with `token_endpoint_auth_method: "none"`.
+- PKCE `S256` is mandatory. Redirect URIs must match registered metadata exactly.
+- The configured `OAUTH_MCP_RESOURCE_URL` and the `memories:read` and `memories:write` scopes are the only accepted values.
+- Authorization codes expire after 60 seconds and are consumed once. Authorized clients get 15-minute opaque access tokens and 30-day rotating refresh tokens. Only SHA-256 hashes are stored. Refresh reuse revokes the grant.
+- The consent page opens at `OAUTH_CONSENT_URL?request_id=<id>`. Approving a pending request is exposed through `OAuthAuthorizationService` for the consent routes.
 
 ## Identity
 
@@ -22,7 +52,7 @@ Local requests use loopback port 3005. `GET /health` returns `{ "status": "ok", 
 
 ## Tests
 
-Run `pnpm --filter @second-memory/oauth-service test`. Tests cover health profiles, CORS and Swagger boundaries, Lambda Web address parsing, signed identity requests, and identity error mapping.
+Run `pnpm --filter @second-memory/oauth-service test`. Tests cover health profiles, CORS and Swagger boundaries, Lambda Web address parsing, signed identity requests, CIMD and DCR validation, authorization request failures, PKCE exchange, code reuse and expiry, refresh rotation and reuse revocation, token revocation, and DCR rate limits.
 
 ## AWS deployment
 
@@ -34,6 +64,6 @@ Build the Arm64 ZIP with `pnpm --filter @second-memory/aws build:zip:oauth`. The
 
 Stack outputs: `OAuthServiceUrl`, `OAuthServiceRevision`, `OAuthInternalUrl`, `OAuthInternalEndpointArn`, `OAuthInternalRevision`, and `OAuthDataTableName`.
 
-Set `OAUTH_ISSUER_URL`, `OAUTH_MCP_RESOURCE_URL`, and `OAUTH_CONSENT_URL` in `infra/aws/.env` before synthesis. `OAUTH_ISSUER_URL` and `OAUTH_MCP_RESOURCE_URL` must be exact HTTPS origins. If the public endpoint URL is not known yet, deploy with an HTTPS placeholder, copy `OAuthServiceUrl` from the outputs, update `OAUTH_ISSUER_URL`, and deploy again.
+Set `OAUTH_ISSUER_URL`, `OAUTH_MCP_RESOURCE_URL`, and `OAUTH_CONSENT_URL` in `infra/aws/.env` before synthesis. `OAUTH_ISSUER_URL` and `OAUTH_MCP_RESOURCE_URL` must be exact HTTPS origins. If the public endpoint URL is not known yet, deploy with an HTTPS placeholder, copy `OAuthServiceUrl` from the outputs, update `OAUTH_ISSUER_URL`, and deploy again. `OAUTH_DATA_TABLE_NAME` is set by the stack.
 
-Verify `GET /health` returns HTTP 200 on the public URL. Send an unsigned request to `OAuthInternalUrl/health` and confirm it returns HTTP 403. Verify the public function can invoke the configured User Service internal endpoint.
+Verify `GET /health` returns HTTP 200 on the public URL. Verify `GET /.well-known/oauth-authorization-server` returns the configured issuer and endpoints. Send an unsigned request to `OAuthInternalUrl/health` and confirm it returns HTTP 403. Verify the public function can invoke the configured User Service internal endpoint.
