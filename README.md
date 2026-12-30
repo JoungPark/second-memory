@@ -8,17 +8,17 @@ This repository is a pnpm + Turborepo monorepo aligned with the V1 architecture 
 
 ### Implemented
 
-| Workspace                       | Status   | Description                                                                                                                           |
-| ------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`                      | Done     | Next.js web client - auth, Self-Talk capture with post-save Related Memories, Ask handoff/chat, Search, Recent, Integrations          |
-| `apps/mobile`                   | Done     | Expo mobile client — same flows as web                                                                                                |
-| `services/memory-service`       | Done     | NestJS memory API — capture, list, public/internal search (keyword fallback), related context, outbox → BullMQ                        |
-| `services/worker-embeddings`    | Optional | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`)                          |
-| `services/ask-service`          | Done     | NestJS RAG/chat orchestration, sessions, injected memory context, and conversation summaries                                          |
-| `services/user-service`         | Done     | Resolves Firebase identity and manages daily credit balances                                                                          |
-| `services/oauth-service`        | Partial  | NestJS OAuth 2.1 service - discovery, DCR/CIMD, PKCE authorization, token rotation, and revocation; consent and introspection pending |
-| `services/integrations-service` | Done     | NestJS integrations service - Google connection linking, manual Gmail and Calendar sync, and integration memory capture               |
-| `packages/*`                    | Partial  | Shared types, NestJS auth and credits clients, client SDK, UI hooks                                                                   |
+| Workspace                       | Status   | Description                                                                                                                                                 |
+| ------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`                      | Done     | Next.js web client - auth, Self-Talk capture with post-save Related Memories, Ask handoff/chat, Search, Recent, Integrations, OAuth consent, Connected apps |
+| `apps/mobile`                   | Done     | Expo mobile client — same flows as web                                                                                                                      |
+| `services/memory-service`       | Done     | NestJS memory API — capture, list, public/internal search (keyword fallback), related context, outbox → BullMQ                                              |
+| `services/worker-embeddings`    | Optional | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`)                                                |
+| `services/ask-service`          | Done     | NestJS RAG/chat orchestration, sessions, injected memory context, and conversation summaries                                                                |
+| `services/user-service`         | Done     | Resolves Firebase identity and manages daily credit balances                                                                                                |
+| `services/oauth-service`        | Partial  | NestJS OAuth 2.1 service - discovery, DCR/CIMD, PKCE, consent, token rotation, revocation, and introspection; deployment pending                            |
+| `services/integrations-service` | Done     | NestJS integrations service - Google connection linking, manual Gmail and Calendar sync, and integration memory capture                                     |
+| `packages/*`                    | Partial  | Shared types, NestJS auth and credits clients, client SDK, UI hooks                                                                                         |
 
 ## Repository Layout
 
@@ -96,7 +96,7 @@ Or run everything in parallel from the repo root (TypeScript apps only):
 pnpm dev
 ```
 
-The Settings screen in the web and mobile apps shows Note and Ask credits from User Service. Configure the app URLs in their environment files for a shared or deployed backend. [Web setup](apps/web/README.md) · [Mobile setup](apps/mobile/README.md)
+The Settings screen in the web and mobile apps shows Note and Ask credits from User Service. Web Settings also includes Connected apps and the `/oauth/consent` route used by AI clients. Configure the app URLs in their environment files for a shared or deployed backend. [Web setup](apps/web/README.md) · [Mobile setup](apps/mobile/README.md)
 
 ## Self-Talk, Ask, Search, and Recent
 

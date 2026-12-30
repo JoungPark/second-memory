@@ -1,7 +1,7 @@
 import { readInsufficientCredits } from './credits-response.js';
 import type { GetIdToken } from './types.js';
 
-export type ApiServiceLabel = 'Memory API' | 'Ask API' | 'User API' | 'Integrations API';
+export type ApiServiceLabel = 'Memory API' | 'Ask API' | 'User API' | 'Integrations API' | 'OAuth API';
 
 export interface AuthenticatedRequestOptions {
   mapError?: (status: number, statusText: string, body: string) => Error | undefined;

@@ -1,15 +1,21 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
-import { AskApiProvider, IntegrationsApiProvider, MemoryApiProvider } from '@second-memory/ui';
+import { AskApiProvider, IntegrationsApiProvider, MemoryApiProvider, OAuthApiProvider } from '@second-memory/ui';
 
 import { AuthProvider } from '@/components/auth/AuthProvider';
-import { getIntegrationsApiBaseUrl, getMemoryApiBaseUrl, getAskApiBaseUrl } from '@/lib/api/base-url';
+import {
+  getAskApiBaseUrl,
+  getIntegrationsApiBaseUrl,
+  getMemoryApiBaseUrl,
+  getOAuthApiBaseUrl,
+} from '@/lib/api/base-url';
 
 import './globals.css';
 
 const memoryApiBaseUrl = getMemoryApiBaseUrl();
 const askApiBaseUrl = getAskApiBaseUrl();
 const integrationsApiBaseUrl = getIntegrationsApiBaseUrl();
+const oauthApiBaseUrl = getOAuthApiBaseUrl();
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -33,7 +39,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <AuthProvider>
           <MemoryApiProvider baseUrl={memoryApiBaseUrl}>
             <AskApiProvider baseUrl={askApiBaseUrl}>
-              <IntegrationsApiProvider baseUrl={integrationsApiBaseUrl}>{children}</IntegrationsApiProvider>
+              <IntegrationsApiProvider baseUrl={integrationsApiBaseUrl}>
+                <OAuthApiProvider baseUrl={oauthApiBaseUrl}>{children}</OAuthApiProvider>
+              </IntegrationsApiProvider>
             </AskApiProvider>
           </MemoryApiProvider>
         </AuthProvider>

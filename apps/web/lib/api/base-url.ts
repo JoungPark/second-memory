@@ -13,3 +13,7 @@ export function getUserApiBaseUrl(): string {
 export function getIntegrationsApiBaseUrl(): string {
   return process.env.NEXT_PUBLIC_INTEGRATIONS_API_URL?.trim() || 'http://localhost:3004';
 }
+
+export function getOAuthApiBaseUrl(): string {
+  return process.env.NEXT_PUBLIC_OAUTH_API_URL?.trim() || 'http://localhost:3005';
+}

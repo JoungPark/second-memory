@@ -4,6 +4,7 @@ This is a [Next.js](https://nextjs.org) client for Second Memory.
 
 - Signed-in screens live under `app/(authenticated)` and share one authenticated layout with the auth gate, credit provider, header, and session providers.
 - Each screen has its own URL: `/` (Self-talk), `/ask` (Ask), `/search` (Search), `/recent` (Recent), `/settings` (Settings), and `/integrations` (Integrations).
+- `/oauth/consent` is a public route outside `app/(authenticated)` that handles its own Firebase sign-in before showing an app authorization request.
 - The main tabs use Next.js links and appear on Self-talk, Ask, Search, and Recent screens. Settings and Integrations do not show the main tabs. The tab matching the current URL is marked with `aria-current="page"` and active styling.
 - Browser Back and Forward move between screens without a full page load. Reloading any signed-in route opens that screen directly.
 - Opening a signed-in route while signed out shows the sign-in screen at the same URL. After sign-in, the requested screen opens.
@@ -36,6 +37,12 @@ Shared hooks and providers live in `@second-memory/ui`; run their tests with `pn
 - The OAuth callback returns to `/integrations?result=<result>&integration=<gmail|calendar>`. The app shows a Gmail- or Calendar-specific success or error notice and removes both query parameters from the URL.
 - Set `NEXT_PUBLIC_INTEGRATIONS_API_URL` to the public integrations endpoint. The local default is `http://localhost:3004`. Configure the integrations service and Google OAuth values as described in [Integrations Service](../../services/integrations-service/README.md).
 
+## Connected apps and OAuth consent
+
+- **Settings → Connected apps** lists active AI client grants with the client name, granted scopes, connection date, and **Revoke**. Revoking a grant invalidates its access and refresh tokens immediately.
+- `/oauth/consent?request_id=<id>` shows the client name, redirect host, and scope descriptions. Signed-out visitors sign in with Google before the request loads. **Allow** or **Deny** returns the browser to the AI client. Missing, invalid, or expired requests show an unavailable message with a retry option.
+- Set `NEXT_PUBLIC_OAUTH_API_URL` to the public OAuth Service endpoint. The local default is `http://localhost:3005`. Set the OAuth Service `OAUTH_CONSENT_URL` to `https://localhost:3000/oauth/consent` locally or the deployed `/oauth/consent` URL in production, and include the web origin in `CORS_ORIGINS`. See [OAuth Service](../../services/oauth-service/README.md).
+
 ## Getting Started
 
 Start the development server from the repository root or from `apps/web`:
@@ -50,7 +57,7 @@ The dev script runs `next dev --experimental-https`. Open [https://localhost:300
 
 Copy `.env.example` to `.env.local` and configure Firebase and the backend URLs. `NEXT_PUBLIC_USER_API_URL` serves the daily Note and Ask balances and defaults to `http://localhost:3003`. For a deployed build, set it to the `PublicUserServiceUrl` stack output and include the deployed web origin in User Service's `CORS_ORIGINS`. When testing against deployed AWS services from localhost, allow `https://localhost:3000` in `CORS_ORIGINS`. [User Service setup](../../services/user-service/README.md)
 
-The Settings screen shows both credit balances and the next reset in your local time. You can retry an action directly after credits become available.
+The Settings screen shows both credit balances and the next reset in your local time, plus Connected apps for AI clients. You can retry an action directly after credits become available.
 
 You can start editing the home page by modifying `app/(authenticated)/page.tsx`. The page auto-updates as you edit the file.
 

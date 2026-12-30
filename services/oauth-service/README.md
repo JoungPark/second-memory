@@ -52,7 +52,7 @@ src/oauth/
 - PKCE `S256` is mandatory. Redirect URIs must match registered metadata exactly.
 - The configured `OAUTH_MCP_RESOURCE_URL` and the `memories:read` and `memories:write` scopes are the only accepted values.
 - Authorization codes expire after 60 seconds and are consumed once. Grants are created or updated only when a code is exchanged, in the same transaction as the token pair. Concurrent exchanges share one active grant. Authorized clients get 15-minute opaque access tokens and 30-day rotating refresh tokens. Only SHA-256 hashes are stored. Refresh reuse revokes the grant.
-- The consent page opens at `OAUTH_CONSENT_URL?request_id=<id>`. Viewing details does not consume the pending request; approving or denying consumes it once. Denial redirects with `access_denied`, `state`, and `iss`.
+- The consent page opens at `OAUTH_CONSENT_URL?request_id=<id>` (the web app serves it at `/oauth/consent`). Viewing details does not consume the pending request; approving or denying consumes it once. Denial redirects with `access_denied`, `state`, and `iss`.
 - Connected apps list only active grants for the signed-in user. Revocation marks the grant revoked immediately, so introspection and refresh reject its tokens.
 - Introspection looks up the access token by SHA-256 hash, checks its expiry, and verifies its grant is still active. Raw tokens are never stored or logged.
 

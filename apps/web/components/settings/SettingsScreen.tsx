@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useAuth } from '@second-memory/ui';
 
 import { CreditBalances } from '@/components/CreditBalances';
+import { ConnectedApps } from '@/components/settings/ConnectedApps';
 import { SettingsSection } from '@/components/settings/SettingsSection';
 
 export function SettingsScreen() {
@@ -31,6 +32,9 @@ export function SettingsScreen() {
         </SettingsSection>
         <SettingsSection title="Credits">
           <CreditBalances />
+        </SettingsSection>
+        <SettingsSection title="Connected apps">
+          <ConnectedApps />
         </SettingsSection>
       </div>
     </div>

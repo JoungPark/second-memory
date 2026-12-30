@@ -187,10 +187,10 @@ Complete before 007-3.
 
 ### 007-4 Build web consent and Connected apps
 
-- [ ] Add the public consent route with Firebase sign-in, client name, redirect host, scope descriptions, and allow/deny actions.
-- [ ] Add **Settings → Connected apps** with granted scopes and revoke.
-- [ ] Add shared OAuth contracts, web client methods, and OAuth Service URL configuration.
-- [ ] Verify the browser flow, denial, revocation, and unchanged existing login and Settings behavior.
+- [x] Add the public consent route with Firebase sign-in, client name, redirect host, scope descriptions, and allow/deny actions.
+- [x] Add **Settings → Connected apps** with granted scopes and revoke.
+- [x] Add shared OAuth contracts, web client methods, and OAuth Service URL configuration.
+- [x] Verify the browser flow, denial, revocation, and unchanged existing login and Settings behavior.
 
 ### 007-5 Deploy and verify end to end
 

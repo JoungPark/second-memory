@@ -11,6 +11,7 @@ export {
   type IntegrationsApiClientOptions,
 } from './integrations-api-client.js';
 export { MemoryApiClient, type MemoryApiClientOptions } from './memory-api-client.js';
+export { OAuthApiClient, OAuthConsentRequestUnavailableError, type OAuthApiClientOptions } from './oauth-api-client.js';
 export { checkMemoryServiceHealth } from './memory-health.js';
 export type { GetIdToken, HealthCheckResult } from './types.js';
 export { UserApiClient, type UserApiClientOptions } from './user-api-client.js';
@@ -20,6 +21,17 @@ export {
   GMAIL_READONLY_SCOPE,
   GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
   GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
+} from '@second-memory/shared-types';
+
+export { OAUTH_SCOPES } from '@second-memory/shared-types';
+
+export type {
+  OAuthConsentDecisionRequest,
+  OAuthConsentDecisionResponse,
+  OAuthConsentDetails,
+  OAuthGrantListResponse,
+  OAuthGrantSummary,
+  OAuthScope,
 } from '@second-memory/shared-types';
 
 export type {
