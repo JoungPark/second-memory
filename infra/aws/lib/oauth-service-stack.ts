@@ -36,7 +36,7 @@ export class OAuthServiceStack extends Stack {
     const sharedEnvironment = {
       OAUTH_DATA_TABLE_NAME: oauthData.tableName,
       OAUTH_ISSUER_URL: props.issuerUrl,
-      OAUTH_MCP_RESOURCE_URL: props.mcpResourceUrl,
+      MCP_RESOURCE_URL: props.mcpResourceUrl,
       OAUTH_CONSENT_URL: props.consentUrl,
       USER_SERVICE_URL: props.userServiceUrl,
     };

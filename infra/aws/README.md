@@ -167,7 +167,7 @@ If the log says `Unable to read the configured SecureString credentials from SSM
 
 ## OAuth service
 
-Set `OAUTH_ISSUER_URL`, `OAUTH_MCP_RESOURCE_URL`, and `OAUTH_CONSENT_URL`. Issuer and MCP resource must be exact HTTPS origins. The consent URL is the web page that shows the approval screen. `OAUTH_MCP_RESOURCE_URL` may use the planned MCP origin until Task 008 is deployed.
+Set `OAUTH_ISSUER_URL`, `MCP_RESOURCE_URL`, and `OAUTH_CONSENT_URL`. The issuer must be an exact HTTPS origin. `MCP_RESOURCE_URL` must be the exact HTTPS URI of the MCP endpoint, ending in `/mcp` with no trailing slash, query, or fragment. The consent URL is the web page that shows the approval screen. `MCP_RESOURCE_URL` uses the planned MCP endpoint until Task 008 is deployed.
 
 The stack creates the `OAuthData` DynamoDB table with TTL and point-in-time recovery. The public Web Function can invoke the User Service internal endpoint for identity resolution. The internal Web Function has IAM endpoint authentication and read-only table access.
 

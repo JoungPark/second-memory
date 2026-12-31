@@ -56,7 +56,7 @@ src/oauth/
 - CIMD client IDs are HTTPS metadata document URLs. The service fetches them with public-address checks, no redirects, a 3-second limit, and a 16 KiB size limit.
 - DCR and CIMD clients are public only with `token_endpoint_auth_method: "none"`.
 - PKCE `S256` is mandatory. Redirect URIs must match registered metadata exactly.
-- The configured `OAUTH_MCP_RESOURCE_URL` and the `memories:read` and `memories:write` scopes are the only accepted values.
+- The configured `MCP_RESOURCE_URL` and the `memories:read` and `memories:write` scopes are the only accepted values. The resource must be the exact `/mcp` endpoint URI, including its path.
 - Authorization codes expire after 60 seconds and are consumed once. Grants are created or updated only when a code is exchanged, in the same transaction as the token pair. Concurrent exchanges share one active grant. Authorized clients get 15-minute opaque access tokens and 30-day rotating refresh tokens. Only SHA-256 hashes are stored. Refresh reuse revokes the grant.
 - The consent page opens at `OAUTH_CONSENT_URL?request_id=<id>` (the web app serves it at `/oauth/consent`). Viewing details does not consume the pending request; approving or denying consumes it once. Denial redirects with `access_denied`, `state`, and `iss`.
 - Connected apps list only active grants for the signed-in user. Revocation marks the grant revoked immediately, so introspection and refresh reject its tokens.
@@ -68,7 +68,7 @@ src/oauth/
 
 ## Tests
 
-Run `pnpm --filter @second-memory/oauth-service test`. Tests cover health profiles, CORS and Swagger boundaries, Lambda Web address parsing, signed identity requests, CIMD and DCR validation, authorization request failures, PKCE exchange, code reuse and expiry, grant creation at exchange, abandoned approvals, revoked bound codes, concurrent exchanges, consent details, approve and deny flows, connected-app isolation and revocation, introspection token states, refresh rotation and reuse revocation, token revocation, and DCR rate limits.
+Run `pnpm --filter @second-memory/oauth-service test`. Tests cover health profiles, CORS and Swagger boundaries, Lambda Web address parsing, MCP resource URI validation, signed identity requests, CIMD and DCR validation, authorization request failures, PKCE exchange, code reuse and expiry, grant creation at exchange, abandoned approvals, revoked bound codes, concurrent exchanges, consent details, approve and deny flows, connected-app isolation and revocation, introspection token states, refresh rotation and reuse revocation, token revocation, and DCR rate limits.
 
 ## AWS deployment
 
@@ -80,6 +80,6 @@ Build the Arm64 ZIP with `pnpm --filter @second-memory/aws build:zip:oauth`. The
 
 Stack outputs: `OAuthServiceUrl`, `OAuthServiceRevision`, `OAuthInternalUrl`, `OAuthInternalEndpointArn`, `OAuthInternalRevision`, and `OAuthDataTableName`.
 
-Set `OAUTH_ISSUER_URL`, `OAUTH_MCP_RESOURCE_URL`, and `OAUTH_CONSENT_URL` in `infra/aws/.env` before synthesis. `OAUTH_ISSUER_URL` and `OAUTH_MCP_RESOURCE_URL` must be exact HTTPS origins. If the public endpoint URL is not known yet, deploy with an HTTPS placeholder, copy `OAuthServiceUrl` from the outputs, update `OAUTH_ISSUER_URL`, and deploy again. `OAUTH_DATA_TABLE_NAME` is set by the stack.
+Set `OAUTH_ISSUER_URL`, `MCP_RESOURCE_URL`, and `OAUTH_CONSENT_URL` in `infra/aws/.env` before synthesis. `OAUTH_ISSUER_URL` must be an exact HTTPS origin. `MCP_RESOURCE_URL` must be the exact HTTPS URI of the MCP endpoint, ending in `/mcp` with no trailing slash, query, or fragment. If the public endpoint URL is not known yet, deploy with an HTTPS placeholder, copy `OAuthServiceUrl` from the outputs, update `OAUTH_ISSUER_URL`, and deploy again. `OAUTH_DATA_TABLE_NAME` is set by the stack.
 
 Verify `GET /health` returns HTTP 200 on the public URL. Verify `GET /.well-known/oauth-authorization-server` returns the configured issuer and endpoints. Send an unsigned request to `OAuthInternalUrl/health` and confirm it returns HTTP 403. Verify the public function can invoke the configured User Service internal endpoint.

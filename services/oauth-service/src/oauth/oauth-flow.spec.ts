@@ -24,7 +24,7 @@ import { sha256Hex } from './shared/oauth-crypto';
 import { OAuthProblem } from './shared/oauth-errors';
 
 const ISSUER = 'https://oauth.example.test';
-const RESOURCE = 'https://mcp.example.test';
+const RESOURCE = 'https://mcp.example.test/mcp';
 const CONSENT = 'https://app.example.test/oauth/consent';
 const CIMD_CLIENT_ID = 'https://client.example/metadata.json';
 const REDIRECT_URI = 'https://client.example/callback';
@@ -369,7 +369,7 @@ describe('OAuth protocol endpoints', () => {
     process.env = {
       ...previousEnvironment,
       OAUTH_ISSUER_URL: ISSUER,
-      OAUTH_MCP_RESOURCE_URL: RESOURCE,
+      MCP_RESOURCE_URL: RESOURCE,
       OAUTH_CONSENT_URL: CONSENT,
       OAUTH_DATA_TABLE_NAME: 'test-oauth-data',
     };
@@ -583,6 +583,11 @@ describe('OAuth protocol endpoints', () => {
         .expect((response) => expect(response.body.error).toBe('invalid_target'));
       await request(context.http)
         .get('/oauth/authorize')
+        .query({ ...valid, resource: 'https://mcp.example.test' })
+        .expect(400)
+        .expect((response) => expect(response.body.error).toBe('invalid_target'));
+      await request(context.http)
+        .get('/oauth/authorize')
         .query({ ...valid, scope: 'memories:read admin' })
         .expect(400)
         .expect((response) => expect(response.body.error).toBe('invalid_scope'));
@@ -732,6 +737,19 @@ describe('OAuth protocol endpoints', () => {
           code_verifier: verifier,
           client_id: CIMD_CLIENT_ID,
           resource: 'https://other.example',
+        })
+        .expect(400)
+        .expect((res) => expect(res.body.error).toBe('invalid_target'));
+      await request(context.http)
+        .post('/oauth/token')
+        .type('form')
+        .send({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: REDIRECT_URI,
+          code_verifier: verifier,
+          client_id: CIMD_CLIENT_ID,
+          resource: 'https://mcp.example.test',
         })
         .expect(400)
         .expect((res) => expect(res.body.error).toBe('invalid_target'));
@@ -1338,7 +1356,7 @@ describe('OAuth consent service', () => {
     process.env = {
       ...previousEnvironment,
       OAUTH_ISSUER_URL: ISSUER,
-      OAUTH_MCP_RESOURCE_URL: RESOURCE,
+      MCP_RESOURCE_URL: RESOURCE,
       OAUTH_CONSENT_URL: CONSENT,
       OAUTH_DATA_TABLE_NAME: 'test-oauth-data',
     };

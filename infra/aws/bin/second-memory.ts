@@ -40,6 +40,24 @@ function requiredHttpsOrigin(name: string): string {
   return url.origin;
 }
 
+function requiredMcpResourceUrl(name: string): string {
+  const value = required(name);
+  const url = URL.parse(value);
+  if (
+    !url ||
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    url.pathname !== '/mcp' ||
+    url.search ||
+    url.hash ||
+    `${url.origin}${url.pathname}` !== value
+  ) {
+    throw new Error(`${name} must be an exact HTTPS URL with the /mcp path and no trailing slash, query, or fragment`);
+  }
+  return value;
+}
+
 function requiredSsmParameterName(name: string): string {
   const value = required(name);
   if (!/^\/(?:[\w.-]+\/)*[\w.-]+$/.test(value)) {
@@ -86,7 +104,7 @@ const calendarSyncPastDays = optionalInteger('CALENDAR_SYNC_PAST_DAYS', '90', 0)
 const calendarSyncFutureDays = optionalInteger('CALENDAR_SYNC_FUTURE_DAYS', '180', 0);
 const calendarSyncBatchLimit = optionalInteger('CALENDAR_SYNC_BATCH_LIMIT', '25', 1);
 const oauthIssuerUrl = requiredHttpsOrigin('OAUTH_ISSUER_URL');
-const oauthMcpResourceUrl = requiredHttpsOrigin('OAUTH_MCP_RESOURCE_URL');
+const mcpResourceUrl = requiredMcpResourceUrl('MCP_RESOURCE_URL');
 const oauthConsentUrl = requiredHttpsUrl('OAUTH_CONSENT_URL');
 const googleClientId = required('GOOGLE_OAUTH_CLIENT_ID');
 const googleRedirectUri = requiredHttpsUrl('GOOGLE_OAUTH_REDIRECT_URI');
@@ -134,7 +152,7 @@ const oauth = new OAuthServiceStack(app, 'SecondMemoryOAuthService', {
   artifactPath: resolve(process.env.OAUTH_ARTIFACT_PATH?.trim() || 'dist/assets/oauth-service.zip'),
   corsOrigins,
   issuerUrl: oauthIssuerUrl,
-  mcpResourceUrl: oauthMcpResourceUrl,
+  mcpResourceUrl,
   consentUrl: oauthConsentUrl,
   userServiceUrl,
   userServiceEndpointArn,

@@ -133,10 +133,10 @@ These routes reuse public credit charges, refunds, score thresholds, and keyword
 
 ### 008-1 Accept the `/mcp` resource URI in OAuth Service
 
-- [ ] Rename `OAUTH_MCP_RESOURCE_URL` to `MCP_RESOURCE_URL` in OAuth Service settings, tests, `.env.example`, docs, CDK environment wiring, and the deployment workflow.
-- [ ] Allow `MCP_RESOURCE_URL` to be an exact HTTPS URI with a path. Reject a trailing slash, query, or fragment. Keep `OAUTH_ISSUER_URL` as an exact HTTPS origin.
-- [ ] Keep exact resource equality for authorization, consent, code exchange, refresh, grants, and introspection.
-- [ ] Verify the canonical `/mcp` URI passes, origin-only and mismatched resources fail, and CDK synthesis uses the renamed variable.
+- [x] Rename `OAUTH_MCP_RESOURCE_URL` to `MCP_RESOURCE_URL` in OAuth Service settings, tests, `.env.example`, docs, CDK environment wiring, and the deployment workflow.
+- [x] Allow `MCP_RESOURCE_URL` to be an exact HTTPS URI with a path. Reject a trailing slash, query, or fragment. Keep `OAUTH_ISSUER_URL` as an exact HTTPS origin.
+- [x] Keep exact resource equality for authorization, consent, code exchange, refresh, grants, and introspection.
+- [x] Verify the canonical `/mcp` URI passes, origin-only and mismatched resources fail, and CDK synthesis uses the renamed variable.
 
 ### 008-2 Add internal MCP routes to Memory Service
 
