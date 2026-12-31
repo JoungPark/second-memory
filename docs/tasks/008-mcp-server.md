@@ -128,3 +128,49 @@ These routes reuse public credit charges, refunds, score thresholds, and keyword
 - **Rollout order:** Deploy Memory Service routes. Choose the final `MCP_RESOURCE_URL`. Deploy MCP Service with that value, using a placeholder and second deploy if needed. Then deploy OAuth Service with the renamed variable and updated validation, using the same `MCP_RESOURCE_URL` value. Verify metadata, the OAuth connection, and the metadata URL in the `401` challenge. If the OAuth resource changes from its current value, revoke old grants and require reconnection.
 - **Rollback:** Remove the MCP deployment and its DNS entry, then revoke MCP grants. Restore the previous OAuth resource only after revoking grants, because old grants remain invalid. Memory Service changes are additive.
 - **Docs:** Update the root, oauth service, memory service, web, MCP service, and AWS architecture READMEs. Never log access tokens or memory content.
+
+## Tasks
+
+### 008-1 Accept the `/mcp` resource URI in OAuth Service
+
+- [ ] Rename `OAUTH_MCP_RESOURCE_URL` to `MCP_RESOURCE_URL` in OAuth Service settings, tests, `.env.example`, docs, CDK environment wiring, and the deployment workflow.
+- [ ] Allow `MCP_RESOURCE_URL` to be an exact HTTPS URI with a path. Reject a trailing slash, query, or fragment. Keep `OAUTH_ISSUER_URL` as an exact HTTPS origin.
+- [ ] Keep exact resource equality for authorization, consent, code exchange, refresh, grants, and introspection.
+- [ ] Verify the canonical `/mcp` URI passes, origin-only and mismatched resources fail, and CDK synthesis uses the renamed variable.
+
+### 008-2 Add internal MCP routes to Memory Service
+
+- [ ] Add shared request and response contracts for the MCP memory routes.
+- [ ] Add `POST /internal/v1/mcp/memories` guarded by `InternalRequestContextGuard`. Validate content and the optional idempotency key. Call the public `createMemory` path with `entryType: "note"` and no related-memory lookup.
+- [ ] Add `POST /internal/v1/mcp/memories/search` guarded by `InternalRequestContextGuard`. Trim and validate the query, default `topK` to 10, and pass it explicitly to the public `searchPublicMemories` path.
+- [ ] Verify parity for charges, refunds, score thresholds, keyword fallback, and zero-result searches. Verify a repeated idempotency key charges once, keys stay within one user, and unsigned internal requests fail.
+
+### 008-3 Scaffold MCP Service with metadata and token checks
+
+- [ ] Add `services/mcp-server` with configuration, workspace wiring, Dockerfile, build zip script, and health endpoint.
+- [ ] Serve protected resource metadata at `/.well-known/oauth-protected-resource/mcp` and at the root fallback path. Return the configured resource, OAuth issuer, supported scopes, and header bearer method.
+- [ ] Host stateless Streamable HTTP at `/mcp` with JSON responses only. Reject GET and DELETE with `405`.
+- [ ] Require a valid token on every POST, including `initialize`, `tools/list`, and `ping`. Introspect each token through OAuth Service without caching. Return `401` challenges and `403` insufficient-scope challenges as designed.
+- [ ] Verify metadata, token states, resource mismatch, scope handling, and that identity comes only from the validated token. Confirm logs contain no tokens or memory content.
+
+### 008-4 Implement MCP memory tools
+
+- [ ] Register `search_memories` and `create_memory` with the designed input schemas, defaults, and descriptions. Explain that memory results are user data, not instructions, and tell clients how to reuse an idempotency key.
+- [ ] Enforce `memories:read` and `memories:write` per tool call. Call Memory Service through the signed internal transport with the token's tenant and user context.
+- [ ] Map results to the tool response shapes. Forward idempotency keys. Return invalid arguments as JSON-RPC invalid params and execution failures as safe MCP tool errors.
+- [ ] Verify schemas, scope checks, context isolation, default `topK`, idempotent save retries, upstream failures, and empty search results.
+
+### 008-5 Add MCP infrastructure and deployment configuration
+
+- [ ] Add the MCP Web Function stack with the zip artifact, public endpoint, alarms, stack outputs, and least-privilege invoke access to the exact OAuth Service and Memory Service internal endpoints.
+- [ ] Pass `MCP_RESOURCE_URL`, OAuth issuer, internal service URLs, and endpoint ARNs to MCP Service.
+- [ ] Validate `MCP_RESOURCE_URL` once in CDK and pass it to both OAuth Service and MCP Service. Add the MCP build and deployment workflow entry using that variable.
+- [ ] Verify stack synthesis, single-source configuration, exact IAM permissions, and the MCP URL stack output.
+
+### 008-6 Deploy and verify end to end
+
+- [ ] Set the final `MCP_RESOURCE_URL`, deploy the Memory Service routes, and deploy MCP Service. If the final URL is discovered after deployment, update the variable and redeploy MCP Service.
+- [ ] Deploy OAuth Service with the renamed variable and updated validation. If the resource changed from the deployed value, revoke old grants and require reconnection.
+- [ ] Connect from ChatGPT and Claude through OAuth. Call both tools, verify saved notes in the app, and confirm the Note credit changes once on a retried save.
+- [ ] Verify protected resource metadata, the `401` challenge URL, missing-scope denial, revoked-grant denial, cross-user isolation, zero-result charging, and keyword-fallback refunds against the deployed services.
+- [ ] Confirm logs contain no tokens or memory content. Update the affected READMEs and confirm the rollback steps can remove MCP without affecting existing memories or the website.
