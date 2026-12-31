@@ -2,7 +2,7 @@
 
 Resolves Firebase ID tokens to user and tenant IDs. User Service looks up accounts in DynamoDB and creates an account in a single transaction on a miss. It also owns daily Note and Ask credit balances.
 
-`POST /internal/v1/auth/resolve` accepts `{ "idToken": "<Firebase ID token>" }` and returns HTTP 200 with `userId` and `tenantId`. Invalid bodies return 400, invalid tokens return 401, and dependency failures return 503.
+`POST /internal/v1/auth/resolve` accepts `{ "idToken": "<Firebase ID token>" }` and returns HTTP 200 with `userId` and `tenantId`. Invalid bodies return 400, invalid tokens return 401, and dependency failures return 503. OAuth Service calls this endpoint to resolve consent and connected-app users.
 
 The public AWS endpoint serves `GET /v1/credits`. Send a Firebase bearer token to read the account's two balances and next reset time. The IAM-only endpoint serves identity resolution, credit charges, and refunds. The [API specs](../../docs/tasks/001-public-demo-usage-limits.md#api-specifications) cover requests and responses.
 

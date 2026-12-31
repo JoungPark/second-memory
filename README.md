@@ -16,7 +16,7 @@ This repository is a pnpm + Turborepo monorepo aligned with the V1 architecture 
 | `services/worker-embeddings`    | Optional | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`)                                                |
 | `services/ask-service`          | Done     | NestJS RAG/chat orchestration, sessions, injected memory context, and conversation summaries                                                                |
 | `services/user-service`         | Done     | Resolves Firebase identity and manages daily credit balances                                                                                                |
-| `services/oauth-service`        | Partial  | NestJS OAuth 2.1 service - discovery, DCR/CIMD, PKCE, consent, token rotation, revocation, and introspection; deployment pending                            |
+| `services/oauth-service`        | Done     | NestJS OAuth 2.1 service - discovery, DCR/CIMD, PKCE, consent, token rotation, revocation, and introspection                                                |
 | `services/integrations-service` | Done     | NestJS integrations service - Google connection linking, manual Gmail and Calendar sync, and integration memory capture                                     |
 | `packages/*`                    | Partial  | Shared types, NestJS auth and credits clients, client SDK, UI hooks                                                                                         |
 
@@ -70,7 +70,7 @@ See the [AWS architecture](docs/architecture/aws-architecture.md) for service bo
 
 ## Local Development
 
-Start PostgreSQL and [set up DynamoDB Local for User Service](services/user-service/README.md). Then run the services you need.
+Start PostgreSQL and [set up DynamoDB Local](services/user-service/README.md) for User Service and [OAuth Service](services/oauth-service/README.md). Then run the services you need.
 
 ```bash
 # Run from the repository root. Start each dev service in its own terminal.
@@ -81,6 +81,7 @@ pnpm install
 pnpm build:packages
 pnpm --filter @second-memory/memory-service db:migrate
 pnpm --filter @second-memory/user-service dev
+pnpm --filter @second-memory/oauth-service dev
 pnpm --filter @second-memory/memory-service dev
 pnpm --filter @second-memory/ask-service dev
 

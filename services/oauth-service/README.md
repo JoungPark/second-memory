@@ -1,12 +1,18 @@
 # OAuth Service
 
-OAuth 2.1 authorization server for connecting AI clients to Second Memory. [Task 007](../../docs/tasks/007-mcp-oauth-server.md) tracks the implementation.
+OAuth 2.1 authorization server for connecting AI clients to Second Memory. [Task 007](../../docs/tasks/archive/007-mcp-oauth-server.md) tracks the implementation.
 
 The service implements OAuth protocol endpoints, client discovery, DCR fallback, PKCE authorization requests and consent APIs, token exchange, refresh rotation, token revocation, connected-app management, and internal token introspection.
 
 ## Local development
 
-Copy `.env.example` to `.env`, then start the service:
+Start DynamoDB Local and create the OAuth table once with dummy AWS credentials:
+
+```sh
+aws dynamodb create-table --endpoint-url http://localhost:8000 --region us-east-1 --table-name local-oauth-data --attribute-definitions AttributeName=pk,AttributeType=S AttributeName=sk,AttributeType=S --key-schema AttributeName=pk,KeyType=HASH AttributeName=sk,KeyType=RANGE --billing-mode PAY_PER_REQUEST
+```
+
+Copy `.env.example` to `.env`, then start the service. Consent and connected-app requests also need User Service running on port 3003.
 
 ```sh
 pnpm --filter @second-memory/oauth-service dev

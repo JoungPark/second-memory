@@ -31,16 +31,16 @@ ChatGPT and Claude expect OAuth when connecting to a remote MCP server. They can
 
 ### Acceptance Criteria
 
-- [ ] OAuth Service is deployed to AWS with a public function and an IAM-only internal function.
-- [ ] User Service is unchanged. OAuth Service resolves users through its existing internal identity endpoint.
-- [ ] AI clients discover the authorization server and complete authorization code flow with PKCE `S256`.
-- [ ] CIMD works; clients without CIMD can register through DCR.
-- [ ] A signed-in user sees the client name and requested scopes, then approves or denies.
-- [ ] Issued tokens are bound to the configured MCP resource and approved scopes. Unknown resources and scopes are rejected.
-- [ ] Authorization codes are single-use and short-lived. Refresh tokens rotate, and reuse revokes the grant.
-- [ ] The internal introspection route returns the active grant's `userId`, `tenantId`, scopes, and resource. No public introspection route exists.
-- [ ] Revoking a connected app invalidates its access and refresh tokens immediately.
-- [ ] The production issuer URL serves discovery metadata and completes the full flow with an OAuth test client.
+- [x] OAuth Service is deployed to AWS with a public function and an IAM-only internal function.
+- [x] User Service is unchanged. OAuth Service resolves users through its existing internal identity endpoint.
+- [x] AI clients discover the authorization server and complete authorization code flow with PKCE `S256`.
+- [x] CIMD works; clients without CIMD can register through DCR.
+- [x] A signed-in user sees the client name and requested scopes, then approves or denies.
+- [x] Issued tokens are bound to the configured MCP resource and approved scopes. Unknown resources and scopes are rejected.
+- [x] Authorization codes are single-use and short-lived. Refresh tokens rotate, and reuse revokes the grant.
+- [x] The internal introspection route returns the active grant's `userId`, `tenantId`, scopes, and resource. No public introspection route exists.
+- [x] Revoking a connected app invalidates its access and refresh tokens immediately.
+- [x] The production issuer URL serves discovery metadata and completes the full flow with an OAuth test client.
 
 ## Design document
 
@@ -194,6 +194,6 @@ Complete before 007-3.
 
 ### 007-5 Deploy and verify end to end
 
-- [ ] Deploy OAuth Service and web. Configure issuer, consent, CORS, and User Service internal access.
-- [ ] Run a test client through discovery, registration, consent, token exchange, refresh, revocation, and introspection checks.
-- [ ] Confirm logs contain no codes or tokens and the table TTL is enabled. Update affected READMEs and provide outputs for Task 008.
+- [x] Deploy OAuth Service and web. Configure issuer, consent, CORS, and User Service internal access.
+- [x] Run a test client through discovery, registration, consent, token exchange, refresh, revocation, and introspection checks.
+- [x] Confirm logs contain no codes or tokens and the table TTL is enabled. Update affected READMEs and provide outputs for Task 008.

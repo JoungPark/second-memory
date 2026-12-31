@@ -182,7 +182,7 @@ pnpm --filter @second-memory/aws cdk diff SecondMemoryOAuthService --method=temp
 pnpm --filter @second-memory/aws cdk deploy SecondMemoryOAuthService
 ```
 
-Record `OAuthServiceUrl`, `OAuthServiceRevision`, `OAuthInternalUrl`, `OAuthInternalEndpointArn`, `OAuthInternalRevision`, and `OAuthDataTableName`.
+Record `OAuthServiceUrl`, `OAuthServiceRevision`, `OAuthInternalUrl`, `OAuthInternalEndpointArn`, `OAuthInternalRevision`, and `OAuthDataTableName`. The MCP server in Task 008 uses `OAuthInternalUrl` and `OAuthInternalEndpointArn` for signed introspection calls.
 
 ### Verify OAuth
 

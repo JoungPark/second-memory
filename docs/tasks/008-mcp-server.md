@@ -1,6 +1,6 @@
 # 008 — MCP server: search and save memories
 
-Depends on [Task 007](007-mcp-oauth-server.md). Start only after the OAuth server is deployed.
+Depends on [Task 007](archive/007-mcp-oauth-server.md). Start only after the OAuth server is deployed.
 
 ## Epic
 
