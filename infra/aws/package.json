@@ -11,7 +11,8 @@
     "lint": "eslint bin lib",
     "cdk": "cdk",
     "build:zip:user": "docker buildx build --platform linux/arm64 --file user-service.Dockerfile --output type=local,dest=dist/assets ../..",
-    "build:zip:oauth": "docker buildx build --platform linux/arm64 --file oauth-service.Dockerfile --output type=local,dest=dist/assets ../.."
+    "build:zip:oauth": "docker buildx build --platform linux/arm64 --file oauth-service.Dockerfile --output type=local,dest=dist/assets ../..",
+    "build:zip:mcp": "docker buildx build --platform linux/arm64 --file mcp-service.Dockerfile --output type=local,dest=dist/assets ../.."
   },
   "dependencies": {
     "aws-cdk-lib": "2.277.0",

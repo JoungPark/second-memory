@@ -49,7 +49,7 @@ ChatGPT and Claude expect OAuth when connecting to a remote MCP server. They can
 - **`services/oauth-service`:** New NestJS service using the same public and internal Web Function pattern as User Service. The public function serves OAuth endpoints, consent APIs, and connected-app APIs. The internal function serves signed introspection. It owns authorization records, token issuance, and grants.
 - **`apps/web`:** Owns Firebase login, the consent page, and **Settings → Connected apps**. It calls OAuth Service with the user's Firebase bearer token.
 - **`services/user-service`:** No code changes. OAuth Service calls its existing IAM-only `POST /internal/v1/auth/resolve` endpoint to turn a Firebase ID token into `userId` and `tenantId`.
-- **`services/mcp-server` (Task 008):** Validates opaque tokens through OAuth Service's internal introspection function. It never shares tokens with Memory Service.
+- **`services/mcp-service` (Task 008):** Validates opaque tokens through OAuth Service's internal introspection function. It never shares tokens with Memory Service.
 
 ```mermaid
 sequenceDiagram

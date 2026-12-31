@@ -1,0 +1,21 @@
+import type { OAuthScope } from '@second-memory/shared-types';
+
+export const MCP_TOOL_SCOPES = {
+  search_memories: 'memories:read',
+  create_memory: 'memories:write',
+} as const satisfies Record<string, OAuthScope>;
+
+export function requiredScopesForBody(body: unknown): OAuthScope[] {
+  const messages = Array.isArray(body) ? body : [body];
+  const scopes = new Set<OAuthScope>();
+  for (const message of messages) {
+    if (!message || typeof message !== 'object') continue;
+    const { method, params } = message as { method?: unknown; params?: unknown };
+    if (method !== 'tools/call' || !params || typeof params !== 'object') continue;
+    const name = (params as { name?: unknown }).name;
+    if (typeof name !== 'string') continue;
+    const scope = MCP_TOOL_SCOPES[name as keyof typeof MCP_TOOL_SCOPES];
+    if (scope) scopes.add(scope);
+  }
+  return [...scopes];
+}

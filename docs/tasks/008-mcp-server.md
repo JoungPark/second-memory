@@ -41,7 +41,7 @@ Users already think and write inside AI clients. A small MCP server lets approve
 
 ### Architecture
 
-- **`services/mcp-server`:** New NestJS service using the official MCP TypeScript SDK. Stateless, JSON responses, Streamable HTTP at `/mcp`. It validates tokens, enforces scopes, and calls internal service APIs.
+- **`services/mcp-service`:** New NestJS service using the official MCP TypeScript SDK. Stateless, JSON responses, Streamable HTTP at `/mcp`. It validates tokens, enforces scopes, and calls internal service APIs.
 - **`services/memory-service`:** Adds internal routes for MCP user actions. They call the existing public create and search logic so credits and scoring stay identical.
 - **`services/oauth-service`:** Task 007 provides its internal introspection function. Task 008 changes resource validation so the configured resource can be an exact HTTPS URI with a path. The issuer remains an HTTPS origin.
 - **AWS:** New MCP Web Function stack. It has the same IAM-signed internal access pattern as Ask and Integrations.
@@ -113,11 +113,11 @@ These routes reuse public credit charges, refunds, score thresholds, and keyword
 
 ### Configuration and deployment
 
-- Environment: `MCP_RESOURCE_URL` set to the canonical `/mcp` URI, `OAUTH_ISSUER_URL` for metadata, and Memory Service internal URL and endpoint ARN. Pass OAuth Service internal URL and endpoint ARN for introspection.
+- Environment: `MCP_RESOURCE_URL` set to the canonical `/mcp` URI, `OAUTH_ISSUER_URL` for metadata, `OAUTH_SERVICE_URL` for the internal OAuth Service origin, and Memory Service internal URL and endpoint ARN. Pass the OAuth Service internal endpoint ARN for least-privilege invoke access.
 - Use one GitHub Actions variable, `MCP_RESOURCE_URL`. CDK passes that value to both OAuth Service and MCP Service, and both services read it as `MCP_RESOURCE_URL`. Remove `OAUTH_MCP_RESOURCE_URL`.
 - Use the existing signed internal transport with `x-tenant-id` and `x-user-id`. Grant the MCP function invoke access to the exact OAuth Service and Memory Service endpoints.
 - Pass `USER_SERVICE_URL` to the internal Memory Function and grant it invoke access to the exact User Service endpoint so MCP saves and searches can charge credits.
-- Add `services/mcp-server`, its Dockerfile, build zip script, CDK stack, stack output, and GitHub deployment workflow entry.
+- Add `services/mcp-service`, its Dockerfile, build zip script, CDK stack, stack output, and GitHub deployment workflow entry.
 - If the final MCP URL is not known before the first deployment, deploy with an HTTPS placeholder, read the endpoint URL, update `MCP_RESOURCE_URL`, and redeploy MCP Service. Set OAuth Service's resource only after the final MCP URL is known.
 
 ### Verification and rollout
@@ -149,11 +149,11 @@ These routes reuse public credit charges, refunds, score thresholds, and keyword
 
 ### 008-3 Scaffold MCP Service with metadata and token checks
 
-- [ ] Add `services/mcp-server` with configuration, workspace wiring, Dockerfile, build zip script, and health endpoint.
-- [ ] Serve protected resource metadata at `/.well-known/oauth-protected-resource/mcp` and at the root fallback path. Return the configured resource, OAuth issuer, supported scopes, and header bearer method.
-- [ ] Host stateless Streamable HTTP at `/mcp` with JSON responses only. Reject GET and DELETE with `405`.
-- [ ] Require a valid token on every POST, including `initialize`, `tools/list`, and `ping`. Introspect each token through OAuth Service without caching. Return `401` challenges and `403` insufficient-scope challenges as designed.
-- [ ] Verify metadata, token states, resource mismatch, scope handling, and that identity comes only from the validated token. Confirm logs contain no tokens or memory content.
+- [x] Add `services/mcp-service` with configuration, workspace wiring, Dockerfile, build zip script, and health endpoint.
+- [x] Serve protected resource metadata at `/.well-known/oauth-protected-resource/mcp` and at the root fallback path. Return the configured resource, OAuth issuer, supported scopes, and header bearer method.
+- [x] Host stateless Streamable HTTP at `/mcp` with JSON responses only. Reject GET and DELETE with `405`.
+- [x] Require a valid token on every POST, including `initialize`, `tools/list`, and `ping`. Introspect each token through OAuth Service without caching. Return `401` challenges and `403` insufficient-scope challenges as designed.
+- [x] Verify metadata, token states, resource mismatch, scope handling, and that identity comes only from the validated token. Confirm logs contain no tokens or memory content.
 
 ### 008-4 Implement MCP memory tools
 
