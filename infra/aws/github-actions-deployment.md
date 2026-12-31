@@ -1,6 +1,6 @@
 # Deploy to AWS with GitHub Actions
 
-Every push to `main` queues an AWS deployment of that commit, including web-only and documentation changes. You can also start a deployment manually from `main`. Both triggers use the same production queue. GitHub Actions builds five Arm64 ZIPs, diffs all stacks, applies pending Memory Service Prisma migrations, and deploys the stacks. A migration failure stops deployment. Vercel handles the web app and mobile releases stay manual. [Deployment workflow](../../.github/workflows/deploy-aws.yml)
+Every push to `main` queues an AWS deployment of that commit, including web-only and documentation changes. You can also start a deployment manually from `main`. Both triggers use the same production queue. GitHub Actions builds six Arm64 ZIPs, diffs all stacks, applies pending Memory Service Prisma migrations, and deploys the stacks. A migration failure stops deployment. Vercel handles the web app and mobile releases stay manual. [Deployment workflow](../../.github/workflows/deploy-aws.yml)
 
 ## Run a deployment manually
 

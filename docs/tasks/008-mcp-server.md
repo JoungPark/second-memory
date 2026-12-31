@@ -164,10 +164,10 @@ These routes reuse public credit charges, refunds, score thresholds, and keyword
 
 ### 008-5 Add MCP infrastructure and deployment configuration
 
-- [ ] Add the MCP Web Function stack with the zip artifact, public endpoint, alarms, stack outputs, and least-privilege invoke access to the exact OAuth Service and Memory Service internal endpoints.
-- [ ] Pass `MCP_RESOURCE_URL`, OAuth issuer, internal service URLs, and endpoint ARNs to MCP Service.
-- [ ] Validate `MCP_RESOURCE_URL` once in CDK and pass it to both OAuth Service and MCP Service. Add the MCP build and deployment workflow entry using that variable.
-- [ ] Verify stack synthesis, single-source configuration, exact IAM permissions, and the MCP URL stack output.
+- [x] Add the MCP Web Function stack with the zip artifact, public endpoint, alarms, stack outputs, and least-privilege invoke access to the exact OAuth Service and Memory Service internal endpoints.
+- [x] Pass `MCP_RESOURCE_URL`, OAuth issuer, internal service URLs, and endpoint ARNs to MCP Service.
+- [x] Validate `MCP_RESOURCE_URL` once in CDK and pass it to both OAuth Service and MCP Service. Add the MCP build and deployment workflow entry using that variable.
+- [x] Verify stack synthesis, single-source configuration, exact IAM permissions, and the MCP URL stack output.
 
 ### 008-6 Deploy and verify end to end
 

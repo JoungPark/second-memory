@@ -1,6 +1,6 @@
 # AWS deployment and operations
 
-One CDK app deploys five stacks. `SecondMemoryMemoryService` runs the public Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` exposes a Firebase-authenticated balance read and IAM-protected identity, charge, and refund routes. `SecondMemoryAskService` runs public Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. `SecondMemoryIntegrations` runs Google connection linking and owns encrypted OAuth connections and integration state in its own DynamoDB table. `SecondMemoryOAuthService` runs the public and IAM-protected internal OAuth Service functions and owns its own authorization table. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
+One CDK app deploys six stacks. `SecondMemoryMemoryService` runs the public Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` exposes a Firebase-authenticated balance read and IAM-protected identity, charge, and refund routes. `SecondMemoryAskService` runs public Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. `SecondMemoryIntegrations` runs Google connection linking and owns encrypted OAuth connections and integration state in its own DynamoDB table. `SecondMemoryOAuthService` runs the public and IAM-protected internal OAuth Service functions and owns its own authorization table. `SecondMemoryMcpService` runs the public MCP endpoint and calls internal OAuth and Memory. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
 
 The User Service stack outputs `PublicUserServiceUrl` for `GET /v1/credits`. Set `NOTE_DAILY_CREDIT_LIMIT` and `ASK_DAILY_CREDIT_LIMIT` to configure both User Service functions. The default settings are 100 and 10. [User Service setup](../../services/user-service/README.md)
 
@@ -10,7 +10,7 @@ Use Node.js, the pnpm version pinned in the root `package.json`, Docker Buildx w
 
 Copy `infra/aws/.env.example` to `infra/aws/.env` for a new workspace. Set the AWS account, Region, and exact HTTPS origins for browser clients. Set `ALARM_TOPIC_ARN` to an existing SNS topic if you want alarm notifications. [Example configuration](.env.example)
 
-CDK synthesizes all stacks even when you select one. Configure all five services and make their ZIPs available before running a diff or deploy. For subsequent updates, rebuild the ZIPs affected by your changes.
+CDK synthesizes all stacks even when you select one. Configure all six services and make their ZIPs available before running a diff or deploy. For subsequent updates, rebuild the ZIPs affected by your changes.
 
 Both providers require an HTTPS base URL without credentials, a query, or a fragment, and a nonempty model name. Before starting the functions, create five separate, nonempty SSM Parameter Store `SecureString` values in the target account and Region. The settings in `infra/aws/.env` identify existing parameters.
 
@@ -168,7 +168,7 @@ If the log says `Unable to read the configured SecureString credentials from SSM
 
 ## OAuth service
 
-Set `OAUTH_ISSUER_URL`, `MCP_RESOURCE_URL`, and `OAUTH_CONSENT_URL`. The issuer must be an exact HTTPS origin. `MCP_RESOURCE_URL` must be the exact HTTPS URI of the MCP endpoint, ending in `/mcp` with no trailing slash, query, or fragment. The consent URL is the web page that shows the approval screen. `MCP_RESOURCE_URL` uses the planned MCP endpoint until Task 008 is deployed.
+Set `OAUTH_ISSUER_URL`, `MCP_RESOURCE_URL`, and `OAUTH_CONSENT_URL`. The issuer must be an exact HTTPS origin. `MCP_RESOURCE_URL` must be the exact HTTPS URI of the MCP endpoint, ending in `/mcp` with no trailing slash, query, or fragment. The consent URL is the web page that shows the approval screen. Set `MCP_RESOURCE_URL` to the final MCP endpoint and deploy OAuth Service after MCP Service is reachable at that URL.
 
 The stack creates the `OAuthData` DynamoDB table with TTL and point-in-time recovery. The public Web Function can invoke the User Service internal endpoint for identity resolution. The internal Web Function has IAM endpoint authentication and read-only table access.
 
@@ -183,11 +183,26 @@ pnpm --filter @second-memory/aws cdk diff SecondMemoryOAuthService --method=temp
 pnpm --filter @second-memory/aws cdk deploy SecondMemoryOAuthService
 ```
 
-Record `OAuthServiceUrl`, `OAuthServiceRevision`, `OAuthInternalUrl`, `OAuthInternalEndpointArn`, `OAuthInternalRevision`, and `OAuthDataTableName`. The MCP server in Task 008 uses `OAuthInternalUrl` and `OAuthInternalEndpointArn` for signed introspection calls.
+Record `OAuthServiceUrl`, `OAuthServiceRevision`, `OAuthInternalUrl`, `OAuthInternalEndpointArn`, `OAuthInternalRevision`, and `OAuthDataTableName`. MCP Service uses `OAuthInternalUrl` and `OAuthInternalEndpointArn` for signed introspection calls.
 
 ### Verify OAuth
 
 Send `GET /health` to `OAuthServiceUrl` and `OAuthInternalUrl`. The public request returns HTTP 200 and the public `/docs` page is available. An unsigned request to `OAuthInternalUrl` returns HTTP 403; the internal function does not serve `/docs`. [OAuth Service setup](../../services/oauth-service/README.md)
+
+## MCP service
+
+`SecondMemoryMcpService` runs one public Web Function at `/mcp` and the protected resource metadata paths. CDK sets `MCP_RESOURCE_URL`, `OAUTH_ISSUER_URL`, `OAUTH_SERVICE_URL`, and `MEMORY_SERVICE_URL`. `MCP_RESOURCE_URL` is the same single value passed to OAuth Service. The function can invoke only the internal OAuth Service and Memory Service endpoints for token introspection and memory tools.
+
+Build the ZIP and deploy after Memory and OAuth have published their internal endpoint exports:
+
+```powershell
+pnpm --filter @second-memory/aws build:zip:mcp
+pnpm --filter @second-memory/aws build
+pnpm --filter @second-memory/aws cdk diff SecondMemoryMcpService --method=template
+pnpm --filter @second-memory/aws cdk deploy SecondMemoryMcpService
+```
+
+Record `McpServiceUrl` and `McpServiceRevision`. The service has no database, secret, or SSM parameter access. If `MCP_RESOURCE_URL` changes, deploy MCP Service first, then deploy OAuth Service with the same value and revoke any grants issued for the old resource. [MCP Service setup](../../services/mcp-service/README.md)
 
 ## Roll back a revision or rotate credentials
 
@@ -201,6 +216,7 @@ Archive each verified ZIP and its CDK inputs. To roll back, set the correspondin
 | User            | `USER_ARTIFACT_PATH`            |
 | Integrations    | `INTEGRATIONS_ARTIFACT_PATH`    |
 | OAuth           | `OAUTH_ARTIFACT_PATH`           |
+| MCP             | `MCP_ARTIFACT_PATH`             |
 
 Restore compatible inputs. For a Memory rollback, use a ZIP with the CA that matches the database endpoint and keep the other function pointed at its serving ZIP. For Ask, use a ZIP compatible with the deployed DynamoDB session table. Review the diff for endpoint replacement before deploying, then verify the restored revision serves the same URL and passes its smoke checks.
 

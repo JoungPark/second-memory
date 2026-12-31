@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { MemoryServiceStack } from '../lib/memory-service-stack';
 import { AskServiceStack } from '../lib/ask-service-stack';
 import { IntegrationsServiceStack } from '../lib/integrations-service-stack';
+import { McpServiceStack } from '../lib/mcp-service-stack';
 import { OAuthServiceStack } from '../lib/oauth-service-stack';
 import { UserServiceStack } from '../lib/user-service-stack';
 
@@ -160,8 +161,12 @@ const oauth = new OAuthServiceStack(app, 'SecondMemoryOAuthService', {
 });
 oauth.addStackDependency(user);
 oauth.exportValue(oauth.publicUrl, { name: `${oauth.stackName}:OAuthServiceUrl` });
-oauth.exportValue(oauth.internalUrl, { name: `${oauth.stackName}:OAuthInternalUrl` });
-oauth.exportValue(oauth.internalEndpointArn, { name: `${oauth.stackName}:OAuthInternalEndpointArn` });
+const oauthInternalUrl = oauth.exportValue(oauth.internalUrl, {
+  name: `${oauth.stackName}:OAuthInternalUrl`,
+});
+const oauthInternalEndpointArn = oauth.exportValue(oauth.internalEndpointArn, {
+  name: `${oauth.stackName}:OAuthInternalEndpointArn`,
+});
 
 const defaultMemoryArtifactPath = 'dist/assets/memory-service.zip';
 const memory = new MemoryServiceStack(app, 'SecondMemoryMemoryService', {
@@ -230,3 +235,17 @@ const integrations = new IntegrationsServiceStack(app, 'SecondMemoryIntegrations
 });
 integrations.addStackDependency(memory);
 integrations.addStackDependency(user);
+
+const mcp = new McpServiceStack(app, 'SecondMemoryMcpService', {
+  env,
+  artifactPath: resolve(process.env.MCP_ARTIFACT_PATH?.trim() || 'dist/assets/mcp-service.zip'),
+  mcpResourceUrl,
+  issuerUrl: oauthIssuerUrl,
+  oauthServiceUrl: oauthInternalUrl,
+  oauthServiceEndpointArn: oauthInternalEndpointArn,
+  memoryServiceUrl: internalMemoryUrl,
+  memoryEndpointArn: internalMemoryEndpointArn,
+  alarmTopicArn,
+});
+mcp.addStackDependency(oauth);
+mcp.addStackDependency(memory);
