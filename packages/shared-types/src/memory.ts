@@ -48,6 +48,20 @@ export interface CreateMemoryResponse {
   relatedMemories?: SearchMemoryResult[];
 }
 
+export interface CreateMcpMemoryRequest {
+  content: string;
+  idempotencyKey?: string;
+}
+
+export type CreateMcpMemoryResponse = CreateMemoryResponse;
+
+export interface SearchMcpMemoriesRequest {
+  query: string;
+  topK?: number;
+}
+
+export type SearchMcpMemoriesResponse = SearchMemoriesResponse;
+
 export interface UpdateInternalMemoryRequest {
   content: string;
   occurredAt?: string;

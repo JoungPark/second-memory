@@ -116,6 +116,7 @@ These routes reuse public credit charges, refunds, score thresholds, and keyword
 - Environment: `MCP_RESOURCE_URL` set to the canonical `/mcp` URI, `OAUTH_ISSUER_URL` for metadata, and Memory Service internal URL and endpoint ARN. Pass OAuth Service internal URL and endpoint ARN for introspection.
 - Use one GitHub Actions variable, `MCP_RESOURCE_URL`. CDK passes that value to both OAuth Service and MCP Service, and both services read it as `MCP_RESOURCE_URL`. Remove `OAUTH_MCP_RESOURCE_URL`.
 - Use the existing signed internal transport with `x-tenant-id` and `x-user-id`. Grant the MCP function invoke access to the exact OAuth Service and Memory Service endpoints.
+- Pass `USER_SERVICE_URL` to the internal Memory Function and grant it invoke access to the exact User Service endpoint so MCP saves and searches can charge credits.
 - Add `services/mcp-server`, its Dockerfile, build zip script, CDK stack, stack output, and GitHub deployment workflow entry.
 - If the final MCP URL is not known before the first deployment, deploy with an HTTPS placeholder, read the endpoint URL, update `MCP_RESOURCE_URL`, and redeploy MCP Service. Set OAuth Service's resource only after the final MCP URL is known.
 
@@ -140,10 +141,11 @@ These routes reuse public credit charges, refunds, score thresholds, and keyword
 
 ### 008-2 Add internal MCP routes to Memory Service
 
-- [ ] Add shared request and response contracts for the MCP memory routes.
-- [ ] Add `POST /internal/v1/mcp/memories` guarded by `InternalRequestContextGuard`. Validate content and the optional idempotency key. Call the public `createMemory` path with `entryType: "note"` and no related-memory lookup.
-- [ ] Add `POST /internal/v1/mcp/memories/search` guarded by `InternalRequestContextGuard`. Trim and validate the query, default `topK` to 10, and pass it explicitly to the public `searchPublicMemories` path.
-- [ ] Verify parity for charges, refunds, score thresholds, keyword fallback, and zero-result searches. Verify a repeated idempotency key charges once, keys stay within one user, and unsigned internal requests fail.
+- [x] Add shared request and response contracts for the MCP memory routes.
+- [x] Add `POST /internal/v1/mcp/memories` guarded by `InternalRequestContextGuard`. Validate content and the optional idempotency key. Call the public `createMemory` path with `entryType: "note"` and no related-memory lookup.
+- [x] Add `POST /internal/v1/mcp/memories/search` guarded by `InternalRequestContextGuard`. Trim and validate the query, default `topK` to 10, and pass it explicitly to the public `searchPublicMemories` path.
+- [x] Give the internal Memory Function credit access through `USER_SERVICE_URL` and the User Service invoke permission.
+- [x] Verify parity for charges, refunds, score thresholds, keyword fallback, and zero-result searches. Verify a repeated idempotency key charges once, keys stay within one user, and unsigned internal requests fail.
 
 ### 008-3 Scaffold MCP Service with metadata and token checks
 

@@ -65,9 +65,14 @@ export class MemoryServiceStack extends Stack {
       endpointName: 'internal',
       authType: WebFunctionAuthType.IAM_AUTH,
       artifactPath: props.internalArtifactPath,
-      environment: { MEMORY_SERVICE_PROFILE: 'internal' },
+      environment: { MEMORY_SERVICE_PROFILE: 'internal', USER_SERVICE_URL: props.userServiceUrl },
       idPrefix: 'Internal',
     });
+    Grant.addToPrincipal({
+      grantee: internal,
+      actions: ['lambda:InvokeWebFunctionEndpoint'],
+      resourceArns: [props.userServiceEndpointArn],
+    }).applyBefore(internal.resourceRevision);
     this.internalUrl = `https://${internal.endpoint.domainName}`;
     this.internalEndpointArn = internal.endpoint.endpointArn;
     new CfnOutput(this, 'InternalMemoryServiceUrl', {

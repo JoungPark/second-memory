@@ -55,7 +55,7 @@ The diff compares the synthesized and deployed templates for all stacks. Use `--
 
 ## Memory service
 
-Set `EMBEDDING_BASE_URL` and `EMBEDDING_MODEL`. Use the model that produced the existing vectors. Set `FIREBASE_PROJECT_ID` for User Service. CDK configures public Memory to sign requests to User Service. Memory requires PostgreSQL with the Prisma migrations applied and pgvector enabled. The database must accept verified TLS connections from Lambda's public IPv4 egress.
+Set `EMBEDDING_BASE_URL` and `EMBEDDING_MODEL`. Use the model that produced the existing vectors. Set `FIREBASE_PROJECT_ID` for User Service. CDK configures both public and internal Memory to sign requests to User Service. Internal Memory uses credit access for its MCP routes. Memory requires PostgreSQL with the Prisma migrations applied and pgvector enabled. The database must accept verified TLS connections from Lambda's public IPv4 egress.
 
 If the Memory parameters use a customer-managed KMS key, set `SSM_PARAMETER_KMS_KEY_ARN` to its ARN.
 
@@ -97,7 +97,8 @@ Use two dedicated Firebase test accounts. Capture a uniquely identifiable note t
 1. Call `POST /internal/v1/auth/resolve` on `UserServiceUrl` with each account's Firebase ID token in the JSON field `idToken`. Use a principal with invoke permission on `UserServiceEndpointArn`. Verify HTTP 200 with distinct user IDs and record each account's `tenantId` and `userId`.
 2. Call `POST /internal/v1/memories/search` with the note text in `query`. Include each account's IDs in the signed `x-tenant-id` and `x-user-id` headers. Verify that the note ID appears only in the owner's results.
 3. Call `POST /internal/v1/memories` twice with the owner's signed headers and the same body. Set `entryType` to `conversation_summary`, put a unique marker in `content`, and reuse the same `idempotencyKey`. Verify that both responses return the same ID. Use each account's Firebase bearer token on public `GET /v1/memories` with the marker as `keyword` to verify that only the owner sees the single synthetic summary.
-4. Verify unsigned requests to the two internal memory routes return HTTP 403 on `InternalMemoryServiceUrl` and HTTP 404 on `MemoryServiceUrl`. Verify the removed resolver returns HTTP 404 on public Memory and on IAM-authenticated internal Memory requests.
+4. Call `POST /internal/v1/mcp/memories` with the owner's signed headers, a unique marker in `content`, and an `idempotencyKey`. Repeat the call with the same key. Verify both responses return the same ID and the Note credit balance decreases once. Call `POST /internal/v1/mcp/memories/search` with the marker and verify only the owner's memory appears. Verify blank content, blank queries, and out-of-range `topK` values return HTTP 400.
+5. Verify unsigned requests to the MCP and existing internal memory routes return HTTP 403 on `InternalMemoryServiceUrl` and HTTP 404 on `MemoryServiceUrl`. Verify the removed resolver returns HTTP 404 on public Memory and on IAM-authenticated internal Memory requests.
 
 ## Ask service
 

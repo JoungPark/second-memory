@@ -692,4 +692,77 @@ describe('MemoriesService', () => {
     expect(repository.searchByVector).not.toHaveBeenCalled();
     expect(repository.searchByKeyword).not.toHaveBeenCalled();
   });
+
+  it('creates MCP notes through the public save flow without related memories', async () => {
+    service = await createService('inline');
+    const memory = { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' };
+    embeddingService.embedText.mockResolvedValue([1, 0, 0]);
+    repository.create.mockResolvedValue({ created: true, memory });
+
+    const response = await service.createMcpMemory(context, {
+      content: 'Save this note',
+      idempotencyKey: 'mcp-save-1',
+    });
+
+    expect(response).toEqual(memory);
+    expect(credits.charge).toHaveBeenCalledTimes(1);
+    expect(credits.charge).toHaveBeenCalledWith(context, 'capture');
+    expect(repository.create).toHaveBeenCalledWith(
+      context,
+      {
+        entryType: 'note',
+        content: 'Save this note',
+        idempotencyKey: 'mcp-save-1',
+        includeContext: false,
+      },
+      { vector: [1, 0, 0], model: 'sentence-transformers/all-MiniLM-L6-v2' },
+    );
+    expect(repository.searchByVector).not.toHaveBeenCalled();
+    expect(credits.refund).not.toHaveBeenCalled();
+  });
+
+  it('charges once for repeated MCP saves with the same idempotency key', async () => {
+    service = await createService('inline');
+    const memory = { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' };
+    embeddingService.embedText.mockResolvedValue([1, 0, 0]);
+    repository.create.mockResolvedValue({ created: true, memory });
+
+    await service.createMcpMemory(context, { content: 'Save this note', idempotencyKey: 'mcp-save-1' });
+    repository.findByIdempotencyKey.mockResolvedValueOnce(memory);
+    const second = await service.createMcpMemory(context, { content: 'Save this note', idempotencyKey: 'mcp-save-1' });
+
+    expect(second).toEqual(memory);
+    expect(credits.charge).toHaveBeenCalledTimes(1);
+    expect(embeddingService.embedText).toHaveBeenCalledTimes(1);
+  });
+
+  it('defaults MCP search to ten results and keeps the charge for zero matches', async () => {
+    service = await createService('inline');
+    embeddingService.embedText.mockResolvedValue([1, 0, 0]);
+    repository.searchByVector.mockResolvedValue([]);
+    repository.searchByKeyword.mockResolvedValue({ results: [] });
+
+    const response = await service.searchMcpMemories(context, { query: '  missing memory  ' });
+
+    expect(response).toEqual({ results: [] });
+    expect(credits.charge).toHaveBeenCalledTimes(1);
+    expect(embeddingService.embedText).toHaveBeenCalledWith('missing memory');
+    expect(repository.searchByVector).toHaveBeenCalledWith(context, { query: 'missing memory', topK: 10 }, [1, 0, 0]);
+    expect(repository.searchByKeyword).toHaveBeenCalledWith(context, { query: 'missing memory', topK: 10 });
+    expect(credits.refund).not.toHaveBeenCalled();
+  });
+
+  it('refunds MCP search when embedding falls back to keywords', async () => {
+    service = await createService('inline');
+    embeddingService.embedText.mockRejectedValue(new EmbeddingUnavailableError('Could not reach embedding API'));
+    repository.searchByKeyword.mockResolvedValue({ results: [] });
+
+    const response = await service.searchMcpMemories(context, { query: 'travel plans', topK: 25 });
+
+    expect(response).toEqual({ results: [] });
+    expect(credits.charge).toHaveBeenCalledWith(context, 'capture');
+    expect(credits.refund).toHaveBeenCalledWith(context, 'note-charge');
+    expect(repository.searchByVector).not.toHaveBeenCalled();
+    expect(repository.searchByKeyword).toHaveBeenCalledWith(context, { query: 'travel plans', topK: 25 });
+  });
 });

@@ -181,6 +181,14 @@ Read a saved summary by session ID. Requires the same account headers. Returns H
 
 Search memories by vector similarity (requires `x-tenant-id` and `x-user-id` headers). Ask includes this work in the message charge. Results below `MIN_SEARCH_SCORE` (default `0.35`) are excluded; keyword fallback scores are not filtered by this vector threshold.
 
+### `POST /internal/v1/mcp/memories`
+
+Create a `note` for an MCP client (requires `x-tenant-id` and `x-user-id` headers). Send `{ "content": "..." }` with an optional `idempotencyKey`. Content must contain a non-whitespace character and is limited to 10000 characters. The key is limited to 128 characters. The route uses the public save path, charges one Note credit, and does not look up related memories. Repeating a key returns the existing memory without another charge.
+
+### `POST /internal/v1/mcp/memories/search`
+
+Search memories for an MCP client using the public search path and credit rules. Send `{ "query": "..." }` with an optional `topK` from 1 to 50. The query is trimmed and limited to 2000 characters. `topK` defaults to 10. Zero-result searches keep the charge; unavailable embeddings refund it and use keyword fallback.
+
 ### `GET /health`
 
 Returns service and database health.

@@ -156,6 +156,8 @@ describe('Lambda Web HTTP profile', () => {
       '/internal/v1/memories',
       '/internal/v1/memories/search',
       '/internal/v1/memories/summary-by-session',
+      '/internal/v1/mcp/memories',
+      '/internal/v1/mcp/memories/search',
       '/internal/v1/auth/resolve',
     ]) {
       await http.post(path).set('x-tenant-id', 'tenant').set('x-user-id', 'user').expect(404);
@@ -180,12 +182,18 @@ describe('Lambda Web HTTP profile', () => {
 });
 
 describe('Internal memory HTTP profile', () => {
-  it('exposes search and summary writes without a User Service endpoint', async () => {
+  it('exposes internal MCP, search, and summary routes with credit access', async () => {
     const module = await Test.createTestingModule({
       imports: [AppModule.forProfile('lambda-web-internal')],
     })
       .overrideProvider(ConfigService)
-      .useValue(new ConfigService({ lambdaWeb: true }))
+      .useValue(
+        new ConfigService({
+          lambdaWeb: true,
+          awsRegion: 'ap-southeast-2',
+          userServiceUrl: 'https://users.example.test',
+        }),
+      )
       .compile();
     const app = module.createNestApplication();
     configureHttp(app, 'lambda-web-internal');
@@ -206,6 +214,56 @@ describe('Internal memory HTTP profile', () => {
         .send({ sessionId })
         .expect(200, { summary });
       expect(lookup).toHaveBeenCalledWith({ tenantId: 'tenant', userId: 'user' }, sessionId);
+
+      const createMcp = jest
+        .spyOn(app.get(MemoriesService), 'createMcpMemory')
+        .mockResolvedValue({ id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' });
+      const searchMcp = jest.spyOn(app.get(MemoriesService), 'searchMcpMemories').mockResolvedValue({ results: [] });
+      await http.post('/internal/v1/mcp/memories').send({ content: 'Save this note' }).expect(400);
+      await http
+        .post('/internal/v1/mcp/memories')
+        .set('x-tenant-id', 'tenant')
+        .set('x-user-id', 'user')
+        .send({ content: '   ' })
+        .expect(400);
+      await http
+        .post('/internal/v1/mcp/memories')
+        .set('x-tenant-id', 'tenant')
+        .set('x-user-id', 'user')
+        .send({ content: 'Save this note', idempotencyKey: 'x'.repeat(129) })
+        .expect(400);
+      await http
+        .post('/internal/v1/mcp/memories')
+        .set('x-tenant-id', 'tenant')
+        .set('x-user-id', 'user')
+        .send({ content: 'Save this note', idempotencyKey: 'mcp-save-1' })
+        .expect(201, { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' });
+      expect(createMcp).toHaveBeenCalledWith(
+        { tenantId: 'tenant', userId: 'user' },
+        { content: 'Save this note', idempotencyKey: 'mcp-save-1' },
+      );
+
+      await http.post('/internal/v1/mcp/memories/search').send({ query: 'travel' }).expect(400);
+      await http
+        .post('/internal/v1/mcp/memories/search')
+        .set('x-tenant-id', 'tenant')
+        .set('x-user-id', 'user')
+        .send({ query: '   ' })
+        .expect(400);
+      await http
+        .post('/internal/v1/mcp/memories/search')
+        .set('x-tenant-id', 'tenant')
+        .set('x-user-id', 'user')
+        .send({ query: 'travel', topK: 51 })
+        .expect(400);
+      await http
+        .post('/internal/v1/mcp/memories/search')
+        .set('x-tenant-id', 'tenant')
+        .set('x-user-id', 'user')
+        .send({ query: '  travel plans  ' })
+        .expect(200, { results: [] });
+      expect(searchMcp).toHaveBeenCalledWith({ tenantId: 'tenant', userId: 'user' }, { query: 'travel plans' });
+
       await http.get('/v1/memories').expect(404);
       await http.get('/docs-json').expect(404);
     } finally {

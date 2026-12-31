@@ -4,6 +4,8 @@ import { CreditsClientService } from '@second-memory/nest-credits';
 import { MEMORY_WRITE_REJECTED } from '@second-memory/shared-types';
 import type {
   CreateInternalMemoryRequest,
+  CreateMcpMemoryRequest,
+  CreateMcpMemoryResponse,
   CreateMemoryRequest,
   CreateMemoryResponse,
   FetchMemoriesByIdsRequest,
@@ -11,6 +13,8 @@ import type {
   ListMemoriesQuery,
   ListMemoriesResponse,
   RequestContext,
+  SearchMcpMemoriesRequest,
+  SearchMcpMemoriesResponse,
   SearchMemoriesRequest,
   SearchMemoriesResponse,
   SearchMemoryResult,
@@ -72,6 +76,15 @@ export class MemoriesService {
       if (error instanceof EmbeddingUnavailableError) throw new ServiceUnavailableException(error.message);
       throw error;
     }
+  }
+
+  async createMcpMemory(context: RequestContext, request: CreateMcpMemoryRequest): Promise<CreateMcpMemoryResponse> {
+    return this.createMemory(context, {
+      entryType: 'note',
+      content: request.content,
+      idempotencyKey: request.idempotencyKey,
+      includeContext: false,
+    });
   }
 
   async createInternalMemory(
@@ -196,6 +209,16 @@ export class MemoriesService {
     }
 
     return result.response;
+  }
+
+  async searchMcpMemories(
+    context: RequestContext,
+    request: SearchMcpMemoriesRequest,
+  ): Promise<SearchMcpMemoriesResponse> {
+    return this.searchPublicMemories(context, {
+      query: request.query,
+      topK: request.topK ?? 10,
+    });
   }
 
   private async executeSearch(
