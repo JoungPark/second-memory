@@ -1,13 +1,16 @@
 import { ServiceUnavailableException, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { OAuthActiveIntrospectionResponse, OAuthIntrospectionResponse } from '@second-memory/shared-types';
+import { InternalApiResponseError } from '@second-memory/nest-internal-api';
 import request from 'supertest';
 import { AppModule } from '../app.module';
 import { McpIntrospectionClient } from './auth/mcp-introspection.client';
+import { McpMemoryClient } from './tools/mcp-memory.client';
 
 const RESOURCE = 'https://mcp.example.test/mcp';
 const ISSUER = 'https://oauth.example.test';
 const OAUTH_SERVICE = 'https://oauth-internal.example.test';
+const MEMORY_SERVICE = 'https://memory-internal.example.test';
 const RESOURCE_METADATA = 'https://mcp.example.test/.well-known/oauth-protected-resource/mcp';
 const ACTIVE: OAuthActiveIntrospectionResponse = {
   active: true,
@@ -23,6 +26,8 @@ describe('McpController', () => {
   let previousEnvironment: NodeJS.ProcessEnv;
   let app: INestApplication;
   let introspect: jest.Mock<Promise<OAuthIntrospectionResponse>, [string]>;
+  let searchMemories: jest.Mock;
+  let createMemory: jest.Mock;
 
   beforeEach(async () => {
     previousEnvironment = process.env;
@@ -31,11 +36,16 @@ describe('McpController', () => {
       MCP_RESOURCE_URL: RESOURCE,
       OAUTH_ISSUER_URL: ISSUER,
       OAUTH_SERVICE_URL: OAUTH_SERVICE,
+      MEMORY_SERVICE_URL: MEMORY_SERVICE,
     };
     introspect = jest.fn();
+    searchMemories = jest.fn();
+    createMemory = jest.fn();
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(McpIntrospectionClient)
       .useValue({ introspect })
+      .overrideProvider(McpMemoryClient)
+      .useValue({ searchMemories, createMemory })
       .compile();
     app = module.createNestApplication();
     await app.init();
@@ -122,7 +132,11 @@ describe('McpController', () => {
     });
 
     const listed = await postMcp({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, 'valid-token').expect(200);
-    expect(listed.body).toMatchObject({ jsonrpc: '2.0', id: 2, result: { tools: [] } });
+    expect(listed.body).toMatchObject({
+      jsonrpc: '2.0',
+      id: 2,
+      result: { tools: [{ name: 'search_memories' }, { name: 'create_memory' }] },
+    });
     await postMcp({ jsonrpc: '2.0', id: 3, method: 'ping' }, 'valid-token').expect(200);
     expect(introspect).toHaveBeenCalledTimes(3);
   });
@@ -150,5 +164,157 @@ describe('McpController', () => {
       'valid-token',
     ).expect(403);
     expect(createResponse.headers['www-authenticate']).toContain('scope="memories:write"');
+    expect(searchMemories).not.toHaveBeenCalled();
+    expect(createMemory).not.toHaveBeenCalled();
+  });
+
+  it('searches with the validated user context, trimmed query, and default topK', async () => {
+    const results = [
+      {
+        id: 'memory-1',
+        entryType: 'note',
+        content: 'Trip to Kyoto',
+        occurredAt: '2026-08-11T00:00:00.000Z',
+        score: 0.92,
+      },
+    ];
+    introspect.mockResolvedValue({ ...ACTIVE, scopes: ['memories:read'] });
+    searchMemories.mockResolvedValue({ results });
+
+    const response = await postMcp(
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'search_memories', arguments: { query: '  travel plans  ' } },
+      },
+      'valid-token',
+    ).expect(200);
+
+    expect(searchMemories).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-a',
+        tenantId: 'tenant-a',
+        clientId: 'client-a',
+        resource: RESOURCE,
+        scopes: ['memories:read'],
+      }),
+      { query: 'travel plans', topK: 10 },
+    );
+    expect(response.body).toMatchObject({
+      jsonrpc: '2.0',
+      id: 1,
+      result: {
+        content: [{ type: 'text', text: JSON.stringify({ results }) }],
+        structuredContent: { results },
+      },
+    });
+    expect(response.body.result.isError).toBeUndefined();
+  });
+
+  it('returns an empty successful result when search matches nothing', async () => {
+    introspect.mockResolvedValue({ ...ACTIVE, scopes: ['memories:read'] });
+    searchMemories.mockResolvedValue({ results: [] });
+
+    const response = await postMcp(
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'search_memories', arguments: { query: 'missing', topK: 25 } },
+      },
+      'valid-token',
+    ).expect(200);
+
+    expect(searchMemories).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user-a' }), {
+      query: 'missing',
+      topK: 25,
+    });
+    expect(response.body.result).toMatchObject({ structuredContent: { results: [] } });
+    expect(response.body.result.isError).toBeUndefined();
+  });
+
+  it('creates a note with the validated user context and forwards the idempotency key', async () => {
+    introspect.mockResolvedValue({ ...ACTIVE, scopes: ['memories:write'] });
+    createMemory.mockResolvedValue({ id: 'memory-2', createdAt: '2026-08-11T00:00:00.000Z' });
+
+    const response = await postMcp(
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'create_memory',
+          arguments: { content: 'Save this note', idempotencyKey: 'mcp-save-1' },
+        },
+      },
+      'valid-token',
+    ).expect(200);
+
+    expect(createMemory).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user-a', tenantId: 'tenant-a' }), {
+      content: 'Save this note',
+      idempotencyKey: 'mcp-save-1',
+    });
+    expect(response.body.result).toMatchObject({
+      content: [{ type: 'text', text: JSON.stringify({ id: 'memory-2', createdAt: '2026-08-11T00:00:00.000Z' }) }],
+      structuredContent: { id: 'memory-2', createdAt: '2026-08-11T00:00:00.000Z' },
+    });
+    expect(response.body.result.isError).toBeUndefined();
+  });
+
+  it('returns JSON-RPC invalid params for invalid tool arguments before calling Memory Service', async () => {
+    introspect.mockResolvedValue({ ...ACTIVE, scopes: ['memories:read', 'memories:write'] });
+    const invalidCalls = [
+      { name: 'search_memories', arguments: { query: '   ' } },
+      { name: 'search_memories', arguments: { query: 'travel', topK: 51 } },
+      { name: 'search_memories', arguments: { query: 'travel', userId: 'attacker' } },
+      { name: 'create_memory', arguments: { content: '   ' } },
+      { name: 'create_memory', arguments: { content: 'Save this', idempotencyKey: 'x'.repeat(129) } },
+      { name: 'create_memory', arguments: { content: 'Save this', userId: 'attacker' } },
+    ];
+
+    for (const [index, params] of invalidCalls.entries()) {
+      const response = await postMcp(
+        { jsonrpc: '2.0', id: index + 1, method: 'tools/call', params },
+        'valid-token',
+      ).expect(200);
+      expect(response.body.error?.code).toBe(-32602);
+    }
+    expect(searchMemories).not.toHaveBeenCalled();
+    expect(createMemory).not.toHaveBeenCalled();
+  });
+
+  it('returns safe tool errors for upstream and credit failures', async () => {
+    introspect.mockResolvedValue({ ...ACTIVE, scopes: ['memories:read', 'memories:write'] });
+    searchMemories.mockRejectedValueOnce(new InternalApiResponseError(500));
+    createMemory.mockRejectedValueOnce(new InternalApiResponseError(429, 'INSUFFICIENT_CREDITS'));
+
+    const searchResponse = await postMcp(
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'search_memories', arguments: { query: 'travel' } },
+      },
+      'valid-token',
+    ).expect(200);
+    expect(searchResponse.body.result).toEqual({
+      isError: true,
+      content: [{ type: 'text', text: 'Could not search memories right now. Try again later.' }],
+    });
+
+    const createResponse = await postMcp(
+      {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'create_memory', arguments: { content: 'Save this note' } },
+      },
+      'valid-token',
+    ).expect(200);
+    expect(createResponse.body.result).toEqual({
+      isError: true,
+      content: [{ type: 'text', text: 'Not enough Note credits.' }],
+    });
   });
 });

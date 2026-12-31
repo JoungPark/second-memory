@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import {
   DEFAULT_LOCAL_MCP_RESOURCE_URL,
+  DEFAULT_LOCAL_MEMORY_SERVICE_URL,
   DEFAULT_LOCAL_OAUTH_ISSUER_URL,
   DEFAULT_LOCAL_OAUTH_SERVICE_URL,
 } from '../../config/configuration';
@@ -14,6 +15,7 @@ function createSettings(overrides: Record<string, string> = {}, lambdaWeb = true
         resourceUrl: 'https://mcp.example.test/mcp',
         issuerUrl: 'https://oauth.example.test',
         oauthServiceUrl: 'https://oauth-internal.example.test',
+        memoryServiceUrl: 'https://memory-internal.example.test',
         ...overrides,
       },
     }),
@@ -26,6 +28,7 @@ describe('McpSettings', () => {
     expect(settings.resourceUrl).toBe('https://mcp.example.test/mcp');
     expect(settings.issuerUrl).toBe('https://oauth.example.test');
     expect(settings.oauthServiceUrl).toBe('https://oauth-internal.example.test');
+    expect(settings.memoryServiceUrl).toBe('https://memory-internal.example.test');
     expect(settings.resourceMetadataUrl).toBe('https://mcp.example.test/.well-known/oauth-protected-resource/mcp');
   });
 
@@ -35,6 +38,7 @@ describe('McpSettings', () => {
         resourceUrl: DEFAULT_LOCAL_MCP_RESOURCE_URL,
         issuerUrl: DEFAULT_LOCAL_OAUTH_ISSUER_URL,
         oauthServiceUrl: DEFAULT_LOCAL_OAUTH_SERVICE_URL,
+        memoryServiceUrl: DEFAULT_LOCAL_MEMORY_SERVICE_URL,
       },
       false,
     );
@@ -60,6 +64,9 @@ describe('McpSettings', () => {
     );
     expect(() => createSettings({ oauthServiceUrl: 'https://oauth-internal.example.test/' })).toThrow(
       'OAUTH_SERVICE_URL must be an exact HTTPS origin without a path, query, or fragment',
+    );
+    expect(() => createSettings({ memoryServiceUrl: 'http://memory-internal.example.test' })).toThrow(
+      'MEMORY_SERVICE_URL must be an exact HTTPS origin without a path, query, or fragment',
     );
   });
 });

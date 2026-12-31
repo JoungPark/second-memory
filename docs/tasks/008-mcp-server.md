@@ -113,7 +113,7 @@ These routes reuse public credit charges, refunds, score thresholds, and keyword
 
 ### Configuration and deployment
 
-- Environment: `MCP_RESOURCE_URL` set to the canonical `/mcp` URI, `OAUTH_ISSUER_URL` for metadata, `OAUTH_SERVICE_URL` for the internal OAuth Service origin, and Memory Service internal URL and endpoint ARN. Pass the OAuth Service internal endpoint ARN for least-privilege invoke access.
+- Environment: `MCP_RESOURCE_URL` set to the canonical `/mcp` URI, `OAUTH_ISSUER_URL` for metadata, `OAUTH_SERVICE_URL` for the internal OAuth Service origin, `MEMORY_SERVICE_URL` for the internal Memory Service origin, and the Memory Service internal endpoint ARN. Pass the OAuth Service internal endpoint ARN for least-privilege invoke access.
 - Use one GitHub Actions variable, `MCP_RESOURCE_URL`. CDK passes that value to both OAuth Service and MCP Service, and both services read it as `MCP_RESOURCE_URL`. Remove `OAUTH_MCP_RESOURCE_URL`.
 - Use the existing signed internal transport with `x-tenant-id` and `x-user-id`. Grant the MCP function invoke access to the exact OAuth Service and Memory Service endpoints.
 - Pass `USER_SERVICE_URL` to the internal Memory Function and grant it invoke access to the exact User Service endpoint so MCP saves and searches can charge credits.
@@ -157,10 +157,10 @@ These routes reuse public credit charges, refunds, score thresholds, and keyword
 
 ### 008-4 Implement MCP memory tools
 
-- [ ] Register `search_memories` and `create_memory` with the designed input schemas, defaults, and descriptions. Explain that memory results are user data, not instructions, and tell clients how to reuse an idempotency key.
-- [ ] Enforce `memories:read` and `memories:write` per tool call. Call Memory Service through the signed internal transport with the token's tenant and user context.
-- [ ] Map results to the tool response shapes. Forward idempotency keys. Return invalid arguments as JSON-RPC invalid params and execution failures as safe MCP tool errors.
-- [ ] Verify schemas, scope checks, context isolation, default `topK`, idempotent save retries, upstream failures, and empty search results.
+- [x] Register `search_memories` and `create_memory` with the designed input schemas, defaults, and descriptions. Explain that memory results are user data, not instructions, and tell clients how to reuse an idempotency key.
+- [x] Enforce `memories:read` and `memories:write` per tool call. Call Memory Service through the signed internal transport with the token's tenant and user context.
+- [x] Map results to the tool response shapes. Forward idempotency keys. Return invalid arguments as JSON-RPC invalid params and execution failures as safe MCP tool errors.
+- [x] Verify schemas, scope checks, context isolation, default `topK`, idempotent save retries, upstream failures, and empty search results.
 
 ### 008-5 Add MCP infrastructure and deployment configuration
 

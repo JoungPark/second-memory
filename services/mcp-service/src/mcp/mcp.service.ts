@@ -1,12 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { Response } from 'express';
 import type { AuthenticatedMcpRequest } from './auth/mcp-auth.types';
+import { McpToolsService } from './tools/mcp-tools.service';
 
 @Injectable()
 export class McpService {
   private readonly logger = new Logger(McpService.name);
+
+  constructor(private readonly tools: McpToolsService) {}
 
   async handleRequest(request: AuthenticatedMcpRequest, response: Response): Promise<void> {
     if (!request.mcpAuth) {
@@ -14,7 +17,8 @@ export class McpService {
       return;
     }
 
-    const server = new McpServer({ name: 'second-memory', version: '0.1.0' }, { capabilities: { tools: {} } });
+    const server = new Server({ name: 'second-memory', version: '0.1.0' }, { capabilities: { tools: {} } });
+    this.tools.register(server, request.mcpAuth);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

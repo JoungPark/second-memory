@@ -1,8 +1,11 @@
 import type { OAuthScope } from '@second-memory/shared-types';
 
+export const SEARCH_MEMORIES_TOOL = { name: 'search_memories', scope: 'memories:read' } as const;
+export const CREATE_MEMORY_TOOL = { name: 'create_memory', scope: 'memories:write' } as const;
+
 export const MCP_TOOL_SCOPES = {
-  search_memories: 'memories:read',
-  create_memory: 'memories:write',
+  [SEARCH_MEMORIES_TOOL.name]: SEARCH_MEMORIES_TOOL.scope,
+  [CREATE_MEMORY_TOOL.name]: CREATE_MEMORY_TOOL.scope,
 } as const satisfies Record<string, OAuthScope>;
 
 export function requiredScopesForBody(body: unknown): OAuthScope[] {

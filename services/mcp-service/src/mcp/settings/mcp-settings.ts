@@ -6,6 +6,7 @@ export class McpSettings {
   readonly resourceUrl: string;
   readonly issuerUrl: string;
   readonly oauthServiceUrl: string;
+  readonly memoryServiceUrl: string;
   readonly resourceMetadataUrl: string;
 
   constructor(config: ConfigService) {
@@ -13,6 +14,7 @@ export class McpSettings {
     this.resourceUrl = requiredMcpResource(config, 'mcp.resourceUrl', 'MCP_RESOURCE_URL', allowHttp);
     this.issuerUrl = requiredOrigin(config, 'mcp.issuerUrl', 'OAUTH_ISSUER_URL', allowHttp);
     this.oauthServiceUrl = requiredOrigin(config, 'mcp.oauthServiceUrl', 'OAUTH_SERVICE_URL', allowHttp);
+    this.memoryServiceUrl = requiredOrigin(config, 'mcp.memoryServiceUrl', 'MEMORY_SERVICE_URL', allowHttp);
     this.resourceMetadataUrl = `${new URL(this.resourceUrl).origin}/.well-known/oauth-protected-resource/mcp`;
   }
 }
