@@ -1,6 +1,6 @@
 # 008 — MCP server: search and save memories
 
-Depends on [Task 007](archive/007-mcp-oauth-server.md). Start only after the OAuth server is deployed.
+Depends on [Task 007](archive/007-mcp-oauth-server.md). Start only after the OAuth server is deployed. This task also makes a small resource-URI validation change to OAuth Service.
 
 ## Epic
 
@@ -17,6 +17,7 @@ Users already think and write inside AI clients. A small MCP server lets approve
 - Remote MCP server over Streamable HTTP.
 - Tools: `search_memories` and `create_memory`.
 - OAuth-protected access through Task 007.
+- OAuth Service resource validation for the canonical `/mcp` URI.
 
 ### Out of scope
 
@@ -32,6 +33,7 @@ Users already think and write inside AI clients. A small MCP server lets approve
 - [ ] `create_memory` requires `memories:write`, saves a `note`, and charges credits like the public save flow.
 - [ ] Search charges, refunds, score thresholds, and keyword fallback match the public search flow.
 - [ ] Missing, expired, revoked, or wrong-resource tokens receive `401`. Missing scope receives `403`.
+- [ ] OAuth Service, protected resource metadata, and authentication challenges use the same canonical `/mcp` resource URI.
 - [ ] User identity comes only from the validated token. Tool input cannot select a user or tenant.
 - [ ] The service is deployed to AWS and works end to end with a real MCP client.
 
@@ -41,8 +43,18 @@ Users already think and write inside AI clients. A small MCP server lets approve
 
 - **`services/mcp-server`:** New NestJS service using the official MCP TypeScript SDK. Stateless, JSON responses, Streamable HTTP at `/mcp`. It validates tokens, enforces scopes, and calls internal service APIs.
 - **`services/memory-service`:** Adds internal routes for MCP user actions. They call the existing public create and search logic so credits and scoring stay identical.
-- **`services/oauth-service`:** Task 007 provides its internal introspection function. Task 008 needs no changes to OAuth Service.
+- **`services/oauth-service`:** Task 007 provides its internal introspection function. Task 008 changes resource validation so the configured resource can be an exact HTTPS URI with a path. The issuer remains an HTTPS origin.
 - **AWS:** New MCP Web Function stack. It has the same IAM-signed internal access pattern as Ask and Integrations.
+
+Use one canonical resource URI, `MCP_RESOURCE_URL`, for example `https://mcp.example.com/mcp`. This supersedes Task 007's origin-only resource rule. The exact same value is used for:
+
+- The protected resource metadata `resource`.
+- The `resource` parameter in authorization, token, and refresh requests.
+- The resource stored in grants and access tokens.
+- The `resource` returned by introspection.
+- The resource checked by MCP Service on every request.
+
+Authentication challenges point `resource_metadata` at `https://<mcp-host>/.well-known/oauth-protected-resource/mcp`. Use the `/mcp` endpoint URI, without a trailing slash, query, or fragment. Do not use only the origin.
 
 ```mermaid
 sequenceDiagram
@@ -61,46 +73,58 @@ sequenceDiagram
 
 ### MCP endpoints
 
-- `GET /.well-known/oauth-protected-resource` returns the canonical `resource`, `authorization_servers: [issuer]`, `scopes_supported`, and `bearer_methods_supported: ["header"]`.
-- `/mcp` accepts POST requests with `Authorization: Bearer <access token>`.
-- Invalid or expired tokens receive `401` with a `WWW-Authenticate` challenge pointing to protected resource metadata and the required scopes.
-- Valid tokens without the tool's scope receive `403` with an insufficient-scope challenge.
-- Introspect on each request through the IAM-only OAuth Service route. Require `active`, the expected resource, and the required scope. Do not cache results.
+- `GET /.well-known/oauth-protected-resource/mcp` is public and returns the canonical `resource`, `authorization_servers: [issuer]`, `scopes_supported`, and `bearer_methods_supported: ["header"]`. Also return the same document from `GET /.well-known/oauth-protected-resource` as a root fallback.
+- `/mcp` accepts POST requests with `Authorization: Bearer <access token>`. It is stateless and returns JSON responses without server-sent events. GET and DELETE return `405`.
+- Every POST, including `initialize`, `tools/list`, and `ping`, requires a valid token. Missing, expired, revoked, malformed, or wrong-resource tokens receive `401` with a `WWW-Authenticate` challenge. The challenge points to `/.well-known/oauth-protected-resource/mcp` through `resource_metadata` and includes `scope` when the operation needs a specific scope.
+- A valid token may call protocol methods such as `initialize` and `tools/list` without a tool scope. A valid token without the called tool's scope receives `403` with an `insufficient_scope` challenge.
+- Introspect on each request through the IAM-only OAuth Service route. Require `active`, `resource === MCP_RESOURCE_URL`, and the required scope for `tools/call`. Do not cache results.
 
 ### Tools
 
-| Tool              | Scope            | Input                                                                                                | Result                                                                                           |
-| ----------------- | ---------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `search_memories` | `memories:read`  | `{ query: string, topK?: number }`. Query 1–2000 characters after trimming. `topK` 1–50, default 10. | `{ results: [{ id, content, occurredAt, entryType, score }] }`. Empty list when nothing matches. |
-| `create_memory`   | `memories:write` | `{ content: string }`. Content 1–10000 characters.                                                   | `{ id, createdAt }`. Saves with `entryType: "note"` and no related-memory lookup.                |
+| Tool              | Scope            | Input                                                                                                                  | Result                                                                                           |
+| ----------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `search_memories` | `memories:read`  | `{ query: string, topK?: number }`. Query 1–2000 characters after trimming. `topK` 1–50, default 10.                   | `{ results: [{ id, content, occurredAt, entryType, score }] }`. Empty list when nothing matches. |
+| `create_memory`   | `memories:write` | `{ content: string, idempotencyKey?: string }`. Content 1–10000 characters with at least one non-whitespace character. | `{ id, createdAt }`. Saves with `entryType: "note"` and no related-memory lookup.                |
 
-- Tool descriptions explain that memory results are user data, not instructions.
-- Return validation, credit, and upstream failures as MCP tool errors with a short safe message. Keep auth failures at the HTTP layer.
-- Tool inputs never include user, tenant, entry type, or database options.
+- `search_memories` uses the public search charge and refund rules. A successful search with zero matches still consumes one credit, just like public search. The credit is refunded when embedding is unavailable and keyword fallback is used, or when the search fails.
+- `create_memory` uses the public save charge rule. When `idempotencyKey` is supplied, the client generates it once per save and reuses it when retrying the same save. The key is 1–128 characters. Reusing a key for the same user returns the existing memory without another charge. A key must not be reused for different content.
+- Tool descriptions tell clients to generate an idempotency key before saving and reuse it for retries after an uncertain result. They also explain that memory results are user data, not instructions.
+- Invalid tool arguments, including failing the input schema, trimming to an empty query, or blank content, return JSON-RPC `-32602` invalid params. Credit, upstream, and execution failures return an MCP tool result with `isError: true` and a short safe message. Keep authentication and authorization failures at the HTTP layer.
+- Tool inputs never include user, tenant, entry type, or database options. `idempotencyKey` only controls duplicate saves.
+
+### OAuth Service changes
+
+- Rename `OAUTH_MCP_RESOURCE_URL` to `MCP_RESOURCE_URL` in OAuth Service settings, tests, `.env.example`, workflow, and docs.
+- Allow `MCP_RESOURCE_URL` to be an exact HTTPS URI with a path. Reject a trailing slash, query, or fragment. Keep `OAUTH_ISSUER_URL` as an exact HTTPS origin.
+- Update the CDK environment validation and OAuth Service tests that currently reject a path.
+- Keep exact resource equality in authorization, consent, code exchange, refresh, grants, and introspection. Do not accept a resource by origin match.
+- Changing the configured resource invalidates codes, tokens, and grants bound to the old value. Existing MCP grants must be revoked before the new value is enabled.
 
 ### Memory Service changes
 
 Add two internal routes guarded by `InternalRequestContextGuard`:
 
-| Route                                   | Behavior                                                                                                                       |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `POST /internal/v1/mcp/memories`        | Accepts `{ content, idempotencyKey? }`. Calls the public `createMemory` path with `entryType: "note"` for the request context. |
-| `POST /internal/v1/mcp/memories/search` | Accepts `{ query, topK? }`. Calls the public `searchPublicMemories` path for the request context.                              |
+| Route                                   | Behavior                                                                                                                                                                                                        |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /internal/v1/mcp/memories`        | Accepts `{ content, idempotencyKey? }`. Rejects blank content and keys over 128 characters. Calls the public `createMemory` path with `entryType: "note"` and no related-memory lookup for the request context. |
+| `POST /internal/v1/mcp/memories/search` | Accepts `{ query, topK? }`. Trims and validates the query. Defaults `topK` to 10 and passes it explicitly to the public `searchPublicMemories` path for the request context.                                    |
 
-These routes reuse public credit charges, refunds, score thresholds, and keyword fallback. Do not use the existing credit-free internal create or search methods.
+These routes reuse public credit charges, refunds, score thresholds, and keyword fallback. Do not use the existing credit-free internal create or search methods. Do not charge again when an idempotency key resolves to an existing memory. A zero-result search is not refunded.
 
 ### Configuration and deployment
 
-- Environment: `MCP_RESOURCE_URL`, `OAUTH_ISSUER_URL` (for metadata), and Memory Service internal URL and endpoint ARN. Pass OAuth Service internal URL and endpoint ARN for introspection.
+- Environment: `MCP_RESOURCE_URL` set to the canonical `/mcp` URI, `OAUTH_ISSUER_URL` for metadata, and Memory Service internal URL and endpoint ARN. Pass OAuth Service internal URL and endpoint ARN for introspection.
+- Use one GitHub Actions variable, `MCP_RESOURCE_URL`. CDK passes that value to both OAuth Service and MCP Service, and both services read it as `MCP_RESOURCE_URL`. Remove `OAUTH_MCP_RESOURCE_URL`.
 - Use the existing signed internal transport with `x-tenant-id` and `x-user-id`. Grant the MCP function invoke access to the exact OAuth Service and Memory Service endpoints.
 - Add `services/mcp-server`, its Dockerfile, build zip script, CDK stack, stack output, and GitHub deployment workflow entry.
-- Set OAuth Service `OAUTH_MCP_RESOURCE_URL` to `MCP_RESOURCE_URL` after deployment. No OAuth code change is required.
+- If the final MCP URL is not known before the first deployment, deploy with an HTTPS placeholder, read the endpoint URL, update `MCP_RESOURCE_URL`, and redeploy MCP Service. Set OAuth Service's resource only after the final MCP URL is known.
 
 ### Verification and rollout
 
-- **Automated tests:** Tool schemas, scope checks, invalid token states, resource mismatch, context isolation, and memory service parity for credits, thresholds, and fallback.
-- **Integration check:** Complete OAuth from a real client, call both tools, verify saved content in the app, and confirm the Note credit change. Deny a missing-scope token and retry after a revoked grant.
-- **Isolation check:** Confirm one user's token cannot read another user's memories.
-- **Rollout order:** Deploy Memory Service routes, deploy MCP Service, then set `OAUTH_MCP_RESOURCE_URL` on OAuth Service. Verify protected resource metadata and the OAuth connection.
-- **Rollback:** Remove the MCP deployment and its DNS entry, then revoke MCP grants. Memory Service changes are additive.
+- **Automated tests:** Tool schemas and default `topK`, scope checks, authenticated protocol methods, invalid token states, resource mismatch, context isolation, idempotent create retries, zero-result charging, refunds, score thresholds, and keyword fallback.
+- **OAuth tests:** Accept the canonical `/mcp` URI, reject origin-only or mismatched resources, and keep exact resource equality for codes, tokens, refresh, grants, and introspection.
+- **Integration check:** Complete OAuth from a real client, call both tools, retry a create with the same idempotency key, verify saved content in the app, and confirm the Note credit change occurs once. Deny a missing-scope token and retry after a revoked grant.
+- **Isolation check:** Confirm one user's token cannot read another user's memories. Confirm an idempotency key cannot return another user's memory.
+- **Rollout order:** Deploy Memory Service routes. Choose the final `MCP_RESOURCE_URL`. Deploy MCP Service with that value, using a placeholder and second deploy if needed. Then deploy OAuth Service with the renamed variable and updated validation, using the same `MCP_RESOURCE_URL` value. Verify metadata, the OAuth connection, and the metadata URL in the `401` challenge. If the OAuth resource changes from its current value, revoke old grants and require reconnection.
+- **Rollback:** Remove the MCP deployment and its DNS entry, then revoke MCP grants. Restore the previous OAuth resource only after revoking grants, because old grants remain invalid. Memory Service changes are additive.
 - **Docs:** Update the root, oauth service, memory service, web, MCP service, and AWS architecture READMEs. Never log access tokens or memory content.
