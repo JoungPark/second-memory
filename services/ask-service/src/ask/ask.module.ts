@@ -6,9 +6,9 @@ import { AskController } from './ask.controller';
 import { AskService } from './ask.service';
 import { OpenAiCompatibleService } from '../llm/openai-compatible.service';
 import { MemoryModule } from '../memory/memory.module';
-import { DynamoDbSessionStore } from '../sessions/dynamodb-session-store';
-import { SessionStore } from '../sessions/session-store';
-import { SessionStoreService } from '../sessions/session-store.service';
+import { DynamoSessionStore } from '../sessions/dynamo-session-store';
+import { SessionRepository } from '../sessions/session-repository';
+import { InMemorySessionStore } from '../sessions/in-memory-session-store';
 
 @Module({
   imports: [UserServiceAuthModule, CreditsClientModule, MemoryModule],
@@ -22,8 +22,8 @@ export class AskModule {
       providers: [
         ...(lambdaWeb ? [{ provide: DynamoDBClient, useFactory: () => new DynamoDBClient({ maxAttempts: 1 }) }] : []),
         {
-          provide: SessionStore,
-          useClass: lambdaWeb ? DynamoDbSessionStore : SessionStoreService,
+          provide: SessionRepository,
+          useClass: lambdaWeb ? DynamoSessionStore : InMemorySessionStore,
         },
       ],
     };

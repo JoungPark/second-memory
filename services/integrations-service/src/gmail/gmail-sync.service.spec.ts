@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { RequestContext } from '@second-memory/shared-types';
 import { MemoryCaptureService } from '../capture/memory-capture.service';
 import type { ConnectionRecord } from '../connections/connection-record';
-import type { DynamoConnectionsStore } from '../connections/dynamo-connections-store';
+import type { ConnectionsStore } from '../connections/connections-store';
 import { GMAIL_READONLY_SCOPE } from '../connections/google-oauth.client';
 import { ConnectionNeedsReauthError, type GoogleTokenService } from '../connections/google-token.service';
 import {
@@ -95,7 +95,7 @@ function fixture(batchLimit = 5) {
   );
   const service = new GmailSyncService(
     new ConfigService({ gmailSync: { batchLimit } }),
-    connections as unknown as DynamoConnectionsStore,
+    connections as unknown as ConnectionsStore,
     syncStore as unknown as GmailSyncStore,
     tokens as unknown as GoogleTokenService,
     gmail as unknown as GmailClient,

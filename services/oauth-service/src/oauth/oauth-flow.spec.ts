@@ -41,7 +41,7 @@ const ACCOUNT_TOKENS: Record<string, typeof ACCOUNT> = {
   'firebase-token-b': OTHER_ACCOUNT,
 };
 
-class InMemoryOAuthRepository implements OAuthRepository {
+class InMemoryOAuthStore implements OAuthRepository {
   readonly pending = new Map<string, PendingAuthorizationRequest>();
   readonly codes = new Map<string, AuthorizationCodeRecord>();
   readonly grants = new Map<string, GrantRecord>();
@@ -228,7 +228,7 @@ class InMemoryOAuthRepository implements OAuthRepository {
 interface TestContext {
   app: INestApplication;
   http: ReturnType<INestApplication['getHttpServer']>;
-  repository: InMemoryOAuthRepository;
+  repository: InMemoryOAuthStore;
   authorization: OAuthAuthorizationService;
   consent: OAuthConsentService;
   loader: jest.Mock;
@@ -249,7 +249,7 @@ const cimdMetadata = new Map<string, unknown>([
   ],
 ]);
 
-async function bootInternal(repository: InMemoryOAuthRepository): Promise<INestApplication> {
+async function bootInternal(repository: InMemoryOAuthStore): Promise<INestApplication> {
   const module = await Test.createTestingModule({ imports: [AppModule.forProfile('internal')] })
     .overrideProvider(OAUTH_REPOSITORY)
     .useValue(repository)
@@ -261,7 +261,7 @@ async function bootInternal(repository: InMemoryOAuthRepository): Promise<INestA
 }
 
 async function boot(): Promise<TestContext> {
-  const repository = new InMemoryOAuthRepository();
+  const repository = new InMemoryOAuthStore();
   const loader: jest.Mock = jest.fn(async (clientId: string) => {
     if (!cimdMetadata.has(clientId)) throw new Error('Not found');
     return cimdMetadata.get(clientId);
@@ -404,7 +404,7 @@ describe('OAuth protocol endpoints', () => {
   it('does not expose OAuth protocol routes on the internal profile', async () => {
     const module = await Test.createTestingModule({ imports: [AppModule.forProfile('internal')] })
       .overrideProvider(OAUTH_REPOSITORY)
-      .useValue(new InMemoryOAuthRepository())
+      .useValue(new InMemoryOAuthStore())
       .compile();
     const app = module.createNestApplication();
     configureHttp(app, 'internal', []);

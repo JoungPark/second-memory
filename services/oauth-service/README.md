@@ -24,7 +24,7 @@ Local requests use loopback port 3005. `GET /health` returns `{ "status": "ok", 
 
 ## OAuth protocol
 
-The service uses `@node-oauth/oauth2-server` for token grant mechanics and [DynamoDB](src/oauth/persistence/dynamo-oauth.repository.ts) for persisted OAuth state. Each HTTP-facing feature service has one controller. Client resolution is exposed through the `OAuthClientResolver` port, while registration has its own service.
+The service uses `@node-oauth/oauth2-server` for token grant mechanics and [DynamoDB](src/oauth/persistence/dynamo-oauth.store.ts) for persisted OAuth state. Each HTTP-facing feature service has one controller. Client resolution is exposed through the `OAuthClientResolver` port, while registration has its own service.
 
 ```text
 src/oauth/

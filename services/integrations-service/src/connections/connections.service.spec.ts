@@ -3,8 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import type { GoogleIntegration, RequestContext } from '@second-memory/shared-types';
 import { Logger } from '@nestjs/common';
 import { type ConnectionRecord, type OAuthStateRecord } from './connection-record';
-import { ConnectionLinkConflictError, DynamoConnectionsStore } from './dynamo-connections-store';
-import { DynamoStateStore } from './dynamo-state-store';
+import { ConnectionLinkConflictError, ConnectionsStore } from './connections-store';
+import { OAuthStateStore } from './oauth-state-store';
 import { ConnectionsService } from './connections.service';
 import {
   GMAIL_READONLY_SCOPE,
@@ -99,8 +99,8 @@ function fixture() {
   };
   const service = new ConnectionsService(
     new ConfigService({ web: { connectionsReturnUrl: 'https://localhost:3000' } }),
-    connections as unknown as DynamoConnectionsStore,
-    states as unknown as DynamoStateStore,
+    connections as unknown as ConnectionsStore,
+    states as unknown as OAuthStateStore,
     oauth as unknown as GoogleOAuthClient,
     cipher as unknown as TokenCipher,
   );
@@ -623,8 +623,8 @@ describe('ConnectionsService', () => {
         () =>
           new ConnectionsService(
             new ConfigService({ web: { connectionsReturnUrl: invalid } }),
-            {} as DynamoConnectionsStore,
-            {} as DynamoStateStore,
+            {} as ConnectionsStore,
+            {} as OAuthStateStore,
             {} as GoogleOAuthClient,
             {} as TokenCipher,
           ),

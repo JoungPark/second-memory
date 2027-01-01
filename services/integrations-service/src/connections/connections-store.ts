@@ -28,7 +28,7 @@ export interface SaveConnectionResult {
   created: boolean;
 }
 
-export class DynamoConnectionsStore {
+export class ConnectionsStore {
   constructor(
     private readonly client: DynamoDBClient,
     private readonly table: string,

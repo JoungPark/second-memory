@@ -1,5 +1,5 @@
 import type { SearchMemoryResult } from '@second-memory/shared-types';
-import type { SessionTurn } from '../sessions/session-store';
+import type { SessionTurn } from '../sessions/session-repository';
 
 const EXCERPT_MAX_LENGTH = 200;
 const PROMPT_MEMORY_MAX_LENGTH = 2000;

@@ -10,8 +10,8 @@ import type {
   StartConnectionResponse,
 } from '@second-memory/shared-types';
 import { toInstant, type ConnectionRecord } from './connection-record';
-import { ConnectionLinkConflictError, DynamoConnectionsStore } from './dynamo-connections-store';
-import { DynamoStateStore } from './dynamo-state-store';
+import { ConnectionLinkConflictError, ConnectionsStore } from './connections-store';
+import { OAuthStateStore } from './oauth-state-store';
 import {
   GOOGLE_IDENTITY_SCOPES,
   GoogleOAuthClient,
@@ -65,8 +65,8 @@ export class ConnectionsService {
 
   constructor(
     config: ConfigService,
-    private readonly connections: DynamoConnectionsStore,
-    private readonly states: DynamoStateStore,
+    private readonly connections: ConnectionsStore,
+    private readonly states: OAuthStateStore,
     private readonly oauth: GoogleOAuthClient,
     private readonly cipher: TokenCipher,
   ) {

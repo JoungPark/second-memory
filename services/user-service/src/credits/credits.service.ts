@@ -10,7 +10,7 @@ import type {
 } from '@second-memory/shared-types';
 import { isRetryableCancellation, waitForContention } from '../database/dynamo-transactions';
 import { creditField, type CreditCounts } from './credit-items';
-import { DynamoCreditsStore } from './dynamo-credits-store';
+import { CreditsStore } from './credits-store';
 
 const DAY_MS = 86_400_000;
 const MAX_WRITE_ATTEMPTS = 5;
@@ -34,7 +34,7 @@ export class CreditsService {
   private readonly defaults: CreditCounts;
 
   constructor(
-    private readonly store: DynamoCreditsStore,
+    private readonly store: CreditsStore,
     config: ConfigService,
   ) {
     this.defaults = {

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { toInstant, type ConnectionRecord } from './connection-record';
-import { DynamoConnectionsStore } from './dynamo-connections-store';
+import { ConnectionsStore } from './connections-store';
 import { GoogleOAuthClient, GoogleOAuthError } from './google-oauth.client';
 import { TokenCipher } from './token-cipher';
 
@@ -16,7 +16,7 @@ export class GoogleTokenService {
   private readonly logger = new Logger(GoogleTokenService.name);
 
   constructor(
-    private readonly connections: DynamoConnectionsStore,
+    private readonly connections: ConnectionsStore,
     private readonly cipher: TokenCipher,
     private readonly oauth: GoogleOAuthClient,
   ) {}

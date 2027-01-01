@@ -5,8 +5,8 @@ import { ConfigService } from '@nestjs/config';
 import { UserServiceAuthModule } from '@second-memory/nest-auth';
 import { ConnectionsController } from './connections.controller';
 import { ConnectionsService } from './connections.service';
-import { DynamoConnectionsStore } from './dynamo-connections-store';
-import { DynamoStateStore } from './dynamo-state-store';
+import { ConnectionsStore } from './connections-store';
+import { OAuthStateStore } from './oauth-state-store';
 import { GoogleOAuthClient } from './google-oauth.client';
 import { GoogleTokenService } from './google-token.service';
 import { TokenCipher } from './token-cipher';
@@ -34,15 +34,15 @@ import { TokenCipher } from './token-cipher';
       inject: [ConfigService],
     },
     {
-      provide: DynamoConnectionsStore,
+      provide: ConnectionsStore,
       useFactory: (config: ConfigService, client: DynamoDBClient) =>
-        new DynamoConnectionsStore(client, config.getOrThrow<string>('integrations.tableName')),
+        new ConnectionsStore(client, config.getOrThrow<string>('integrations.tableName')),
       inject: [ConfigService, DynamoDBClient],
     },
     {
-      provide: DynamoStateStore,
+      provide: OAuthStateStore,
       useFactory: (config: ConfigService, client: DynamoDBClient) =>
-        new DynamoStateStore(client, config.getOrThrow<string>('integrations.tableName')),
+        new OAuthStateStore(client, config.getOrThrow<string>('integrations.tableName')),
       inject: [ConfigService, DynamoDBClient],
     },
     {
@@ -54,6 +54,6 @@ import { TokenCipher } from './token-cipher';
     ConnectionsService,
     GoogleTokenService,
   ],
-  exports: [GoogleTokenService, DynamoConnectionsStore, DynamoDBClient],
+  exports: [GoogleTokenService, ConnectionsStore, DynamoDBClient],
 })
 export class ConnectionsModule {}

@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { RequestContext } from '@second-memory/shared-types';
 import type { ConnectionRecord } from '../connections/connection-record';
-import type { DynamoConnectionsStore } from '../connections/dynamo-connections-store';
+import type { ConnectionsStore } from '../connections/connections-store';
 import {
   GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
   GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
@@ -10,7 +10,7 @@ import {
 import { ConnectionNeedsReauthError, type GoogleTokenService } from '../connections/google-token.service';
 import { CalendarApiError, type CalendarClient, type GoogleCalendar } from './calendar.client';
 import { CalendarGoogleAccessService } from './calendar-google-access.service';
-import type { DynamoCalendarSelectionStore, SelectedCalendarRecord } from './calendar-selection-store';
+import type { CalendarSelectionStore, SelectedCalendarRecord } from './calendar-selection-store';
 import { CalendarSelectionService } from './calendar-selection.service';
 
 const alice: RequestContext = {
@@ -95,13 +95,13 @@ function fixture() {
   store.replaceSelection.mockResolvedValue(undefined);
 
   const googleAccess = new CalendarGoogleAccessService(
-    connections as unknown as DynamoConnectionsStore,
+    connections as unknown as ConnectionsStore,
     googleTokens as unknown as GoogleTokenService,
   );
   const service = new CalendarSelectionService(
     googleAccess,
     calendarClient as unknown as CalendarClient,
-    store as unknown as DynamoCalendarSelectionStore,
+    store as unknown as CalendarSelectionStore,
   );
   return { service, connections, googleTokens, calendarClient, store };
 }

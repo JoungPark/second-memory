@@ -5,7 +5,7 @@ import {
   PutItemCommand,
 } from '@aws-sdk/client-dynamodb';
 import { encodeOAuthStateItem, type OAuthStateRecord } from './connection-record';
-import { DynamoStateStore, OAuthStateConflictError } from './dynamo-state-store';
+import { OAuthStateStore, OAuthStateConflictError } from './oauth-state-store';
 
 const state: OAuthStateRecord = {
   state: 'oauth-state_1234567890',
@@ -25,11 +25,11 @@ const state: OAuthStateRecord = {
 
 function fixture() {
   const send = jest.fn();
-  const store = new DynamoStateStore({ send } as unknown as DynamoDBClient, 'integration-data');
+  const store = new OAuthStateStore({ send } as unknown as DynamoDBClient, 'integration-data');
   return { send, store };
 }
 
-describe('DynamoStateStore', () => {
+describe('OAuthStateStore', () => {
   it('stores state with a TTL and rejects duplicate state values', async () => {
     const { store, send } = fixture();
     send.mockResolvedValueOnce({});

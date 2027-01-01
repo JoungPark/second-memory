@@ -14,12 +14,12 @@ import { CalendarApiError, CalendarClient, type GoogleCalendar, type GoogleCalen
 import { formatCalendarEvent, type CalendarEventMemory } from './calendar-event';
 import { CalendarGoogleAccessService } from './calendar-google-access.service';
 import {
-  DynamoCalendarSelectionStore,
+  CalendarSelectionStore,
   type CalendarSelectionInput,
   type SelectedCalendarRecord,
 } from './calendar-selection-store';
 import {
-  DynamoCalendarSyncStore,
+  CalendarSyncStore,
   type CalendarEventMappingRecord,
   type CalendarEventMappingStatus,
 } from './calendar-sync-store';
@@ -61,8 +61,8 @@ export class CalendarSyncService {
     config: ConfigService,
     private readonly googleAccess: CalendarGoogleAccessService,
     private readonly calendarClient: CalendarClient,
-    private readonly selectionStore: DynamoCalendarSelectionStore,
-    private readonly syncStore: DynamoCalendarSyncStore,
+    private readonly selectionStore: CalendarSelectionStore,
+    private readonly syncStore: CalendarSyncStore,
     private readonly memory: InternalMemoryClient,
   ) {
     this.pastDays = config.get<number>('calendarSync.pastDays', 90);

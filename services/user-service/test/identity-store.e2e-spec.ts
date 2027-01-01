@@ -1,6 +1,6 @@
 import { CreateTableCommand, DeleteTableCommand, DynamoDBClient, ScanCommand } from '@aws-sdk/client-dynamodb';
 import { randomUUID } from 'node:crypto';
-import { DynamoIdentityStore } from '../src/identity/dynamodb/dynamo-identity-store';
+import { IdentityStore } from '../src/identity/identity-store';
 import { UsersService } from '../src/identity/users.service';
 
 describe('DynamoDB identity storage', () => {
@@ -14,7 +14,7 @@ describe('DynamoDB identity storage', () => {
       credentials: { accessKeyId: 'local', secretAccessKey: 'local' },
     });
     const table = `user-data-${randomUUID()}`;
-    const service = new UsersService(new DynamoIdentityStore(client, table));
+    const service = new UsersService(new IdentityStore(client, table));
 
     try {
       await client.send(

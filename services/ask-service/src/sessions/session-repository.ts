@@ -21,7 +21,7 @@ export interface SessionTransaction {
   remove(): Promise<void>;
 }
 
-export abstract class SessionStore {
+export abstract class SessionRepository {
   abstract withSession<T>(
     context: RequestContext,
     sessionId: string | undefined,

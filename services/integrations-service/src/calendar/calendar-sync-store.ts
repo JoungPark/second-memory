@@ -166,7 +166,7 @@ function decodeMapping(item: Item): CalendarEventMappingRecord {
   };
 }
 
-export class DynamoCalendarSyncStore {
+export class CalendarSyncStore {
   constructor(
     private readonly client: DynamoDBClient,
     private readonly table: string,

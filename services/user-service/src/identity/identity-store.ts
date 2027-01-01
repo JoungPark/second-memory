@@ -1,15 +1,15 @@
 import { DynamoDBClient, GetItemCommand } from '@aws-sdk/client-dynamodb';
 import type { ResolveIdentityResponse } from '@second-memory/shared-types';
-import { IdentityConflictError, type IdentityRecord } from '../identity-record';
+import { IdentityConflictError, type IdentityRecord } from './identity-record';
 import { decodeIdentityItem, firebaseKey, identityItems, userKey, type IdentityKey } from './identity-item';
 import {
   isAmbiguousWrite,
   isRetryableCancellation,
   waitForContention,
   writeTransaction,
-} from '../../database/dynamo-transactions';
+} from '../database/dynamo-transactions';
 
-export class DynamoIdentityStore {
+export class IdentityStore {
   constructor(
     private readonly client: DynamoDBClient,
     private readonly table: string,

@@ -8,11 +8,7 @@ import {
   type AttributeValue,
 } from '@aws-sdk/client-dynamodb';
 import { calendarKeyFor } from './calendar-selection-store';
-import {
-  CALENDAR_SYNC_LEASE_TTL_MS,
-  DynamoCalendarSyncStore,
-  type CalendarEventMappingRecord,
-} from './calendar-sync-store';
+import { CALENDAR_SYNC_LEASE_TTL_MS, CalendarSyncStore, type CalendarEventMappingRecord } from './calendar-sync-store';
 
 type Item = Record<string, AttributeValue>;
 
@@ -112,11 +108,11 @@ class MemoryDynamoClient {
 
 function fixture() {
   const client = new MemoryDynamoClient();
-  const store = new DynamoCalendarSyncStore(client as unknown as DynamoDBClient, 'integration-data');
+  const store = new CalendarSyncStore(client as unknown as DynamoDBClient, 'integration-data');
   return { client, store };
 }
 
-describe('DynamoCalendarSyncStore event mappings', () => {
+describe('CalendarSyncStore event mappings', () => {
   it('saves, reads, lists, updates, and deletes mappings keyed by account, calendar, and event', async () => {
     const { client, store } = fixture();
 
@@ -197,7 +193,7 @@ describe('DynamoCalendarSyncStore event mappings', () => {
   });
 });
 
-describe('DynamoCalendarSyncStore lease', () => {
+describe('CalendarSyncStore lease', () => {
   it('acquires only when absent or expired, and releases only its own lease', async () => {
     const { store } = fixture();
     const now = 1_000;

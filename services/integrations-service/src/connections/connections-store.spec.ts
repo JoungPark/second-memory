@@ -9,7 +9,7 @@ import {
   type TransactWriteItem,
 } from '@aws-sdk/client-dynamodb';
 import { type ConnectionRecord, type Item } from './connection-record';
-import { ConnectionLinkConflictError, DynamoConnectionsStore } from './dynamo-connections-store';
+import { ConnectionLinkConflictError, ConnectionsStore } from './connections-store';
 
 const userId = '00000000-0000-4000-8000-000000000001';
 const otherUserId = '00000000-0000-4000-8000-000000000002';
@@ -118,11 +118,11 @@ class MemoryDynamoClient {
 
 function fixture() {
   const client = new MemoryDynamoClient();
-  const store = new DynamoConnectionsStore(client as unknown as DynamoDBClient, 'integration-data');
+  const store = new ConnectionsStore(client as unknown as DynamoDBClient, 'integration-data');
   return { client, store };
 }
 
-describe('DynamoConnectionsStore', () => {
+describe('ConnectionsStore', () => {
   it('stores, reads, lists, and deletes a connection with its user-scoped Google link', async () => {
     const { client, store } = fixture();
     await expect(store.saveConnection(connection)).resolves.toEqual({ connection, created: true });

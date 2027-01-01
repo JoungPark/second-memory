@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { RequestContext } from '@second-memory/shared-types';
 import type { ConnectionRecord } from '../connections/connection-record';
-import { DynamoConnectionsStore } from '../connections/dynamo-connections-store';
+import { ConnectionsStore } from '../connections/connections-store';
 import { hasGoogleIntegrationScopes } from '../connections/google-oauth.client';
 import { ConnectionNeedsReauthError, GoogleTokenService } from '../connections/google-token.service';
 
@@ -15,7 +15,7 @@ export class CalendarGoogleAccessService {
   private readonly logger = new Logger(CalendarGoogleAccessService.name);
 
   constructor(
-    private readonly connections: DynamoConnectionsStore,
+    private readonly connections: ConnectionsStore,
     private readonly googleTokens: GoogleTokenService,
   ) {}
 

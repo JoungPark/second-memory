@@ -18,7 +18,7 @@ export class OAuthStateConflictError extends Error {
   }
 }
 
-export class DynamoStateStore {
+export class OAuthStateStore {
   constructor(
     private readonly client: DynamoDBClient,
     private readonly table: string,

@@ -184,7 +184,7 @@ function decodeSelectedCalendarItem(item: Item): SelectedCalendarRecord {
   };
 }
 
-export class DynamoCalendarSelectionStore {
+export class CalendarSelectionStore {
   constructor(
     private readonly client: DynamoDBClient,
     private readonly table: string,

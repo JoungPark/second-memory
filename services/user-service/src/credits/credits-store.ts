@@ -4,7 +4,7 @@ import { writeTransaction } from '../database/dynamo-transactions';
 import { balanceKey, chargeKey, creditField, creditKey, decodeAudit, decodeBalance } from './credit-items';
 import type { AuditRecord, CreditCounts } from './credit-items';
 
-export class DynamoCreditsStore {
+export class CreditsStore {
   constructor(
     private readonly client: DynamoDBClient,
     private readonly table: string,

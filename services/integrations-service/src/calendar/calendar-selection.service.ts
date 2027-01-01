@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Logger, ServiceUnavailableException } 
 import type { CalendarListResponse, RequestContext } from '@second-memory/shared-types';
 import { CalendarClient, type GoogleCalendar } from './calendar.client';
 import { CalendarGoogleAccessService } from './calendar-google-access.service';
-import { DynamoCalendarSelectionStore, type CalendarSelectionInput } from './calendar-selection-store';
+import { CalendarSelectionStore, type CalendarSelectionInput } from './calendar-selection-store';
 
 @Injectable()
 export class CalendarSelectionService {
@@ -11,7 +11,7 @@ export class CalendarSelectionService {
   constructor(
     private readonly googleAccess: CalendarGoogleAccessService,
     private readonly calendarClient: CalendarClient,
-    private readonly selectionStore: DynamoCalendarSelectionStore,
+    private readonly selectionStore: CalendarSelectionStore,
   ) {}
 
   async listCalendars(context: RequestContext, connectionId: string): Promise<CalendarListResponse> {

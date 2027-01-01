@@ -19,19 +19,20 @@ This document defines naming rules for NestJS services and AWS CDK infrastructur
 | Internal controller  | `internal-<resource>.controller.ts` | `Internal<Resource>Controller` | `InternalMemoriesController`, `InternalAuthController` |
 | Business logic       | `<resource>.service.ts`             | `<Resource>Service`            | `MemoriesService`, `CreditsService`                    |
 | Outbound HTTP client | `<service>.client.ts`               | `<Service>Client`              | `MemoryClient`, `InternalMemoryClient`                 |
-| State adapter        | `<resource>-store.ts`               | `<Resource>Store`              | `CreditsStore`, `CalendarSyncStore`                    |
-| Postgres persistence | `<resource>.repository.ts`          | `<Resource>Repository`         | `MemoriesRepository`                                   |
+| State adapter        | `<resource>-store.ts`               | `<Resource>Store`              | `CreditsStore`, `DynamoOAuthStore`                     |
+| Domain persistence   | `<resource>.repository.ts`          | `<Resource>Repository`         | `MemoriesRepository`, `OAuthRepository`                |
 | Role provider        | `<role>.ts`                         | `<Role>` suffix                | `McpAuthGuard`, `SearchMemoriesTool`, `TokenCipher`    |
 
 - External controllers have no prefix. Internal controllers use `Internal`.
 - The controller noun matches the route resource. For example, a controller at `v1/oauth/authorizations` is `OAuthAuthorizationConsentController`.
 - Protocol and well-known controllers may use `@Controller()` with explicit paths. Name them after the protocol role, such as `OAuthTokenController` or `McpController`.
 - Use `Service` for business logic and `Client` for outbound service calls. Do not use `*ClientService` or `*StoreService`.
-- Use `Store` for stateful adapters and `Repository` for Postgres/Prisma domain persistence.
+- Use `Repository` for storage-agnostic domain persistence ports and domain repositories, such as `OAuthRepository`, `SessionRepository`, and `MemoriesRepository`. Use `Store` for concrete state adapters, such as `DynamoOAuthStore`, `DynamoSessionStore`, and `InMemorySessionStore`.
+- Keep `Repository` storage-agnostic. Put the backing technology on the concrete `Store` implementation, not on the repository port.
 - Omit the storage technology from class, file, and folder names by default. Use `IdentityStore`, `CreditsStore`, `ConnectionsStore`, `CalendarSelectionStore`, `CalendarSyncStore`, and `GmailSyncStore` rather than `Dynamo*` names. Do not create a `dynamodb/` folder unless multiple implementations coexist.
-- Keep a technology qualifier only when multiple implementations of the capability coexist or the concrete class needs to differ from its interface, such as `InMemorySessionStore` and `DynamoSessionStore`, or `OAuthStore` and `DynamoOAuthStore`.
+- Keep a technology qualifier only when multiple implementations of the capability coexist or the concrete class needs to differ from its interface, such as `InMemorySessionStore` and `DynamoSessionStore`, or `OAuthRepository` and `DynamoOAuthStore`.
 - Do not put `Db` in a store class name. Use `DynamoSessionStore`, not `DynamoDbSessionStore`.
-- Name the interface and injection token for the capability, such as `SessionStore`, `OAuthStore`, or `OAuthClientResolver`. Name implementations for their backing mechanism or role when a qualifier is needed, such as `InMemorySessionStore` or `DynamoOAuthStore`.
+- Name interfaces, abstract classes, and injection tokens for the capability or port, such as `SessionRepository`, `OAuthRepository`, or `OAuthClientResolver`. Name concrete implementations for their backing mechanism or role when a qualifier is needed, such as `InMemorySessionStore`, `DynamoSessionStore`, or `DynamoOAuthStore`.
 - Keep `OAuth` and `Mcp` spelling in identifiers. Do not switch between `Mcp` and `MCP` in code names.
 - Service-local DTO and method names follow the same boundary. If an external and internal name would collide, use the `External` prefix, such as `ExternalSearchMemoriesDto`.
 

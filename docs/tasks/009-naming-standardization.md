@@ -82,11 +82,11 @@ Rename the following classes and files, updating imports and specs:
 - `DynamoCalendarSelectionStore` to `CalendarSelectionStore`; keep `calendar-selection-store.ts`.
 - `DynamoCalendarSyncStore` to `CalendarSyncStore`; keep `calendar-sync-store.ts`.
 - `GmailSyncStore` stays unchanged.
-- `DynamoOAuthRepository` and `OAuthRepository` to `DynamoOAuthStore` and `OAuthStore`; rename `persistence/oauth-repository.ts` to `persistence/oauth-store.ts` and `persistence/dynamo-oauth.repository.ts` to `persistence/dynamo-oauth.store.ts`.
+- `DynamoOAuthRepository` to `DynamoOAuthStore`; rename `persistence/dynamo-oauth.repository.ts` to `persistence/dynamo-oauth.store.ts`. Keep the storage-agnostic `OAuthRepository` interface, `OAUTH_REPOSITORY` token, and `persistence/oauth-repository.ts`.
 - `MemoryClientService` to `MemoryClient`.
-- `SessionStoreService` to `InMemorySessionStore`; rename `session-store.service.ts` to `in-memory-session-store.ts`.
+- `SessionStoreService` to `InMemorySessionStore`; rename `session-store.service.ts` to `in-memory-session-store.ts`. Rename the `SessionStore` port to `SessionRepository` in `session-repository.ts`.
 - `DynamoDbSessionStore` to `DynamoSessionStore`; rename `dynamodb-session-store.ts` to `dynamo-session-store.ts`.
-- `OAuthClientResolverService` to `OAuthClientResolver`.
+- `OAuthClientResolverService` to `CimdDcrClientResolver`; keep the existing `OAuthClientResolver` interface.
 
 Verify: `pnpm check` passes for Ask, OAuth, Integrations, and User Services. No `*ClientService`, `*StoreService`, or `DynamoDb*` provider names remain. The only remaining `Dynamo*` provider names are `DynamoSessionStore` and `DynamoOAuthStore`, each paired with another implementation or interface.
 

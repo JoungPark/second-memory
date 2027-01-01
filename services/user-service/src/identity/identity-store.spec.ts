@@ -4,8 +4,8 @@ import {
   TransactWriteItemsCommand,
   type DynamoDBClient,
 } from '@aws-sdk/client-dynamodb';
-import type { IdentityRecord } from '../identity-record';
-import { DynamoIdentityStore } from './dynamo-identity-store';
+import type { IdentityRecord } from './identity-record';
+import { IdentityStore } from './identity-store';
 import { identityItems } from './identity-item';
 
 const userId = '00000000-0000-4000-8000-000000000001';
@@ -18,10 +18,10 @@ const record: IdentityRecord = {
 
 function fixture() {
   const send = jest.fn();
-  return { send, store: new DynamoIdentityStore({ send } as unknown as DynamoDBClient, 'user-data') };
+  return { send, store: new IdentityStore({ send } as unknown as DynamoDBClient, 'user-data') };
 }
 
-describe('DynamoIdentityStore', () => {
+describe('IdentityStore', () => {
   it('reuses the entire transaction and token after an ambiguous write', async () => {
     const { store, send } = fixture();
     send

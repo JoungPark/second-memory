@@ -4,7 +4,7 @@ import type { RequestContext } from '@second-memory/shared-types';
 import { randomUUID } from 'node:crypto';
 import type { ConnectionRecord } from '../connections/connection-record';
 import { toInstant } from '../connections/connection-record';
-import type { DynamoConnectionsStore } from '../connections/dynamo-connections-store';
+import type { ConnectionsStore } from '../connections/connections-store';
 import {
   GOOGLE_CALENDAR_EVENTS_OWNED_READONLY_SCOPE,
   GOOGLE_CALENDAR_LIST_READONLY_SCOPE,
@@ -24,11 +24,11 @@ import { CalendarGoogleAccessService } from './calendar-google-access.service';
 import type {
   CalendarSelectionInput,
   CalendarSelectionStateRecord,
-  DynamoCalendarSelectionStore,
+  CalendarSelectionStore,
   SelectedCalendarRecord,
 } from './calendar-selection-store';
 import { CalendarSyncService } from './calendar-sync.service';
-import type { CalendarEventMappingRecord, DynamoCalendarSyncStore } from './calendar-sync-store';
+import type { CalendarEventMappingRecord, CalendarSyncStore } from './calendar-sync-store';
 
 const alice: RequestContext = {
   userId: '00000000-0000-4000-8000-000000000001',
@@ -254,7 +254,7 @@ function fixture(
   const connections = { findById: jest.fn().mockResolvedValue(options.connection ?? connectionRecord()) };
   const googleTokens = { getAccessToken: jest.fn().mockResolvedValue('access-token') };
   const googleAccess = new CalendarGoogleAccessService(
-    connections as unknown as DynamoConnectionsStore,
+    connections as unknown as ConnectionsStore,
     googleTokens as unknown as GoogleTokenService,
   );
   const calendarClient = {
@@ -284,8 +284,8 @@ function fixture(
     config,
     googleAccess,
     calendarClient as unknown as CalendarClient,
-    selectionStore as unknown as DynamoCalendarSelectionStore,
-    syncStore as unknown as DynamoCalendarSyncStore,
+    selectionStore as unknown as CalendarSelectionStore,
+    syncStore as unknown as CalendarSyncStore,
     memory as unknown as InternalMemoryClient,
   );
   return { service, connections, googleTokens, calendarClient, selectionStore, syncStore, memory };

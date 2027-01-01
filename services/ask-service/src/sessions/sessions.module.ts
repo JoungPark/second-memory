@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { SessionStoreService } from './session-store.service';
+import { InMemorySessionStore } from './in-memory-session-store';
 
 @Module({
-  providers: [SessionStoreService],
-  exports: [SessionStoreService],
+  providers: [InMemorySessionStore],
+  exports: [InMemorySessionStore],
 })
 export class SessionsModule {}

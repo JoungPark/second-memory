@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { InternalApiModule } from '@second-memory/nest-internal-api';
-import { MemoryClientService } from './memory-client.service';
+import { MemoryClient } from './memory.client';
 
 @Module({
   imports: [InternalApiModule],
-  providers: [MemoryClientService],
-  exports: [MemoryClientService],
+  providers: [MemoryClient],
+  exports: [MemoryClient],
 })
 export class MemoryModule {}

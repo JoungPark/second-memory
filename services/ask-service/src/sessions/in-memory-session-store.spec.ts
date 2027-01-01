@@ -2,10 +2,10 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { RequestContext } from '@second-memory/shared-types';
-import { SessionStoreService } from './session-store.service';
+import { InMemorySessionStore } from './in-memory-session-store';
 
-describe('SessionStoreService', () => {
-  let service: SessionStoreService;
+describe('InMemorySessionStore', () => {
+  let service: InMemorySessionStore;
 
   const context: RequestContext = {
     tenantId: 'tenant-1',
@@ -15,7 +15,7 @@ describe('SessionStoreService', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        SessionStoreService,
+        InMemorySessionStore,
         {
           provide: ConfigService,
           useValue: {
@@ -31,7 +31,7 @@ describe('SessionStoreService', () => {
       ],
     }).compile();
 
-    service = module.get(SessionStoreService);
+    service = module.get(InMemorySessionStore);
   });
 
   it('creates a new session when sessionId is omitted', () => {

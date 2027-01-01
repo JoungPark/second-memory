@@ -5,7 +5,7 @@ import { CIMD_LOADER, type CimdLoader } from './cimd-loader';
 import { isCimdClientId, parseCimdMetadata } from './cimd-metadata';
 
 @Injectable()
-export class OAuthClientResolverService implements OAuthClientResolver {
+export class CimdDcrClientResolver implements OAuthClientResolver {
   constructor(
     @Inject(OAUTH_REPOSITORY) private readonly repository: OAuthRepository,
     @Inject(CIMD_LOADER) private readonly cimdLoader: CimdLoader,

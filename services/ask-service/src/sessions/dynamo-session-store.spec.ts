@@ -1,8 +1,8 @@
 import { CreateTableCommand, DeleteTableCommand, DynamoDBClient, GetItemCommand } from '@aws-sdk/client-dynamodb';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
-import { DynamoDbSessionStore } from './dynamodb-session-store';
-import type { SessionTransaction } from './session-store';
+import { DynamoSessionStore } from './dynamo-session-store';
+import type { SessionTransaction } from './session-repository';
 
 const endpoint = process.env.ASK_TEST_DYNAMODB_ENDPOINT;
 const describeDynamoDb = endpoint ? describe : describe.skip;
@@ -20,8 +20,8 @@ describeDynamoDb('DynamoDB session store across instances', () => {
   };
   const firstClient = new DynamoDBClient(clientOptions);
   const secondClient = new DynamoDBClient(clientOptions);
-  const first = new DynamoDbSessionStore(config, firstClient);
-  const second = new DynamoDbSessionStore(config, secondClient);
+  const first = new DynamoSessionStore(config, firstClient);
+  const second = new DynamoSessionStore(config, secondClient);
 
   beforeAll(async () => {
     // Leave TTL deletion disabled so tests can check expiry while the item still exists.

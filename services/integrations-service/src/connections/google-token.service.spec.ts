@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { ConnectionRecord } from './connection-record';
-import { DynamoConnectionsStore } from './dynamo-connections-store';
+import { ConnectionsStore } from './connections-store';
 import { GoogleOAuthClient, GoogleOAuthError } from './google-oauth.client';
 import { ConnectionNeedsReauthError, GoogleTokenService } from './google-token.service';
 import { TokenCipher } from './token-cipher';
@@ -34,7 +34,7 @@ function fixture() {
   };
   const oauth = { refreshAccessToken: jest.fn() };
   const service = new GoogleTokenService(
-    connections as unknown as DynamoConnectionsStore,
+    connections as unknown as ConnectionsStore,
     cipher as unknown as TokenCipher,
     oauth as unknown as GoogleOAuthClient,
   );

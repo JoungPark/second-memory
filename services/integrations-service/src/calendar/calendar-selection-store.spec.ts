@@ -7,7 +7,7 @@ import {
   type AttributeValue,
   type TransactWriteItem,
 } from '@aws-sdk/client-dynamodb';
-import { DynamoCalendarSelectionStore, calendarKeyFor, type CalendarSelectionInput } from './calendar-selection-store';
+import { CalendarSelectionStore, calendarKeyFor, type CalendarSelectionInput } from './calendar-selection-store';
 
 type Item = Record<string, AttributeValue>;
 
@@ -105,11 +105,11 @@ class MemoryDynamoClient {
 
 function fixture() {
   const client = new MemoryDynamoClient();
-  const store = new DynamoCalendarSelectionStore(client as unknown as DynamoDBClient, 'integration-data');
+  const store = new CalendarSelectionStore(client as unknown as DynamoDBClient, 'integration-data');
   return { client, store };
 }
 
-describe('DynamoCalendarSelectionStore', () => {
+describe('CalendarSelectionStore', () => {
   it('seeds the primary calendar once when selection was never initialized', async () => {
     const { client, store } = fixture();
 

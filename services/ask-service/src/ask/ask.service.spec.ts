@@ -4,14 +4,14 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { CreditsClientService } from '@second-memory/nest-credits';
 import type { RequestContext } from '@second-memory/shared-types';
 import { OpenAiCompatibleService } from '../llm/openai-compatible.service';
-import { MemoryClientService, SummaryWriteRejectedError } from '../memory/memory-client.service';
-import { SessionStore, type SessionState, type SessionTransaction } from '../sessions/session-store';
+import { MemoryClient, SummaryWriteRejectedError } from '../memory/memory.client';
+import { SessionRepository, type SessionState, type SessionTransaction } from '../sessions/session-repository';
 import { AskService } from './ask.service';
 
 describe('AskService', () => {
   let service: AskService;
-  let memoryClient: jest.Mocked<MemoryClientService>;
-  let sessionStore: jest.Mocked<SessionStore>;
+  let memoryClient: jest.Mocked<MemoryClient>;
+  let sessionStore: jest.Mocked<SessionRepository>;
   let state: SessionState;
   let credits: { charge: jest.Mock; refund: jest.Mock };
   const save = jest.fn().mockResolvedValue(undefined);
@@ -37,7 +37,7 @@ describe('AskService', () => {
       getMemoriesByIds: jest.fn(),
       createInternalMemory: jest.fn(),
       summaryBySession: jest.fn().mockResolvedValue(null),
-    } as unknown as jest.Mocked<MemoryClientService>;
+    } as unknown as jest.Mocked<MemoryClient>;
 
     state = { ...session, turns: [] };
     credits = { charge: jest.fn().mockResolvedValue('ask-charge'), refund: jest.fn().mockResolvedValue(undefined) };
@@ -50,7 +50,7 @@ describe('AskService', () => {
           _id: string | undefined,
           operation: (session: SessionTransaction) => Promise<unknown>,
         ) => operation({ state, save, remove }),
-      ) as jest.Mocked<SessionStore>['withSession'],
+      ) as jest.Mocked<SessionRepository>['withSession'],
       deleteSession: jest.fn(),
     };
 
@@ -75,11 +75,11 @@ describe('AskService', () => {
           },
         },
         {
-          provide: MemoryClientService,
+          provide: MemoryClient,
           useValue: memoryClient,
         },
         {
-          provide: SessionStore,
+          provide: SessionRepository,
           useValue: sessionStore,
         },
         {

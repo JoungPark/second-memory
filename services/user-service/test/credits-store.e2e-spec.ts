@@ -3,8 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import type { ChargeCreditRequest } from '@second-memory/shared-types';
 import { randomUUID } from 'node:crypto';
 import { CreditsService } from '../src/credits/credits.service';
-import { DynamoCreditsStore } from '../src/credits/dynamo-credits-store';
-import { DynamoIdentityStore } from '../src/identity/dynamodb/dynamo-identity-store';
+import { CreditsStore } from '../src/credits/credits-store';
+import { IdentityStore } from '../src/identity/identity-store';
 import { UsersService } from '../src/identity/users.service';
 
 function ask(): ChargeCreditRequest {
@@ -41,9 +41,9 @@ describe('DynamoDB credit transactions', () => {
       }),
     );
     tableCreated = true;
-    users = new UsersService(new DynamoIdentityStore(client, table));
+    users = new UsersService(new IdentityStore(client, table));
     credits = new CreditsService(
-      new DynamoCreditsStore(client, table),
+      new CreditsStore(client, table),
       new ConfigService({ NOTE_DAILY_CREDIT_LIMIT: '1', ASK_DAILY_CREDIT_LIMIT: '1' }),
     );
   });

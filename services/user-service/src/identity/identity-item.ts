@@ -1,5 +1,5 @@
 import type { AttributeValue } from '@aws-sdk/client-dynamodb';
-import type { AccountRecord, IdentityRecord, TenantRecord } from '../identity-record';
+import type { AccountRecord, IdentityRecord, TenantRecord } from './identity-record';
 
 type Item = Record<string, AttributeValue>;
 export type IdentityKey = { pk: { S: string }; sk: { S: string } };

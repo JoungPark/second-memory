@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import type { CapturedEmailMemory, GmailSyncResponse, RequestContext } from '@second-memory/shared-types';
 import { MemoryCaptureService, type MemoryCaptureState } from '../capture/memory-capture.service';
 import { toInstant, type ConnectionRecord } from '../connections/connection-record';
-import { DynamoConnectionsStore } from '../connections/dynamo-connections-store';
+import { ConnectionsStore } from '../connections/connections-store';
 import { GMAIL_READONLY_SCOPE } from '../connections/google-oauth.client';
 import { ConnectionNeedsReauthError, GoogleTokenService } from '../connections/google-token.service';
 import { InsufficientIntegrationCreditsError } from '../credits/integration-credits.client';
@@ -20,7 +20,7 @@ export class GmailSyncService {
 
   constructor(
     config: ConfigService,
-    private readonly connections: DynamoConnectionsStore,
+    private readonly connections: ConnectionsStore,
     private readonly syncStore: GmailSyncStore,
     private readonly googleTokens: GoogleTokenService,
     private readonly gmail: GmailClient,

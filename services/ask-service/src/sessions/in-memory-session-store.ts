@@ -3,10 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { randomUUID } from 'crypto';
 import type { RequestContext } from '@second-memory/shared-types';
-import type { SessionState, SessionStore, SessionTransaction } from './session-store';
+import type { SessionState, SessionRepository, SessionTransaction } from './session-repository';
 
 @Injectable()
-export class SessionStoreService implements SessionStore {
+export class InMemorySessionStore implements SessionRepository {
   private readonly sessions = new Map<string, SessionState>();
   private readonly busy = new Set<string>();
   private readonly ttlMs: number;

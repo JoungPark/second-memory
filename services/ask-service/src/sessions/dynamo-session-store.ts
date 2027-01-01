@@ -19,7 +19,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import type { RequestContext } from '@second-memory/shared-types';
 import { randomUUID } from 'node:crypto';
-import type { SessionState, SessionStore, SessionTransaction } from './session-store';
+import type { SessionState, SessionRepository, SessionTransaction } from './session-repository';
 
 // A crashed execution loses its lease after Lambda's 70-second deadline.
 const LEASE_MS = 75_000;
@@ -52,8 +52,8 @@ function parsePayload(value: string | undefined): Pick<SessionState, 'turns' | '
 }
 
 @Injectable()
-export class DynamoDbSessionStore implements SessionStore, OnModuleDestroy {
-  private readonly logger = new Logger(DynamoDbSessionStore.name);
+export class DynamoSessionStore implements SessionRepository, OnModuleDestroy {
+  private readonly logger = new Logger(DynamoSessionStore.name);
   private readonly tableName: string;
   private readonly ttlMs: number;
 

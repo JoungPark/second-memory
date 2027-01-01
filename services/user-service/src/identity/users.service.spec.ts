@@ -1,4 +1,4 @@
-import type { DynamoIdentityStore } from './dynamodb/dynamo-identity-store';
+import type { IdentityStore } from './identity-store';
 import { UsersService } from './users.service';
 
 const existing = {
@@ -11,7 +11,7 @@ function fixture() {
     findByFirebaseUid: jest.fn(),
     createIdentity: jest.fn().mockResolvedValue(existing),
   };
-  return { service: new UsersService(dynamo as unknown as DynamoIdentityStore), dynamo };
+  return { service: new UsersService(dynamo as unknown as IdentityStore), dynamo };
 }
 
 describe('UsersService', () => {

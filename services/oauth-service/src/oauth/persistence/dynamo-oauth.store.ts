@@ -49,7 +49,7 @@ import type {
 
 type Key = Record<string, AttributeValue>;
 
-export class DynamoOAuthRepository implements OAuthRepository {
+export class DynamoOAuthStore implements OAuthRepository {
   constructor(
     private readonly client: DynamoDBClient,
     private readonly table: string,

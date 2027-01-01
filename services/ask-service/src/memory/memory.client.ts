@@ -20,7 +20,7 @@ export class SummaryWriteRejectedError extends ServiceUnavailableException {
 }
 
 @Injectable()
-export class MemoryClientService {
+export class MemoryClient {
   private readonly baseUrl: string;
   private readonly timeoutMs?: number;
 

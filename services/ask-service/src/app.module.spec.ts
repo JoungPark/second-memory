@@ -2,8 +2,8 @@ import { ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from './app.module';
 import { OpenAiCompatibleService } from './llm/openai-compatible.service';
-import { SessionStore } from './sessions/session-store';
-import { SessionStoreService } from './sessions/session-store.service';
+import { SessionRepository } from './sessions/session-repository';
+import { InMemorySessionStore } from './sessions/in-memory-session-store';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -95,8 +95,8 @@ it.each(['standalone', 'lambda'] as const)('resolves and propagates identity in 
   });
   const chat = jest.fn().mockResolvedValue({ content: 'Response' });
   const module = await Test.createTestingModule({ imports: [AppModule.forProfile(lambda)] })
-    .overrideProvider(SessionStore)
-    .useClass(SessionStoreService)
+    .overrideProvider(SessionRepository)
+    .useClass(InMemorySessionStore)
     .overrideProvider(OpenAiCompatibleService)
     .useValue({ chat })
     .compile();
@@ -104,7 +104,7 @@ it.each(['standalone', 'lambda'] as const)('resolves and propagates identity in 
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   try {
     await app.listen(0, '127.0.0.1');
-    const sessionId = await app.get(SessionStore).withSession(owner, undefined, async ({ state, save }) => {
+    const sessionId = await app.get(SessionRepository).withSession(owner, undefined, async ({ state, save }) => {
       state.turns.push({ role: 'user', content: 'Earlier question' });
       await save();
       return state.sessionId;

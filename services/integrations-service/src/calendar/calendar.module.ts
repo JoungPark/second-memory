@@ -8,10 +8,10 @@ import { CalendarClient } from './calendar.client';
 import { CalendarGoogleAccessService } from './calendar-google-access.service';
 import { CalendarSelectionController } from './calendar-selection.controller';
 import { CalendarSelectionService } from './calendar-selection.service';
-import { DynamoCalendarSelectionStore } from './calendar-selection-store';
+import { CalendarSelectionStore } from './calendar-selection-store';
 import { CalendarSyncController } from './calendar-sync.controller';
 import { CalendarSyncService } from './calendar-sync.service';
-import { DynamoCalendarSyncStore } from './calendar-sync-store';
+import { CalendarSyncStore } from './calendar-sync-store';
 
 @Module({
   imports: [UserServiceAuthModule, ConnectionsModule, CaptureModule],
@@ -22,18 +22,18 @@ import { DynamoCalendarSyncStore } from './calendar-sync-store';
     CalendarSelectionService,
     CalendarSyncService,
     {
-      provide: DynamoCalendarSyncStore,
+      provide: CalendarSyncStore,
       useFactory: (config: ConfigService, client: DynamoDBClient) =>
-        new DynamoCalendarSyncStore(client, config.getOrThrow<string>('integrations.tableName')),
+        new CalendarSyncStore(client, config.getOrThrow<string>('integrations.tableName')),
       inject: [ConfigService, DynamoDBClient],
     },
     {
-      provide: DynamoCalendarSelectionStore,
+      provide: CalendarSelectionStore,
       useFactory: (config: ConfigService, client: DynamoDBClient) =>
-        new DynamoCalendarSelectionStore(client, config.getOrThrow<string>('integrations.tableName')),
+        new CalendarSelectionStore(client, config.getOrThrow<string>('integrations.tableName')),
       inject: [ConfigService, DynamoDBClient],
     },
   ],
-  exports: [CalendarClient, DynamoCalendarSelectionStore],
+  exports: [CalendarClient, CalendarSelectionStore],
 })
 export class CalendarModule {}

@@ -5,10 +5,10 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { configureHttp } from '../app-http';
 import { AppModule, type UserServiceProfile } from '../app.module';
-import { DynamoIdentityStore } from '../identity/dynamodb/dynamo-identity-store';
+import { IdentityStore } from '../identity/identity-store';
 import { FirebaseAuthService } from '../identity/firebase-auth.service';
 import { CreditsService } from './credits.service';
-import { DynamoCreditsStore } from './dynamo-credits-store';
+import { CreditsStore } from './credits-store';
 
 const account = { userId: randomUUID(), tenantId: randomUUID() };
 const balances = { noteRemaining: 10, askRemaining: 6, resetsAt: '2026-12-10T00:00:00.000Z' };
@@ -26,9 +26,9 @@ async function boot(profile: UserServiceProfile) {
     refund: jest.fn().mockResolvedValue({ outcome: 'refunded' }),
   };
   const module = await Test.createTestingModule({ imports: [AppModule.forProfile(profile)] })
-    .overrideProvider(DynamoIdentityStore)
+    .overrideProvider(IdentityStore)
     .useValue({})
-    .overrideProvider(DynamoCreditsStore)
+    .overrideProvider(CreditsStore)
     .useValue({})
     .overrideProvider(FirebaseAuthService)
     .useValue(auth)

@@ -20,8 +20,8 @@ import type {
 } from '@second-memory/shared-types';
 import { OpenAiCompatibleService } from '../llm/openai-compatible.service';
 import type { ChatMessage } from '../llm/llm.types';
-import { MemoryClientService, SummaryWriteRejectedError } from '../memory/memory-client.service';
-import { SessionStore, type SessionTransaction, type SessionTurn } from '../sessions/session-store';
+import { MemoryClient, SummaryWriteRejectedError } from '../memory/memory.client';
+import { SessionRepository, type SessionTransaction, type SessionTurn } from '../sessions/session-repository';
 import { buildSummaryPrompt, buildSystemPrompt, truncateExcerpt } from './prompts';
 
 const DEFAULT_TOP_K = 5;
@@ -33,8 +33,8 @@ export class AskService {
 
   constructor(
     private readonly configService: ConfigService,
-    private readonly memoryClient: MemoryClientService,
-    private readonly sessionStore: SessionStore,
+    private readonly memoryClient: MemoryClient,
+    private readonly sessionStore: SessionRepository,
     private readonly llmService: OpenAiCompatibleService,
     private readonly credits: CreditsClientService,
   ) {
