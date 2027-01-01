@@ -1,4 +1,3 @@
-import type { OAuthClient } from '../shared/oauth-client';
 import {
   MAX_CLIENT_NAME_LENGTH,
   MAX_REDIRECT_URIS,
@@ -17,42 +16,7 @@ export interface ClientMetadataInput {
   tokenEndpointAuthMethod: 'none';
 }
 
-export function isCimdClientId(clientId: string): boolean {
-  if (!URL.canParse(clientId)) return false;
-  const url = new URL(clientId);
-  return url.protocol === 'https:' && !url.username && !url.password && !url.hash && url.href === clientId;
-}
-
-export function parseCimdMetadata(clientId: string, value: unknown): OAuthClient {
-  if (!isRecord(value)) throw new Error('Client metadata must be a JSON object');
-  if (value.client_id !== clientId) throw new Error('Client metadata client_id mismatch');
-  const metadata = parseClientMetadataFields(value);
-  return { ...metadata, clientId, source: 'cimd' };
-}
-
-export function parseDcrMetadata(value: unknown): ClientMetadataInput {
-  if (!isRecord(value)) {
-    throw new ClientRegistrationProblem('invalid_client_metadata', 'Client metadata must be a JSON object');
-  }
-  return parseClientMetadataFields(value);
-}
-
-function parseClientMetadataFields(value: Record<string, unknown>): ClientMetadataInput {
-  const redirectUris = parseRedirectUris(value.redirect_uris);
-  const clientName = parseClientName(value.client_name, redirectUris);
-  const tokenEndpointAuthMethod = parseTokenEndpointAuthMethod(value.token_endpoint_auth_method);
-  const grantTypes = parseGrantTypes(value.grant_types);
-  const responseTypes = parseResponseTypes(value.response_types);
-  return {
-    clientName,
-    redirectUris,
-    grantTypes,
-    responseTypes,
-    tokenEndpointAuthMethod,
-  };
-}
-
-function parseRedirectUris(value: unknown): string[] {
+export function parseRedirectUris(value: unknown): string[] {
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_REDIRECT_URIS) {
     throw new ClientRegistrationProblem(
       'invalid_redirect_uri',
@@ -72,7 +36,7 @@ function parseRedirectUris(value: unknown): string[] {
   return uris;
 }
 
-function parseClientName(value: unknown, redirectUris: string[]): string {
+export function parseClientName(value: unknown, redirectUris: string[]): string {
   if (value === undefined) return new URL(redirectUris[0]).hostname;
   if (typeof value !== 'string') {
     throw new ClientRegistrationProblem('invalid_client_metadata', 'client_name must be a string');
@@ -87,15 +51,7 @@ function parseClientName(value: unknown, redirectUris: string[]): string {
   return name;
 }
 
-function parseTokenEndpointAuthMethod(value: unknown): 'none' {
-  if (value === undefined || value === 'none') return 'none';
-  throw new ClientRegistrationProblem(
-    'invalid_client_metadata',
-    'Only public clients with token_endpoint_auth_method "none" are supported',
-  );
-}
-
-function parseGrantTypes(value: unknown): OAuthGrantType[] {
+export function parseGrantTypeNames(value: unknown): string[] {
   if (value === undefined) return [...OAUTH_GRANTS];
   if (!Array.isArray(value) || value.length === 0 || value.some((grant) => typeof grant !== 'string')) {
     throw new ClientRegistrationProblem('invalid_client_metadata', 'grant_types must be a non-empty string array');
@@ -103,13 +59,14 @@ function parseGrantTypes(value: unknown): OAuthGrantType[] {
   if (!value.includes('authorization_code')) {
     throw new ClientRegistrationProblem('invalid_client_metadata', 'grant_types must include authorization_code');
   }
-  if (value.some((grant) => !OAUTH_GRANTS.includes(grant as OAuthGrantType))) {
-    throw new ClientRegistrationProblem('invalid_client_metadata', 'grant_types contains an unsupported grant');
-  }
-  return OAUTH_GRANTS.filter((grant) => value.includes(grant));
+  return value;
 }
 
-function parseResponseTypes(value: unknown): string[] {
+export function selectSupportedGrantTypes(grantTypes: readonly string[]): OAuthGrantType[] {
+  return OAUTH_GRANTS.filter((grant) => grantTypes.includes(grant));
+}
+
+export function parseResponseTypes(value: unknown): string[] {
   if (value === undefined) return [...OAUTH_RESPONSE_TYPES];
   if (!Array.isArray(value) || value.length === 0 || value.some((type) => typeof type !== 'string')) {
     throw new ClientRegistrationProblem('invalid_client_metadata', 'response_types must be a non-empty string array');
@@ -120,6 +77,6 @@ function parseResponseTypes(value: unknown): string[] {
   return [...OAUTH_RESPONSE_TYPES];
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

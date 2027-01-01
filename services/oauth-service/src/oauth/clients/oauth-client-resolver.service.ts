@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { OAUTH_REPOSITORY, type OAuthRepository } from '../persistence/oauth-repository';
 import type { OAuthClient, OAuthClientResolver } from '../shared/oauth-client';
 import { CIMD_LOADER, type CimdLoader } from './cimd-loader';
-import { isCimdClientId, parseCimdMetadata } from './client-metadata';
+import { isCimdClientId, parseCimdMetadata } from './cimd-metadata';
 
 @Injectable()
 export class OAuthClientResolverService implements OAuthClientResolver {

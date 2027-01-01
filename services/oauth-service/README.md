@@ -54,7 +54,7 @@ src/oauth/
 | `POST /internal/v1/oauth/introspect`                | IAM-only internal route accepting `{ token }`. Returns active grant context or `{ active: false }`.                 |
 
 - CIMD client IDs are HTTPS metadata document URLs. The service fetches them with public-address checks, no redirects, a 3-second limit, and a 16 KiB size limit.
-- DCR and CIMD clients are public only with `token_endpoint_auth_method: "none"`.
+- DCR clients are public only with `token_endpoint_auth_method: "none"`. CIMD clients are accepted when `token_endpoint_auth_methods_supported` includes `"none"` (or the singular `token_endpoint_auth_method` is missing or `"none"`), and are treated as public clients. Unsupported grant types in CIMD metadata are ignored when `authorization_code` is present; DCR still rejects them.
 - PKCE `S256` is mandatory. Redirect URIs must match registered metadata exactly.
 - The configured `MCP_RESOURCE_URL` and the `memories:read` and `memories:write` scopes are the only accepted values. The resource must be the exact `/mcp` endpoint URI, including its path.
 - Authorization codes expire after 60 seconds and are consumed once. Grants are created or updated only when a code is exchanged, in the same transaction as the token pair. Concurrent exchanges share one active grant. Authorized clients get 15-minute opaque access tokens and 30-day rotating refresh tokens. Only SHA-256 hashes are stored. Refresh reuse revokes the grant.

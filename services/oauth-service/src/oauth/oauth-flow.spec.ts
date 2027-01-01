@@ -648,6 +648,34 @@ describe('OAuth protocol endpoints', () => {
   });
 
   describe('authorization code exchange', () => {
+    it('issues tokens for a CIMD client that offers none among its auth methods', async () => {
+      const clientId = 'https://chatgpt.com/oauth/client.json';
+      const redirectUri = 'https://chatgpt.com/connector_platform_oauth_redirect';
+      cimdMetadata.set(clientId, {
+        client_id: clientId,
+        client_name: 'ChatGPT',
+        redirect_uris: [redirectUri],
+        grant_types: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:jwt-bearer'],
+        response_types: ['code'],
+        token_endpoint_auth_method: 'private_key_jwt',
+        token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+        token_endpoint_auth_signing_alg: 'RS256',
+        jwks_uri: 'https://chatgpt.com/oauth/jwks.json',
+      });
+      try {
+        const { code, verifier } = await approveAndGetCode(context, {
+          client_id: clientId,
+          redirect_uri: redirectUri,
+        });
+        const response = await exchangeCode(context, { code, verifier, clientId, redirectUri });
+        expect(response.body).toMatchObject({ token_type: 'Bearer', scope: 'memories:read memories:write' });
+        const access = context.repository.accessTokens.get(sha256Hex(response.body.access_token));
+        expect(access?.clientId).toBe(clientId);
+      } finally {
+        cimdMetadata.delete(clientId);
+      }
+    });
+
     it('issues hashed opaque tokens and rejects code reuse', async () => {
       const { code, verifier } = await approveAndGetCode(context);
       const storedCode = context.repository.codes.get(sha256Hex(code));

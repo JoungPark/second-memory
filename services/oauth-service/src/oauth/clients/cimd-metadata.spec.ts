@@ -1,6 +1,5 @@
 import { ClientRegistrationProblem } from '../shared/oauth-errors';
-import { HttpsCimdClientLoader, isPublicIp } from './cimd-loader';
-import { isCimdClientId, parseCimdMetadata, parseDcrMetadata } from './client-metadata';
+import { isCimdClientId, parseCimdMetadata } from './cimd-metadata';
 
 const CLIENT_ID = 'https://client.example/metadata.json';
 const validMetadata = {
@@ -12,7 +11,7 @@ const validMetadata = {
   token_endpoint_auth_method: 'none',
 };
 
-describe('OAuth client metadata validation', () => {
+describe('CIMD client metadata validation', () => {
   it('identifies HTTPS client metadata document URLs', () => {
     expect(isCimdClientId(CLIENT_ID)).toBe(true);
     expect(isCimdClientId('https://client.example/metadata.json?version=1')).toBe(true);
@@ -39,11 +38,15 @@ describe('OAuth client metadata validation', () => {
   it('rejects CIMD metadata with invalid public-client fields', () => {
     const cases: Record<string, unknown>[] = [
       { ...validMetadata, token_endpoint_auth_method: 'client_secret_basic' },
+      { ...validMetadata, token_endpoint_auth_methods_supported: ['private_key_jwt'] },
+      { ...validMetadata, token_endpoint_auth_methods_supported: [] },
+      { ...validMetadata, token_endpoint_auth_methods_supported: 'none' },
+      { ...validMetadata, token_endpoint_auth_method: 1, token_endpoint_auth_methods_supported: ['none'] },
       { ...validMetadata, redirect_uris: [] },
       { ...validMetadata, redirect_uris: ['http://client.example/callback'] },
       { ...validMetadata, redirect_uris: ['https://client.example/callback#fragment'] },
       { ...validMetadata, redirect_uris: ['https://client.example/a', 'https://client.example/a'] },
-      { ...validMetadata, grant_types: ['authorization_code', 'client_credentials'] },
+      { ...validMetadata, grant_types: 'authorization_code' },
       { ...validMetadata, grant_types: ['refresh_token'] },
       { ...validMetadata, response_types: ['token'] },
       { ...validMetadata, client_name: '   ' },
@@ -54,51 +57,49 @@ describe('OAuth client metadata validation', () => {
     }
   });
 
-  it('parses DCR metadata with public-client defaults and name fallback', () => {
-    expect(
-      parseDcrMetadata({
-        redirect_uris: ['https://client.test/callback'],
-      }),
-    ).toEqual({
-      clientName: 'client.test',
-      redirectUris: ['https://client.test/callback'],
+  it('selects supported token endpoint auth methods from CIMD metadata', () => {
+    const chatGptMetadata = {
+      client_id: 'https://chatgpt.com/oauth/client.json',
+      client_uri: 'https://chatgpt.com/',
+      redirect_uris: ['https://chatgpt.com/connector_platform_oauth_redirect'],
+      client_name: 'ChatGPT',
+      token_endpoint_auth_method: 'private_key_jwt',
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+      grant_types: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:jwt-bearer'],
+      response_types: ['code'],
+      token_endpoint_auth_signing_alg: 'RS256',
+      jwks_uri: 'https://chatgpt.com/oauth/jwks.json',
+    };
+    expect(parseCimdMetadata(chatGptMetadata.client_id, chatGptMetadata)).toEqual({
+      clientId: 'https://chatgpt.com/oauth/client.json',
+      clientName: 'ChatGPT',
+      redirectUris: ['https://chatgpt.com/connector_platform_oauth_redirect'],
       grantTypes: ['authorization_code', 'refresh_token'],
       responseTypes: ['code'],
       tokenEndpointAuthMethod: 'none',
+      source: 'cimd',
     });
-    expect(() =>
-      parseDcrMetadata({
-        redirect_uris: ['http://client.test/callback'],
-      }),
-    ).toThrow(ClientRegistrationProblem);
+    expect(
+      parseCimdMetadata(CLIENT_ID, {
+        ...validMetadata,
+        token_endpoint_auth_method: 'private_key_jwt',
+        token_endpoint_auth_methods_supported: ['private_key_jwt', 'none'],
+      }).tokenEndpointAuthMethod,
+    ).toBe('none');
+    expect(
+      parseCimdMetadata(CLIENT_ID, {
+        ...validMetadata,
+        token_endpoint_auth_methods_supported: ['none'],
+      }).tokenEndpointAuthMethod,
+    ).toBe('none');
   });
 
-  it('allows only public internet addresses for CIMD fetches', () => {
-    expect(isPublicIp('8.8.8.8')).toBe(true);
-    expect(isPublicIp('2606:4700:4700::1111')).toBe(true);
-    for (const address of [
-      '127.0.0.1',
-      '10.0.0.1',
-      '172.16.0.1',
-      '192.168.1.1',
-      '169.254.169.254',
-      '100.64.0.1',
-      '0.0.0.0',
-      '224.0.0.1',
-      '::1',
-      'fc00::1',
-      'fe80::1',
-      '::ffff:127.0.0.1',
-      'not-an-address',
-    ]) {
-      expect(isPublicIp(address)).toBe(false);
-    }
-  });
-
-  it('rejects non-HTTPS and private-address CIMD URLs before fetching', async () => {
-    const loader = new HttpsCimdClientLoader();
-    await expect(loader.load('http://client.example/metadata.json')).rejects.toThrow('HTTPS');
-    await expect(loader.load('https://127.0.0.1/metadata.json')).rejects.toThrow('not public');
-    await expect(loader.load('https://[::1]/metadata.json')).rejects.toThrow('not public');
+  it('ignores unsupported extension grants when authorization_code is present', () => {
+    expect(
+      parseCimdMetadata(CLIENT_ID, {
+        ...validMetadata,
+        grant_types: ['authorization_code', 'client_credentials'],
+      }).grantTypes,
+    ).toEqual(['authorization_code']);
   });
 });

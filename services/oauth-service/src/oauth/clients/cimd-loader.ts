@@ -4,7 +4,7 @@ import { isIP } from 'node:net';
 import { Injectable } from '@nestjs/common';
 import ipaddr from 'ipaddr.js';
 import { CIMD_MAX_BYTES, CIMD_TIMEOUT_MS } from '../shared/oauth.constants';
-import { isCimdClientId } from './client-metadata';
+import { isCimdClientId } from './cimd-metadata';
 
 export const CIMD_LOADER = Symbol('CIMD_LOADER');
 

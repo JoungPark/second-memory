@@ -3,7 +3,7 @@ import { OAUTH_REPOSITORY, type DcrClientRecord, type OAuthRepository } from '..
 import { DCR_LIMIT_PER_WINDOW, DCR_WINDOW_SECONDS } from '../shared/oauth.constants';
 import { randomToken, sha256Hex } from '../shared/oauth-crypto';
 import { OAuthProblem } from '../shared/oauth-errors';
-import { parseDcrMetadata } from './client-metadata';
+import { parseDcrMetadata } from './dcr-metadata';
 
 @Injectable()
 export class OAuthRegistrationService {
