@@ -15,7 +15,8 @@ This folder contains product and architecture documents and project tasks.
 9. [Architecture: V1 Implementation Decisions](architecture/v1-implementation-decisions.md)
 10. [Architecture: V1 Monorepo Structure](architecture/v1-monorepo-structure.md)
 11. [AWS Architecture](architecture/aws-architecture.md)
-12. [Tech Debt Notes](tech-debt.md)
+12. [Naming Conventions](architecture/naming-conventions.md)
+13. [Tech Debt Notes](tech-debt.md)
 
 ## Tasks
 
