@@ -68,4 +68,4 @@ Run `pnpm --filter @second-memory/mcp-service test`. Tests cover metadata, healt
 
 ## AWS packaging
 
-`pnpm --filter @second-memory/aws build:zip:mcp` builds the Arm64 artifact at `infra/aws/dist/assets/mcp-service.zip` using [mcp-service.Dockerfile](../../infra/aws/mcp-service.Dockerfile). The CDK stack and deployment workflow entry are added with the MCP infrastructure task.
+`pnpm --filter @second-memory/aws build:zip:mcp` builds the Arm64 artifact at `infra/aws/dist/assets/mcp-service.zip` using [mcp-service.Dockerfile](../../infra/aws/mcp-service.Dockerfile). The `SecondMemoryMcpService` stack deploys it as one public Lambda Web Function and is included in the full AWS deployment workflow. [Deployment guide](../../infra/aws/README.md#mcp-service)

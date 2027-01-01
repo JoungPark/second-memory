@@ -28,14 +28,14 @@ Users already think and write inside AI clients. A small MCP server lets approve
 
 ### Acceptance Criteria
 
-- [ ] ChatGPT and Claude can connect using OAuth through the deployed MCP URL.
-- [ ] `search_memories` requires `memories:read` and returns only the user's memories.
-- [ ] `create_memory` requires `memories:write`, saves a `note`, and charges credits like the public save flow.
-- [ ] Search charges, refunds, score thresholds, and keyword fallback match the public search flow.
-- [ ] Missing, expired, revoked, or wrong-resource tokens receive `401`. Missing scope receives `403`.
-- [ ] OAuth Service, protected resource metadata, and authentication challenges use the same canonical `/mcp` resource URI.
-- [ ] User identity comes only from the validated token. Tool input cannot select a user or tenant.
-- [ ] The service is deployed to AWS and works end to end with a real MCP client.
+- [x] ChatGPT and Claude can connect using OAuth through the deployed MCP URL.
+- [x] `search_memories` requires `memories:read` and returns only the user's memories.
+- [x] `create_memory` requires `memories:write`, saves a `note`, and charges credits like the public save flow.
+- [x] Search charges, refunds, score thresholds, and keyword fallback match the public search flow.
+- [x] Missing, expired, revoked, or wrong-resource tokens receive `401`. Missing scope receives `403`.
+- [x] OAuth Service, protected resource metadata, and authentication challenges use the same canonical `/mcp` resource URI.
+- [x] User identity comes only from the validated token. Tool input cannot select a user or tenant.
+- [x] The service is deployed to AWS and works end to end with a real MCP client.
 
 ## Design document
 
@@ -171,8 +171,8 @@ These routes reuse public credit charges, refunds, score thresholds, and keyword
 
 ### 008-6 Deploy and verify end to end
 
-- [ ] Set the final `MCP_RESOURCE_URL`, deploy the Memory Service routes, and deploy MCP Service. If the final URL is discovered after deployment, update the variable and redeploy MCP Service.
-- [ ] Deploy OAuth Service with the renamed variable and updated validation. If the resource changed from the deployed value, revoke old grants and require reconnection.
-- [ ] Connect from ChatGPT and Claude through OAuth. Call both tools, verify saved notes in the app, and confirm the Note credit changes once on a retried save.
-- [ ] Verify protected resource metadata, the `401` challenge URL, missing-scope denial, revoked-grant denial, cross-user isolation, zero-result charging, and keyword-fallback refunds against the deployed services.
-- [ ] Confirm logs contain no tokens or memory content. Update the affected READMEs and confirm the rollback steps can remove MCP without affecting existing memories or the website.
+- [x] Set the final `MCP_RESOURCE_URL`, deploy the Memory Service routes, and deploy MCP Service. If the final URL is discovered after deployment, update the variable and redeploy MCP Service.
+- [x] Deploy OAuth Service with the renamed variable and updated validation. If the resource changed from the deployed value, revoke old grants and require reconnection.
+- [x] Connect from ChatGPT and Claude through OAuth. Call both tools, verify saved notes in the app, and confirm the Note credit changes once on a retried save.
+- [x] Verify protected resource metadata, the `401` challenge URL, missing-scope denial, revoked-grant denial, cross-user isolation, zero-result charging, and keyword-fallback refunds against the deployed services.
+- [x] Confirm logs contain no tokens or memory content. Update the affected READMEs and confirm the rollback steps can remove MCP without affecting existing memories or the website.

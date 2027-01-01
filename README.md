@@ -17,6 +17,7 @@ This repository is a pnpm + Turborepo monorepo aligned with the V1 architecture 
 | `services/ask-service`          | Done     | NestJS RAG/chat orchestration, sessions, injected memory context, and conversation summaries                                                                |
 | `services/user-service`         | Done     | Resolves Firebase identity and manages daily credit balances                                                                                                |
 | `services/oauth-service`        | Done     | NestJS OAuth 2.1 service - discovery, DCR/CIMD, PKCE, consent, token rotation, revocation, and introspection                                                |
+| `services/mcp-service`          | Done     | Stateless remote MCP server - OAuth-protected `search_memories` and `create_memory` tools over Streamable HTTP                                              |
 | `services/integrations-service` | Done     | NestJS integrations service - Google connection linking, manual Gmail and Calendar sync, and integration memory capture                                     |
 | `packages/*`                    | Partial  | Shared types, NestJS auth and credits clients, client SDK, UI hooks                                                                                         |
 
@@ -30,6 +31,7 @@ apps/
 services/
 	user-service/        # Firebase identity resolution
 	oauth-service/       # OAuth 2.1 authorization server
+	mcp-service/         # OAuth-protected remote MCP server
 	memory-service/      # NestJS memory APIs, Prisma schema and migrations
 	ask-service/         # NestJS RAG/chat orchestration
 	integrations-service/ # NestJS integrations service (Google connection linking, Gmail and Calendar sync)
@@ -45,7 +47,7 @@ packages/
 	client-sdk/          # Typed client helpers
 
 infra/
-	aws/                 # CDK stacks for Memory, Ask, User Service, and Integrations on Lambda Web Functions
+	aws/                 # CDK stacks for User, Memory, Ask, Integrations, OAuth, and MCP on Lambda Web Functions
 	docker/
 		docker-compose.yml # Redis + PostgreSQL (+ optional worker)
 ```
@@ -76,7 +78,7 @@ Start PostgreSQL and [set up DynamoDB Local](services/user-service/README.md) fo
 # Run from the repository root. Start each dev service in its own terminal.
 docker compose -f infra/docker/docker-compose.yml up -d postgres
 
-# Copy the User, OAuth, Memory, Ask and Integrations Service .env.example files to .env and configure them.
+# Copy the User, OAuth, Memory, Ask, Integrations, and MCP Service .env.example files to .env and configure them.
 pnpm install
 pnpm build:packages
 pnpm --filter @second-memory/memory-service db:migrate
@@ -84,6 +86,7 @@ pnpm --filter @second-memory/user-service dev
 pnpm --filter @second-memory/oauth-service dev
 pnpm --filter @second-memory/memory-service dev
 pnpm --filter @second-memory/ask-service dev
+pnpm --filter @second-memory/mcp-service dev
 
 pnpm web:dev # or pnpm --filter @second-memory/web dev; serves https://localhost:3000
 pnpm --filter @second-memory/mobile dev
