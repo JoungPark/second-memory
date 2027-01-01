@@ -18,7 +18,7 @@ describe('OAuth Service identity client', () => {
       AWS_REGION: 'ap-southeast-2',
       AWS_ACCESS_KEY_ID: 'test-access-key',
       AWS_SECRET_ACCESS_KEY: 'test-secret-key',
-      USER_SERVICE_URL: 'https://user.example.test',
+      INTERNAL_USER_SERVICE_URL: 'https://user.example.test',
     };
   });
 

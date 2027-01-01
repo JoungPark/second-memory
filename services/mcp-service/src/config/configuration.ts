@@ -14,9 +14,9 @@ export default () => {
       resourceUrl: process.env.MCP_RESOURCE_URL?.trim() || (lambdaWeb ? undefined : DEFAULT_LOCAL_MCP_RESOURCE_URL),
       issuerUrl: process.env.OAUTH_ISSUER_URL?.trim() || (lambdaWeb ? undefined : DEFAULT_LOCAL_OAUTH_ISSUER_URL),
       oauthServiceUrl:
-        process.env.OAUTH_SERVICE_URL?.trim() || (lambdaWeb ? undefined : DEFAULT_LOCAL_OAUTH_SERVICE_URL),
+        process.env.INTERNAL_OAUTH_SERVICE_URL?.trim() || (lambdaWeb ? undefined : DEFAULT_LOCAL_OAUTH_SERVICE_URL),
       memoryServiceUrl:
-        process.env.MEMORY_SERVICE_URL?.trim() || (lambdaWeb ? undefined : DEFAULT_LOCAL_MEMORY_SERVICE_URL),
+        process.env.INTERNAL_MEMORY_SERVICE_URL?.trim() || (lambdaWeb ? undefined : DEFAULT_LOCAL_MEMORY_SERVICE_URL),
     },
   };
 };

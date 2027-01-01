@@ -10,9 +10,9 @@ export function readLambdaWebAddress(endpoint: string) {
 }
 
 export async function loadLambdaChatKey(): Promise<void> {
-  const name = process.env.OPENAI_API_KEY_PARAMETER_NAME?.trim();
+  const name = process.env.ASK_OPENAI_API_KEY_PARAMETER_NAME?.trim();
   if (!name || !/^\/(?:[\w.-]+\/)*[\w.-]+$/.test(name)) {
-    throw new Error('OPENAI_API_KEY_PARAMETER_NAME must be an absolute SSM parameter path');
+    throw new Error('ASK_OPENAI_API_KEY_PARAMETER_NAME must be an absolute SSM parameter path');
   }
   const client = new SSMClient({ maxAttempts: 1 });
   const signal = AbortSignal.timeout(3000);
@@ -28,7 +28,7 @@ export async function loadLambdaChatKey(): Promise<void> {
     if (Parameter?.Type !== 'SecureString' || !Parameter.Value?.trim()) {
       throw new Error();
     }
-    process.env.OPENAI_API_KEY = Parameter.Value;
+    process.env.ASK_OPENAI_API_KEY = Parameter.Value;
   } catch {
     throw new Error('Unable to read the chat API key SecureString from SSM Parameter Store');
   } finally {

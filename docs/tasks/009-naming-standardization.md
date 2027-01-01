@@ -98,9 +98,9 @@ Verify: `pnpm --filter @second-memory/aws build` passes and `cdk synth` produces
 
 ### 009-5 Align configuration and environment variable names
 
-Standardize service-specific prefixes. Replace `INTEGRATIONS_*` inputs with `INTEGRATION_*`, align `ASK_OPENAI_*` input and runtime names, and rename Ask's `SESSION_TABLE_NAME` to `ASK_SESSION_TABLE_NAME`. Update service configuration, tests, CDK environment values, `.env.example`, `.github/workflows/deploy-aws.yml`, GitHub repository variables, and docs together.
+Standardize service-specific prefixes. Replace `INTEGRATIONS_*` inputs with `INTEGRATION_*`, align `ASK_OPENAI_*` input and runtime names, and rename Ask's `SESSION_TABLE_NAME` to `ASK_SESSION_TABLE_NAME`. Rename internal dependency URLs consistently across services and CDK: `USER_SERVICE_URL` → `INTERNAL_USER_SERVICE_URL`, `MEMORY_SERVICE_URL` → `INTERNAL_MEMORY_SERVICE_URL`, and `OAUTH_SERVICE_URL` → `INTERNAL_OAUTH_SERVICE_URL`. Keep external protocol values such as `MCP_RESOURCE_URL` and `OAUTH_ISSUER_URL` unchanged. Update service configuration, tests, CDK environment values, `.env.example`, `.github/workflows/deploy-aws.yml`, GitHub repository variables, and docs together.
 
-Verify: `pnpm check` passes. Local and deployed services read the new variables successfully.
+Verify: `pnpm check` passes. Local and deployed services read the new variables successfully, and no unprefixed `USER_SERVICE_URL`, `MEMORY_SERVICE_URL`, or `OAUTH_SERVICE_URL` runtime references remain.
 
 ### 009-6 Add transitional internal CDK resources and exports
 

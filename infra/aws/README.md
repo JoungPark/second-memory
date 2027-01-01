@@ -102,7 +102,7 @@ Use two dedicated Firebase test accounts. Capture a uniquely identifiable note t
 
 ## Ask service
 
-Set `ASK_OPENAI_BASE_URL` and `ASK_OPENAI_MODEL` to the chat provider and model. Set `ASK_SSM_PARAMETER_KMS_KEY_ARN` if the chat parameter uses a customer-managed key. Lambda Ask signs calls to User Service and internal Memory. Standalone Ask requires a reachable trusted User Service endpoint and keeps sessions in process memory. Lambda execution environments share sessions in the DynamoDB table set by CDK through `SESSION_TABLE_NAME`.
+Set `ASK_OPENAI_BASE_URL` and `ASK_OPENAI_MODEL` to the chat provider and model. Set `ASK_SSM_PARAMETER_KMS_KEY_ARN` if the chat parameter uses a customer-managed key. Lambda Ask signs calls to User Service and internal Memory. Standalone Ask requires a reachable trusted User Service endpoint and keeps sessions in process memory. Lambda execution environments share sessions in the DynamoDB table set by CDK through `ASK_SESSION_TABLE_NAME`.
 
 ### Deploy Ask
 
@@ -127,11 +127,11 @@ Send `GET /health` to `AskServiceUrl` and check for HTTP 200 with `status: "ok"`
 
 Check the `lambda-web-error-type` response header and the serving Ask revision's CloudWatch logs. `Application.TimeoutListenError` means the process failed to start listening in time. Ask loads its chat key before opening the HTTP port, so a startup failure can also affect `/health`.
 
-If the log says `Unable to read the chat API key SecureString from SSM Parameter Store`, check the serving revision's `OPENAI_API_KEY_PARAMETER_NAME`. Verify the exact path exists in the same account and Region, contains a nonempty `SecureString`, and the execution role can read and decrypt it. If the parameter is missing, create it at the configured path and retry `GET /health`. A fresh environment reads it on startup. If the path or KMS key in the stack configuration changes, redeploy Ask.
+If the log says `Unable to read the chat API key SecureString from SSM Parameter Store`, check the serving revision's `ASK_OPENAI_API_KEY_PARAMETER_NAME`. Verify the exact path exists in the same account and Region, contains a nonempty `SecureString`, and the execution role can read and decrypt it. If the parameter is missing, create it at the configured path and retry `GET /health`. A fresh environment reads it on startup. If the path or KMS key in the stack configuration changes, redeploy Ask.
 
 ## Integrations service
 
-Set `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`, `GOOGLE_OAUTH_REDIRECT_URI`, `WEB_CONNECTIONS_RETURN_URL`, `INTEGRATION_LLM_BASE_URL`, `INTEGRATION_LLM_MODEL`, and `INTEGRATION_LLM_API_KEY_PARAMETER_NAME`. Set `INTEGRATION_LLM_TIMEOUT_MS` to override the default 25000 ms timeout. Calendar sync defaults to 90 past days, 180 future days, and 25 event changes per manual sync; override them with `CALENDAR_SYNC_PAST_DAYS`, `CALENDAR_SYNC_FUTURE_DAYS`, and `CALENDAR_SYNC_BATCH_LIMIT`. Set `INTEGRATIONS_SSM_PARAMETER_KMS_KEY_ARN` or `INTEGRATION_LLM_SSM_PARAMETER_KMS_KEY_ARN` if the corresponding SSM parameter uses a customer-managed KMS key.
+Set `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`, `GOOGLE_OAUTH_REDIRECT_URI`, `WEB_CONNECTIONS_RETURN_URL`, `INTEGRATION_LLM_BASE_URL`, `INTEGRATION_LLM_MODEL`, and `INTEGRATION_LLM_API_KEY_PARAMETER_NAME`. Set `INTEGRATION_LLM_TIMEOUT_MS` to override the default 25000 ms timeout. Calendar sync defaults to 90 past days, 180 future days, and 25 event changes per manual sync; override them with `CALENDAR_SYNC_PAST_DAYS`, `CALENDAR_SYNC_FUTURE_DAYS`, and `CALENDAR_SYNC_BATCH_LIMIT`. Set `INTEGRATION_SSM_PARAMETER_KMS_KEY_ARN` or `INTEGRATION_LLM_SSM_PARAMETER_KMS_KEY_ARN` if the corresponding SSM parameter uses a customer-managed KMS key.
 
 Create a Google Cloud project and enable the **Gmail API** and **Google Calendar API**. Configure an OAuth consent screen in Testing mode with the Google accounts that will connect while developing. Add the scopes `openid`, `https://www.googleapis.com/auth/userinfo.email`, `https://www.googleapis.com/auth/gmail.readonly`, `https://www.googleapis.com/auth/calendar.calendarlist.readonly`, and `https://www.googleapis.com/auth/calendar.events.owned.readonly`; the Calendar scopes are sensitive and Gmail read access is restricted, so external production use requires Google verification. Create a **Web application** OAuth client and register `GOOGLE_OAUTH_REDIRECT_URI` as an authorized redirect URI. Store the client secret in `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME` as an SSM `SecureString`.
 
@@ -191,7 +191,7 @@ Send `GET /health` to `OAuthServiceUrl` and `OAuthInternalUrl`. The external req
 
 ## MCP service
 
-`SecondMemoryMcpService` runs one external Web Function at `/mcp` and the protected resource metadata paths. CDK sets `MCP_RESOURCE_URL`, `OAUTH_ISSUER_URL`, `OAUTH_SERVICE_URL`, and `MEMORY_SERVICE_URL`. `MCP_RESOURCE_URL` is the same single value passed to OAuth Service. The function can invoke only the internal OAuth Service and Memory Service endpoints for token introspection and memory tools.
+`SecondMemoryMcpService` runs one external Web Function at `/mcp` and the protected resource metadata paths. CDK sets `MCP_RESOURCE_URL`, `OAUTH_ISSUER_URL`, `INTERNAL_OAUTH_SERVICE_URL`, and `INTERNAL_MEMORY_SERVICE_URL`. `MCP_RESOURCE_URL` is the same single value passed to OAuth Service. The function can invoke only the internal OAuth Service and Memory Service endpoints for token introspection and memory tools.
 
 Build the ZIP and deploy after Memory and OAuth have published their internal endpoint exports:
 
@@ -214,7 +214,7 @@ Archive each verified ZIP and its CDK inputs. To roll back, set the correspondin
 | Internal Memory | `INTERNAL_MEMORY_ARTIFACT_PATH` |
 | Ask             | `ASK_ARTIFACT_PATH`             |
 | User            | `USER_ARTIFACT_PATH`            |
-| Integrations    | `INTEGRATIONS_ARTIFACT_PATH`    |
+| Integrations    | `INTEGRATION_ARTIFACT_PATH`     |
 | OAuth           | `OAUTH_ARTIFACT_PATH`           |
 | MCP             | `MCP_ARTIFACT_PATH`             |
 

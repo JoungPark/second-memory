@@ -11,8 +11,8 @@ export default () => {
         .filter(Boolean),
     },
     lambdaWeb,
-    userServiceUrl: process.env.USER_SERVICE_URL?.trim() || (lambdaWeb ? undefined : 'http://127.0.0.1:3003'),
-    memoryServiceUrl: process.env.MEMORY_SERVICE_URL?.trim() || 'http://localhost:3001',
+    userServiceUrl: process.env.INTERNAL_USER_SERVICE_URL?.trim() || (lambdaWeb ? undefined : 'http://127.0.0.1:3003'),
+    memoryServiceUrl: process.env.INTERNAL_MEMORY_SERVICE_URL?.trim() || 'http://localhost:3001',
     awsRegion: process.env.AWS_REGION,
     integrations: {
       tableName: process.env.INTEGRATION_DATA_TABLE_NAME,

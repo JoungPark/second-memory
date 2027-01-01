@@ -20,7 +20,7 @@ NestJS RAG/chat orchestration service for Second Memory.
 
 Copy `.env.example` to `.env` and adjust values as needed.
 
-Set `USER_SERVICE_URL` to the trusted User Service endpoint. Standalone Ask defaults to `http://127.0.0.1:3003`. Lambda receives its URL from CDK and signs requests with its AWS execution role.
+Set `INTERNAL_USER_SERVICE_URL` to the trusted User Service endpoint. Standalone Ask defaults to `http://127.0.0.1:3003`. Lambda receives its URL from CDK and signs requests with its AWS execution role.
 
 ## Run locally
 
@@ -101,19 +101,19 @@ The service uses a thin OpenAI-compatible client. Examples:
 
 ```bash
 # OpenAI cloud
-OPENAI_BASE_URL=https://api.openai.com/v1
-OPENAI_API_KEY=sk-...
-OPENAI_MODEL=gpt-6-luna
+ASK_OPENAI_BASE_URL=https://api.openai.com/v1
+ASK_OPENAI_API_KEY=sk-...
+ASK_OPENAI_MODEL=gpt-6-luna
 
 # Groq
-OPENAI_BASE_URL=https://api.groq.com/openai/v1
-OPENAI_API_KEY=gsk_...
-OPENAI_MODEL=llama-3.3-70b-versatile
+ASK_OPENAI_BASE_URL=https://api.groq.com/openai/v1
+ASK_OPENAI_API_KEY=gsk_...
+ASK_OPENAI_MODEL=llama-3.3-70b-versatile
 
 # Local Ollama
-OPENAI_BASE_URL=http://localhost:11434/v1
-OPENAI_API_KEY=ollama
-OPENAI_MODEL=llama3.2
+ASK_OPENAI_BASE_URL=http://localhost:11434/v1
+ASK_OPENAI_API_KEY=ollama
+ASK_OPENAI_MODEL=llama3.2
 ```
 
 ## Smoke test
@@ -127,7 +127,7 @@ curl -X POST http://localhost:3002/v1/ask/messages \
 
 ## Notes
 
-- Standalone sessions live in process memory. Lambda sessions use the DynamoDB table named by `SESSION_TABLE_NAME`. Activity refreshes the one-hour default expiry. DynamoDB removes expired items asynchronously.
+- Standalone sessions live in process memory. Lambda sessions use the DynamoDB table named by `ASK_SESSION_TABLE_NAME`. Activity refreshes the one-hour default expiry. DynamoDB removes expired items asynchronously.
 - Lambda accepts up to 256 KiB of serialized turns and 384 KiB of total session payload, including a pending summary. If a write exceeds either limit, Ask returns HTTP 413 and keeps the prior conversation state.
 - `POST /v1/ask/end` saves a conversation summary and removes the session. `POST /v1/ask/close` discards the session.
 - Memory search uses vector similarity via memory-service (keyword fallback when embeddings are unavailable or not yet indexed).

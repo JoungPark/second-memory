@@ -38,7 +38,7 @@ export class OAuthServiceStack extends Stack {
       OAUTH_ISSUER_URL: props.issuerUrl,
       MCP_RESOURCE_URL: props.mcpResourceUrl,
       OAUTH_CONSENT_URL: props.consentUrl,
-      USER_SERVICE_URL: props.internalUserServiceUrl,
+      INTERNAL_USER_SERVICE_URL: props.internalUserServiceUrl,
     };
     const functionDefaults = {
       runtime: WebFunctionRuntime.NODEJS_24_X,

@@ -35,8 +35,8 @@ export class McpServiceStack extends Stack {
       environment: {
         MCP_RESOURCE_URL: props.mcpResourceUrl,
         OAUTH_ISSUER_URL: props.issuerUrl,
-        OAUTH_SERVICE_URL: props.internalOAuthServiceUrl,
-        MEMORY_SERVICE_URL: props.internalMemoryUrl,
+        INTERNAL_OAUTH_SERVICE_URL: props.internalOAuthServiceUrl,
+        INTERNAL_MEMORY_SERVICE_URL: props.internalMemoryUrl,
       },
     });
     Grant.addToPrincipal({

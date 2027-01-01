@@ -211,12 +211,12 @@ ask.addStackDependency(user);
 
 const integrations = new IntegrationsServiceStack(app, 'SecondMemoryIntegrations', {
   env,
-  artifactPath: resolve(process.env.INTEGRATIONS_ARTIFACT_PATH?.trim() || 'dist/assets/integrations-service.zip'),
+  artifactPath: resolve(process.env.INTEGRATION_ARTIFACT_PATH?.trim() || 'dist/assets/integrations-service.zip'),
   corsOrigins,
   firebaseProjectId,
   googleClientId,
   googleClientSecretParameterName,
-  googleClientSecretKmsKeyArn: process.env.INTEGRATIONS_SSM_PARAMETER_KMS_KEY_ARN?.trim(),
+  googleClientSecretKmsKeyArn: process.env.INTEGRATION_SSM_PARAMETER_KMS_KEY_ARN?.trim(),
   googleRedirectUri,
   llmBaseUrl,
   llmModel,

@@ -4,7 +4,7 @@ NestJS service for storing, listing, and searching user memories.
 
 ## Run locally
 
-Copy `.env.example` to `.env` and configure PostgreSQL. Start User Service on port `3003` for authenticated capture and listing. Set `USER_SERVICE_URL` when using a different trusted endpoint.
+Copy `.env.example` to `.env` and configure PostgreSQL. Start User Service on port `3003` for authenticated capture and listing. Set `INTERNAL_USER_SERVICE_URL` when using a different trusted endpoint.
 
 ```bash
 # from repo root

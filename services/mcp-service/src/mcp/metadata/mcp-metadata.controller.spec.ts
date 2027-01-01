@@ -13,7 +13,7 @@ describe('McpMetadataController', () => {
       ...previousEnvironment,
       MCP_RESOURCE_URL: 'https://mcp.example.test/mcp',
       OAUTH_ISSUER_URL: 'https://oauth.example.test',
-      OAUTH_SERVICE_URL: 'https://oauth-internal.example.test',
+      INTERNAL_OAUTH_SERVICE_URL: 'https://oauth-internal.example.test',
     };
     const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = module.createNestApplication();

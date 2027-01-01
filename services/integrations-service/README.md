@@ -41,8 +41,8 @@ Swagger UI is available at [http://localhost:3004/docs](http://localhost:3004/do
 | Variable                                    | Purpose                                                                 |
 | ------------------------------------------- | ----------------------------------------------------------------------- |
 | `PORT`                                      | Local HTTP port. Default `3004`.                                        |
-| `USER_SERVICE_URL`                          | Trusted User Service endpoint for identity resolution and credits.      |
-| `MEMORY_SERVICE_URL`                        | Trusted Memory Service endpoint for internal memory capture.            |
+| `INTERNAL_USER_SERVICE_URL`                 | Trusted User Service endpoint for identity resolution and credits.      |
+| `INTERNAL_MEMORY_SERVICE_URL`               | Trusted Memory Service endpoint for internal memory capture.            |
 | `CORS_ORIGINS`                              | Comma-separated browser origins allowed to call the service.            |
 | `INTEGRATION_DATA_TABLE_NAME`               | DynamoDB table for connections, OAuth state, and sync state.            |
 | `GOOGLE_TOKEN_KMS_KEY_ARN`                  | KMS key used to encrypt stored refresh tokens.                          |

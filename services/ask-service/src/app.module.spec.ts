@@ -8,7 +8,7 @@ import { InMemorySessionStore } from './sessions/in-memory-session-store';
 afterEach(() => jest.restoreAllMocks());
 
 it('serves Lambda health without connecting to dependencies', async () => {
-  jest.replaceProperty(process, 'env', { ...process.env, SESSION_TABLE_NAME: 'health-test-sessions' });
+  jest.replaceProperty(process, 'env', { ...process.env, ASK_SESSION_TABLE_NAME: 'health-test-sessions' });
   const module = await Test.createTestingModule({
     imports: [AppModule.forProfile(true)],
   }).compile();
@@ -90,8 +90,8 @@ it.each(['standalone', 'lambda'] as const)('resolves and propagates identity in 
     AWS_SESSION_TOKEN: 'test-session-token',
     AWS_CREDENTIAL_EXPIRATION: undefined,
     AWS_PROFILE: undefined,
-    USER_SERVICE_URL: lambda ? `${userUrl}/` : '',
-    MEMORY_SERVICE_URL: memoryUrl,
+    INTERNAL_USER_SERVICE_URL: lambda ? `${userUrl}/` : '',
+    INTERNAL_MEMORY_SERVICE_URL: memoryUrl,
   });
   const chat = jest.fn().mockResolvedValue({ content: 'Response' });
   const module = await Test.createTestingModule({ imports: [AppModule.forProfile(lambda)] })

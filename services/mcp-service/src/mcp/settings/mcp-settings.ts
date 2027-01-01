@@ -13,8 +13,8 @@ export class McpSettings {
     const allowHttp = config.get<boolean>('lambdaWeb') !== true;
     this.resourceUrl = requiredMcpResource(config, 'mcp.resourceUrl', 'MCP_RESOURCE_URL', allowHttp);
     this.issuerUrl = requiredOrigin(config, 'mcp.issuerUrl', 'OAUTH_ISSUER_URL', allowHttp);
-    this.oauthServiceUrl = requiredOrigin(config, 'mcp.oauthServiceUrl', 'OAUTH_SERVICE_URL', allowHttp);
-    this.memoryServiceUrl = requiredOrigin(config, 'mcp.memoryServiceUrl', 'MEMORY_SERVICE_URL', allowHttp);
+    this.oauthServiceUrl = requiredOrigin(config, 'mcp.oauthServiceUrl', 'INTERNAL_OAUTH_SERVICE_URL', allowHttp);
+    this.memoryServiceUrl = requiredOrigin(config, 'mcp.memoryServiceUrl', 'INTERNAL_MEMORY_SERVICE_URL', allowHttp);
     this.resourceMetadataUrl = `${new URL(this.resourceUrl).origin}/.well-known/oauth-protected-resource/mcp`;
   }
 }

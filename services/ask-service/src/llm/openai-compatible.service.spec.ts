@@ -75,7 +75,7 @@ describe('OpenAiCompatibleService', () => {
 
   it('defaults to GPT-6 Luna and omits temperature', async () => {
     const environment = jest.replaceProperty(process, 'env', { ...process.env });
-    delete process.env.OPENAI_MODEL;
+    delete process.env.ASK_OPENAI_MODEL;
     try {
       const configuredService = new OpenAiCompatibleService(new ConfigService(configuration()));
       fetchMock.mockResolvedValue({

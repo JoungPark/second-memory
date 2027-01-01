@@ -63,10 +63,10 @@ describe('McpSettings', () => {
       'OAUTH_ISSUER_URL must be an exact HTTPS origin without a path, query, or fragment',
     );
     expect(() => createSettings({ oauthServiceUrl: 'https://oauth-internal.example.test/' })).toThrow(
-      'OAUTH_SERVICE_URL must be an exact HTTPS origin without a path, query, or fragment',
+      'INTERNAL_OAUTH_SERVICE_URL must be an exact HTTPS origin without a path, query, or fragment',
     );
     expect(() => createSettings({ memoryServiceUrl: 'http://memory-internal.example.test' })).toThrow(
-      'MEMORY_SERVICE_URL must be an exact HTTPS origin without a path, query, or fragment',
+      'INTERNAL_MEMORY_SERVICE_URL must be an exact HTTPS origin without a path, query, or fragment',
     );
   });
 });

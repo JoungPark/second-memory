@@ -35,8 +35,8 @@ describe('McpController', () => {
       ...previousEnvironment,
       MCP_RESOURCE_URL: RESOURCE,
       OAUTH_ISSUER_URL: ISSUER,
-      OAUTH_SERVICE_URL: OAUTH_SERVICE,
-      MEMORY_SERVICE_URL: MEMORY_SERVICE,
+      INTERNAL_OAUTH_SERVICE_URL: OAUTH_SERVICE,
+      INTERNAL_MEMORY_SERVICE_URL: MEMORY_SERVICE,
     };
     introspect = jest.fn();
     searchMemories = jest.fn();

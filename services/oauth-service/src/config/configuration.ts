@@ -12,7 +12,8 @@ export default () => {
     port: parseInt(process.env.PORT ?? String(DEFAULT_OAUTH_PORT), 10),
     lambdaWeb,
     awsRegion: process.env.AWS_REGION,
-    userServiceUrl: process.env.USER_SERVICE_URL?.trim() || (lambdaWeb ? undefined : DEFAULT_LOCAL_USER_SERVICE_URL),
+    userServiceUrl:
+      process.env.INTERNAL_USER_SERVICE_URL?.trim() || (lambdaWeb ? undefined : DEFAULT_LOCAL_USER_SERVICE_URL),
     cors: {
       origins: (process.env.CORS_ORIGINS ?? DEFAULT_LOCAL_CORS_ORIGINS)
         .split(',')

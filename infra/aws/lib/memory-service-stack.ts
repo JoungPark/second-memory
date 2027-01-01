@@ -42,7 +42,7 @@ export class MemoryServiceStack extends Stack {
       artifactPath: props.artifactPath,
       environment: {
         CORS_ORIGINS: props.corsOrigins.join(','),
-        USER_SERVICE_URL: props.internalUserServiceUrl,
+        INTERNAL_USER_SERVICE_URL: props.internalUserServiceUrl,
       },
     });
     Grant.addToPrincipal({
@@ -63,7 +63,7 @@ export class MemoryServiceStack extends Stack {
       endpointName: 'internal',
       authType: WebFunctionAuthType.IAM_AUTH,
       artifactPath: props.internalArtifactPath,
-      environment: { MEMORY_SERVICE_PROFILE: 'internal', USER_SERVICE_URL: props.internalUserServiceUrl },
+      environment: { MEMORY_SERVICE_PROFILE: 'internal', INTERNAL_USER_SERVICE_URL: props.internalUserServiceUrl },
       idPrefix: 'Internal',
     });
     Grant.addToPrincipal({

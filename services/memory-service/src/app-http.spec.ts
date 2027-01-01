@@ -26,7 +26,7 @@ describe('Lambda Web HTTP profile', () => {
       ...process.env,
       CORS_ORIGINS: origin,
       AWS_LAMBDA_HTTP_ENDPOINT: '127.0.0.1:8080',
-      USER_SERVICE_URL: userServiceUrl,
+      INTERNAL_USER_SERVICE_URL: userServiceUrl,
       AWS_REGION: 'ap-southeast-2',
       AWS_ACCESS_KEY_ID: 'test-key',
       AWS_SECRET_ACCESS_KEY: 'test-secret',

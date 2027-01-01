@@ -10,7 +10,7 @@ export function userServiceBaseUrl(config: ConfigService): string {
     url.password ||
     /[?#]/.test(url.href)
   ) {
-    throw new Error('USER_SERVICE_URL must be a valid HTTP endpoint URL and use HTTPS on Lambda');
+    throw new Error('INTERNAL_USER_SERVICE_URL must be a valid HTTP endpoint URL and use HTTPS on Lambda');
   }
   return url.href.replace(/\/+$/, '');
 }

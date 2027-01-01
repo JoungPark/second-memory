@@ -19,14 +19,14 @@ MCP Service listens on port `3006` by default.
 
 Set these in `.env` (see `.env.example`):
 
-| Variable             | Local default               | Purpose                                                    |
-| -------------------- | --------------------------- | ---------------------------------------------------------- |
-| `PORT`               | `3006`                      | Local listen port                                          |
-| `MCP_RESOURCE_URL`   | `http://127.0.0.1:3006/mcp` | Canonical MCP endpoint and token resource                  |
-| `OAUTH_ISSUER_URL`   | `http://127.0.0.1:3005`     | Issuer returned in protected resource metadata             |
-| `OAUTH_SERVICE_URL`  | `http://127.0.0.1:3005`     | Internal OAuth Service origin used for token introspection |
-| `MEMORY_SERVICE_URL` | `http://127.0.0.1:3001`     | Internal Memory Service origin used by tools               |
-| `AWS_REGION`         | none                        | Region used to sign internal requests in Lambda Web        |
+| Variable                      | Local default               | Purpose                                                    |
+| ----------------------------- | --------------------------- | ---------------------------------------------------------- |
+| `PORT`                        | `3006`                      | Local listen port                                          |
+| `MCP_RESOURCE_URL`            | `http://127.0.0.1:3006/mcp` | Canonical MCP endpoint and token resource                  |
+| `OAUTH_ISSUER_URL`            | `http://127.0.0.1:3005`     | Issuer returned in protected resource metadata             |
+| `INTERNAL_OAUTH_SERVICE_URL`  | `http://127.0.0.1:3005`     | Internal OAuth Service origin used for token introspection |
+| `INTERNAL_MEMORY_SERVICE_URL` | `http://127.0.0.1:3001`     | Internal Memory Service origin used by tools               |
+| `AWS_REGION`                  | none                        | Region used to sign internal requests in Lambda Web        |
 
 On Lambda Web, all URLs are required. `MCP_RESOURCE_URL` must be the exact HTTPS `/mcp` URI. The service URLs must be exact HTTPS origins. Local HTTP is allowed only outside Lambda Web.
 

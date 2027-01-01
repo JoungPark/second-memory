@@ -15,7 +15,7 @@ export default () => ({
   databaseUrl: process.env.DATABASE_URL ?? 'postgresql://second_memory:second_memory_dev@localhost:5432/second_memory',
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
   userServiceUrl:
-    process.env.USER_SERVICE_URL?.trim() ||
+    process.env.INTERNAL_USER_SERVICE_URL?.trim() ||
     (process.env.AWS_LAMBDA_HTTP_ENDPOINT === undefined ? 'http://127.0.0.1:3003' : undefined),
   awsRegion: process.env.AWS_REGION,
   lambdaWeb: process.env.AWS_LAMBDA_HTTP_ENDPOINT !== undefined,

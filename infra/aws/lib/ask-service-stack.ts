@@ -42,13 +42,13 @@ export class AskServiceStack extends Stack {
       defaultEndpointAuth: WebFunctionAuthType.APPLICATION_MANAGED,
       defaultEndpoint: { endpointName, maxEnvironments: 5 },
       environment: {
-        MEMORY_SERVICE_URL: props.internalMemoryUrl,
-        USER_SERVICE_URL: props.internalUserServiceUrl,
+        INTERNAL_MEMORY_SERVICE_URL: props.internalMemoryUrl,
+        INTERNAL_USER_SERVICE_URL: props.internalUserServiceUrl,
         CORS_ORIGINS: props.corsOrigins.join(','),
-        OPENAI_BASE_URL: props.chatBaseUrl,
-        OPENAI_MODEL: props.chatModel,
-        OPENAI_API_KEY_PARAMETER_NAME: props.chatKeyParameterName,
-        SESSION_TABLE_NAME: sessions.tableName,
+        ASK_OPENAI_BASE_URL: props.chatBaseUrl,
+        ASK_OPENAI_MODEL: props.chatModel,
+        ASK_OPENAI_API_KEY_PARAMETER_NAME: props.chatKeyParameterName,
+        ASK_SESSION_TABLE_NAME: sessions.tableName,
       },
     });
     Grant.addToPrincipal({
