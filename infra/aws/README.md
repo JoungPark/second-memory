@@ -2,7 +2,7 @@
 
 One CDK app deploys six stacks. `SecondMemoryMemoryService` runs the external Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` exposes a Firebase-authenticated balance read and IAM-protected identity, charge, and refund routes. `SecondMemoryAskService` runs external Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. `SecondMemoryIntegrations` runs Google connection linking and owns encrypted OAuth connections and integration state in its own DynamoDB table. `SecondMemoryOAuthService` runs the external and IAM-protected internal OAuth Service functions and owns its own authorization table. `SecondMemoryMcpService` runs the external MCP endpoint and calls internal OAuth and Memory. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
 
-The User Service stack outputs `PublicUserServiceUrl` for `GET /v1/credits`. Set `NOTE_DAILY_CREDIT_LIMIT` and `ASK_DAILY_CREDIT_LIMIT` to configure both User Service functions. The default settings are 100 and 10. [User Service setup](../../services/user-service/README.md)
+The User Service stack outputs `PublicUserServiceUrl` for `GET /v1/credits` and `InternalUserServiceUrl` with `InternalUserServiceEndpointArn` for signed backend calls. Legacy `UserServiceUrl` and `UserServiceEndpointArn` outputs remain during migration. Set `NOTE_DAILY_CREDIT_LIMIT` and `ASK_DAILY_CREDIT_LIMIT` to configure the User Service functions. The default settings are 100 and 10. [User Service setup](../../services/user-service/README.md)
 
 ## Workspace setup
 
@@ -94,7 +94,7 @@ To smoke-test the extracted ZIP locally on Arm64, rebuild the Dockerfile with `-
 
 Use two dedicated Firebase test accounts. Capture a uniquely identifiable note through external Memory with the first account and record its ID. For signed requests to `InternalMemoryServiceUrl`, use AWS credentials with `lambda:InvokeWebFunctionEndpoint` on `InternalMemoryServiceEndpointArn`. Send JSON with `Content-Type: application/json` and sign for `lambda` in the stack Region using SigV4 and `X-Amz-Content-SHA256`. [Lambda Web endpoint access control](https://docs.aws.amazon.com/lambda/latest/dg/web-functions-endpoint-access-control.html)
 
-1. Call `POST /internal/v1/auth/resolve` on `UserServiceUrl` with each account's Firebase ID token in the JSON field `idToken`. Use a principal with invoke permission on `UserServiceEndpointArn`. Verify HTTP 200 with distinct user IDs and record each account's `tenantId` and `userId`.
+1. Call `POST /internal/v1/auth/resolve` on `InternalUserServiceUrl` with each account's Firebase ID token in the JSON field `idToken`. Use a principal with invoke permission on `InternalUserServiceEndpointArn`. Verify HTTP 200 with distinct user IDs and record each account's `tenantId` and `userId`.
 2. Call `POST /internal/v1/memories/search` with the note text in `query`. Include each account's IDs in the signed `x-tenant-id` and `x-user-id` headers. Verify that the note ID appears only in the owner's results.
 3. Call `POST /internal/v1/memories` twice with the owner's signed headers and the same body. Set `entryType` to `conversation_summary`, put a unique marker in `content`, and reuse the same `idempotencyKey`. Verify that both responses return the same ID. Use each account's Firebase bearer token on external `GET /v1/memories` with the marker as `keyword` to verify that only the owner sees the single synthetic summary.
 4. Call `POST /internal/v1/mcp/memories` with the owner's signed headers, a unique marker in `content`, and an `idempotencyKey`. Repeat the call with the same key. Verify both responses return the same ID and the Note credit balance decreases once. Call `POST /internal/v1/mcp/memories/search` with the marker and verify only the owner's memory appears. Verify blank content, blank queries, and out-of-range `topK` values return HTTP 400.
@@ -183,11 +183,11 @@ pnpm --filter @second-memory/aws cdk diff SecondMemoryOAuthService --method=temp
 pnpm --filter @second-memory/aws cdk deploy SecondMemoryOAuthService
 ```
 
-Record `OAuthServiceUrl`, `OAuthServiceRevision`, `OAuthInternalUrl`, `OAuthInternalEndpointArn`, `OAuthInternalRevision`, and `OAuthDataTableName`. MCP Service uses `OAuthInternalUrl` and `OAuthInternalEndpointArn` for signed introspection calls.
+Record `OAuthServiceUrl`, `OAuthServiceRevision`, `InternalOAuthServiceUrl`, `InternalOAuthServiceEndpointArn`, `InternalOAuthServiceRevision`, and `OAuthDataTableName`. Legacy `OAuthInternalUrl`, `OAuthInternalEndpointArn`, and `OAuthInternalRevision` outputs remain during migration. MCP Service uses `InternalOAuthServiceUrl` and `InternalOAuthServiceEndpointArn` for signed introspection calls.
 
 ### Verify OAuth
 
-Send `GET /health` to `OAuthServiceUrl` and `OAuthInternalUrl`. The external request returns HTTP 200 and the external `/docs` page is available. An unsigned request to `OAuthInternalUrl` returns HTTP 403; the internal function does not serve `/docs`. [OAuth Service setup](../../services/oauth-service/README.md)
+Send `GET /health` to `OAuthServiceUrl` and `InternalOAuthServiceUrl`. The external request returns HTTP 200 and the external `/docs` page is available. An unsigned request to `InternalOAuthServiceUrl` returns HTTP 403; the internal function does not serve `/docs`. [OAuth Service setup](../../services/oauth-service/README.md)
 
 ## MCP service
 
