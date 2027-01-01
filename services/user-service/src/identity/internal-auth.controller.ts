@@ -8,7 +8,7 @@ import { ResolveIdentityDto } from './identity.dto';
 @ApiSecurity('x-tenant-id')
 @ApiSecurity('x-user-id')
 @Controller('internal/v1/auth')
-export class InternalIdentityController {
+export class InternalAuthController {
   constructor(private readonly auth: FirebaseAuthService) {}
 
   @Post('resolve')

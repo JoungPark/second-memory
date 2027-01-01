@@ -3,13 +3,13 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { configureHttp } from '../app-http';
 import { FirebaseAuthService } from './firebase-auth.service';
-import { InternalIdentityController } from './internal-identity.controller';
+import { InternalAuthController } from './internal-auth.controller';
 
-describe('identity HTTP contract', () => {
+describe('auth HTTP contract', () => {
   it('validates input, returns IDs, and maps failures', async () => {
     const resolveIdentity = jest.fn().mockResolvedValue({ userId: 'user', tenantId: 'tenant', firebaseUid: 'uid' });
     const module = await Test.createTestingModule({
-      controllers: [InternalIdentityController],
+      controllers: [InternalAuthController],
       providers: [{ provide: FirebaseAuthService, useValue: { resolveIdentity } }],
     }).compile();
     const app = module.createNestApplication();

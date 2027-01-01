@@ -5,7 +5,7 @@ import { HealthController } from './health/health.controller';
 import { IdentityModule } from './identity/identity.module';
 import { OAuthAuthorizationController } from './oauth/authorization/oauth-authorization.controller';
 import { OAuthRegistrationController } from './oauth/clients/oauth-registration.controller';
-import { OAuthConsentController } from './oauth/consent/oauth-consent.controller';
+import { OAuthAuthorizationConsentController } from './oauth/consent/oauth-authorization-consent.controller';
 import { OAuthDiscoveryController } from './oauth/discovery/oauth-discovery.controller';
 import { OAuthGrantsController } from './oauth/grants/oauth-grants.controller';
 import { OAuthIntrospectionController } from './oauth/introspection/oauth-introspection.controller';
@@ -19,7 +19,7 @@ const externalControllers = [
   OAuthAuthorizationController,
   OAuthRegistrationController,
   OAuthTokenController,
-  OAuthConsentController,
+  OAuthAuthorizationConsentController,
   OAuthGrantsController,
 ];
 

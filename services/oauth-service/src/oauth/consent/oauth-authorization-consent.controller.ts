@@ -11,7 +11,7 @@ import { OAuthConsentService } from './oauth-consent.service';
 @ApiBearerAuth('firebase')
 @Controller('v1/oauth/authorizations')
 @UseGuards(UserServiceAuthGuard)
-export class OAuthConsentController {
+export class OAuthAuthorizationConsentController {
   constructor(private readonly consent: OAuthConsentService) {}
 
   @Get(':requestId')

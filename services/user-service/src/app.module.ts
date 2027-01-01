@@ -2,9 +2,9 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { CreditsModule } from './credits/credits.module';
 import { InternalCreditsController } from './credits/internal-credits.controller';
-import { PublicCreditsController } from './credits/public-credits.controller';
+import { CreditsController } from './credits/credits.controller';
 import { IdentityModule } from './identity/identity.module';
-import { InternalIdentityController } from './identity/internal-identity.controller';
+import { InternalAuthController } from './identity/internal-auth.controller';
 
 export type UserServiceProfile = 'local' | 'external' | 'internal';
 
@@ -21,9 +21,9 @@ export type UserServiceProfile = 'local' | 'external' | 'internal';
 export class AppModule {
   static forProfile(profile: UserServiceProfile): DynamicModule {
     const controllers = {
-      external: [PublicCreditsController],
-      internal: [InternalIdentityController, InternalCreditsController],
-      local: [PublicCreditsController, InternalIdentityController, InternalCreditsController],
+      external: [CreditsController],
+      internal: [InternalAuthController, InternalCreditsController],
+      local: [CreditsController, InternalAuthController, InternalCreditsController],
     };
     return { module: AppModule, controllers: controllers[profile] };
   }

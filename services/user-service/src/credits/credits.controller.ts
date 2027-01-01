@@ -7,7 +7,7 @@ import { CreditsService } from './credits.service';
 @ApiTags('credits')
 @ApiBearerAuth('firebase')
 @Controller('v1/credits')
-export class PublicCreditsController {
+export class CreditsController {
   constructor(
     private readonly auth: FirebaseAuthService,
     private readonly credits: CreditsService,
