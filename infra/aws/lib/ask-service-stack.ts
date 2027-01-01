@@ -4,14 +4,14 @@ import { Grant, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { WebFunction, WebFunctionAuthType, WebFunctionCode, WebFunctionRuntime } from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
-import { addEndpointAlarms } from './memory-service-stack';
+import { addEndpointAlarms } from './constructs/endpoint-alarms';
 
 export interface AskServiceStackProps extends StackProps {
   readonly artifactPath: string;
-  readonly memoryUrl: string;
-  readonly memoryEndpointArn: string;
-  readonly userServiceUrl: string;
-  readonly userServiceEndpointArn: string;
+  readonly internalMemoryUrl: string;
+  readonly internalMemoryEndpointArn: string;
+  readonly internalUserServiceUrl: string;
+  readonly internalUserServiceEndpointArn: string;
   readonly corsOrigins: readonly string[];
   readonly chatBaseUrl: string;
   readonly chatModel: string;
@@ -42,8 +42,8 @@ export class AskServiceStack extends Stack {
       defaultEndpointAuth: WebFunctionAuthType.APPLICATION_MANAGED,
       defaultEndpoint: { endpointName, maxEnvironments: 5 },
       environment: {
-        MEMORY_SERVICE_URL: props.memoryUrl,
-        USER_SERVICE_URL: props.userServiceUrl,
+        MEMORY_SERVICE_URL: props.internalMemoryUrl,
+        USER_SERVICE_URL: props.internalUserServiceUrl,
         CORS_ORIGINS: props.corsOrigins.join(','),
         OPENAI_BASE_URL: props.chatBaseUrl,
         OPENAI_MODEL: props.chatModel,
@@ -59,7 +59,7 @@ export class AskServiceStack extends Stack {
     Grant.addToPrincipal({
       grantee: ask,
       actions: ['lambda:InvokeWebFunctionEndpoint'],
-      resourceArns: [props.memoryEndpointArn, props.userServiceEndpointArn],
+      resourceArns: [props.internalMemoryEndpointArn, props.internalUserServiceEndpointArn],
     }).applyBefore(ask.resourceRevision);
     ask.addToRolePolicy(
       new PolicyStatement({

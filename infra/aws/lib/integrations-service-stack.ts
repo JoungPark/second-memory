@@ -4,7 +4,7 @@ import { Grant, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { WebFunction, WebFunctionAuthType, WebFunctionCode, WebFunctionRuntime } from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
-import { addEndpointAlarms } from './memory-service-stack';
+import { addEndpointAlarms } from './constructs/endpoint-alarms';
 
 export interface IntegrationsServiceStackProps extends StackProps {
   readonly artifactPath: string;
@@ -23,10 +23,10 @@ export interface IntegrationsServiceStackProps extends StackProps {
   readonly calendarSyncFutureDays: string;
   readonly calendarSyncBatchLimit: string;
   readonly webConnectionsReturnUrl: string;
-  readonly userServiceUrl: string;
-  readonly userServiceEndpointArn: string;
-  readonly memoryUrl: string;
-  readonly memoryEndpointArn: string;
+  readonly internalUserServiceUrl: string;
+  readonly internalUserServiceEndpointArn: string;
+  readonly internalMemoryUrl: string;
+  readonly internalMemoryEndpointArn: string;
   readonly alarmTopicArn?: string;
 }
 
@@ -73,8 +73,8 @@ export class IntegrationsServiceStack extends Stack {
         CALENDAR_SYNC_PAST_DAYS: props.calendarSyncPastDays,
         CALENDAR_SYNC_FUTURE_DAYS: props.calendarSyncFutureDays,
         CALENDAR_SYNC_BATCH_LIMIT: props.calendarSyncBatchLimit,
-        USER_SERVICE_URL: props.userServiceUrl,
-        MEMORY_SERVICE_URL: props.memoryUrl,
+        USER_SERVICE_URL: props.internalUserServiceUrl,
+        MEMORY_SERVICE_URL: props.internalMemoryUrl,
         FIREBASE_PROJECT_ID: props.firebaseProjectId,
         CORS_ORIGINS: props.corsOrigins.join(','),
       },
@@ -95,7 +95,7 @@ export class IntegrationsServiceStack extends Stack {
     Grant.addToPrincipal({
       grantee: integrations,
       actions: ['lambda:InvokeWebFunctionEndpoint'],
-      resourceArns: [props.userServiceEndpointArn, props.memoryEndpointArn],
+      resourceArns: [props.internalUserServiceEndpointArn, props.internalMemoryEndpointArn],
     }).applyBefore(integrations.resourceRevision);
     integrations.addToRolePolicy(
       new PolicyStatement({

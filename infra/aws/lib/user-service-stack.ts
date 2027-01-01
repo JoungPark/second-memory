@@ -3,9 +3,9 @@ import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { Grant } from 'aws-cdk-lib/aws-iam';
 import { WebFunction, WebFunctionAuthType, WebFunctionCode, WebFunctionRuntime } from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
-import { addEndpointAlarms } from './memory-service-stack';
+import { addEndpointAlarms } from './constructs/endpoint-alarms';
 
-interface UserServiceStackProps extends StackProps {
+export interface UserServiceStackProps extends StackProps {
   readonly artifactPath: string;
   readonly firebaseProjectId: string;
   readonly corsOrigins: readonly string[];

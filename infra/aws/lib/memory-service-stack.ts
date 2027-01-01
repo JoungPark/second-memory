@@ -1,11 +1,9 @@
 import { CfnOutput, Duration, Stack, type StackProps } from 'aws-cdk-lib';
-import { Alarm, Metric, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
-import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { Grant, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { WebFunction, WebFunctionAuthType, WebFunctionCode, WebFunctionRuntime } from 'aws-cdk-lib/aws-lambda';
-import { Topic } from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
+import { addEndpointAlarms } from './constructs/endpoint-alarms';
 
 export interface MemoryServiceStackProps extends StackProps {
   readonly databaseUrlParameterName: string;
@@ -14,8 +12,8 @@ export interface MemoryServiceStackProps extends StackProps {
   readonly alarmTopicArn?: string;
   readonly artifactPath: string;
   readonly internalArtifactPath: string;
-  readonly userServiceUrl: string;
-  readonly userServiceEndpointArn: string;
+  readonly internalUserServiceUrl: string;
+  readonly internalUserServiceEndpointArn: string;
   readonly corsOrigins: readonly string[];
   readonly embeddingBaseUrl: string;
   readonly embeddingModel: string;
@@ -44,13 +42,13 @@ export class MemoryServiceStack extends Stack {
       artifactPath: props.artifactPath,
       environment: {
         CORS_ORIGINS: props.corsOrigins.join(','),
-        USER_SERVICE_URL: props.userServiceUrl,
+        USER_SERVICE_URL: props.internalUserServiceUrl,
       },
     });
     Grant.addToPrincipal({
       grantee: publicMemory,
       actions: ['lambda:InvokeWebFunctionEndpoint'],
-      resourceArns: [props.userServiceEndpointArn],
+      resourceArns: [props.internalUserServiceEndpointArn],
     }).applyBefore(publicMemory.resourceRevision);
 
     new CfnOutput(this, 'MemoryServiceUrl', {
@@ -65,13 +63,13 @@ export class MemoryServiceStack extends Stack {
       endpointName: 'internal',
       authType: WebFunctionAuthType.IAM_AUTH,
       artifactPath: props.internalArtifactPath,
-      environment: { MEMORY_SERVICE_PROFILE: 'internal', USER_SERVICE_URL: props.userServiceUrl },
+      environment: { MEMORY_SERVICE_PROFILE: 'internal', USER_SERVICE_URL: props.internalUserServiceUrl },
       idPrefix: 'Internal',
     });
     Grant.addToPrincipal({
       grantee: internal,
       actions: ['lambda:InvokeWebFunctionEndpoint'],
-      resourceArns: [props.userServiceEndpointArn],
+      resourceArns: [props.internalUserServiceEndpointArn],
     }).applyBefore(internal.resourceRevision);
     this.internalUrl = `https://${internal.endpoint.domainName}`;
     this.internalEndpointArn = internal.endpoint.endpointArn;
@@ -134,45 +132,5 @@ export class MemoryServiceStack extends Stack {
     }
     addEndpointAlarms(this, functionName, endpointName, props.alarmTopicArn, idPrefix);
     return webFunction;
-  }
-}
-
-export function addEndpointAlarms(
-  stack: Stack,
-  functionName: string,
-  endpointName: string,
-  topicArn?: string,
-  idPrefix = '',
-): void {
-  const dimensions = {
-    FunctionName: functionName,
-    EndpointName: endpointName,
-  };
-  const alarmDefinitions = [
-    ['ServerErrors', 'AWS/Lambda/Web', 'HTTPResponseStatusClass5XX', dimensions],
-    [
-      'EnvironmentThrottles',
-      'AWS/Lambda/Web/Usage',
-      'EndpointActiveEnvironmentThrottles',
-      { ...dimensions, ExecutionRegion: stack.region },
-    ],
-  ] as const;
-  const snsAction = topicArn ? new SnsAction(Topic.fromTopicArn(stack, `${idPrefix}AlarmTopic`, topicArn)) : undefined;
-  for (const [alarmId, namespace, metricName, dimensionsMap] of alarmDefinitions) {
-    const alarm = new Alarm(stack, `${idPrefix}${alarmId}`, {
-      metric: new Metric({
-        namespace,
-        metricName,
-        dimensionsMap,
-        statistic: 'Sum',
-        period: Duration.minutes(5),
-      }),
-      evaluationPeriods: 1,
-      threshold: 1,
-      treatMissingData: TreatMissingData.NOT_BREACHING,
-    });
-    if (snsAction) {
-      alarm.addAlarmAction(snsAction);
-    }
   }
 }

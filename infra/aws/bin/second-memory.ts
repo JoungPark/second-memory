@@ -141,10 +141,10 @@ const user = new UserServiceStack(app, 'SecondMemoryUserService', {
 });
 
 // The managed ZIP publisher resolves environment variables before CDK links cross-stack resource attributes.
-const userServiceUrl = user.exportValue(user.internalUrl, {
+const internalUserServiceUrl = user.exportValue(user.internalUrl, {
   name: `${user.stackName}:UserServiceUrl`,
 });
-const userServiceEndpointArn = user.exportValue(user.internalEndpointArn, {
+const internalUserServiceEndpointArn = user.exportValue(user.internalEndpointArn, {
   name: `${user.stackName}:UserServiceEndpointArn`,
 });
 
@@ -155,16 +155,16 @@ const oauth = new OAuthServiceStack(app, 'SecondMemoryOAuthService', {
   issuerUrl: oauthIssuerUrl,
   mcpResourceUrl,
   consentUrl: oauthConsentUrl,
-  userServiceUrl,
-  userServiceEndpointArn,
+  internalUserServiceUrl,
+  internalUserServiceEndpointArn,
   alarmTopicArn,
 });
 oauth.addStackDependency(user);
 oauth.exportValue(oauth.publicUrl, { name: `${oauth.stackName}:OAuthServiceUrl` });
-const oauthInternalUrl = oauth.exportValue(oauth.internalUrl, {
+const internalOAuthServiceUrl = oauth.exportValue(oauth.internalUrl, {
   name: `${oauth.stackName}:OAuthInternalUrl`,
 });
-const oauthInternalEndpointArn = oauth.exportValue(oauth.internalEndpointArn, {
+const internalOAuthServiceEndpointArn = oauth.exportValue(oauth.internalEndpointArn, {
   name: `${oauth.stackName}:OAuthInternalEndpointArn`,
 });
 
@@ -177,8 +177,8 @@ const memory = new MemoryServiceStack(app, 'SecondMemoryMemoryService', {
   alarmTopicArn,
   artifactPath: resolve(process.env.MEMORY_ARTIFACT_PATH?.trim() || defaultMemoryArtifactPath),
   internalArtifactPath: resolve(process.env.INTERNAL_MEMORY_ARTIFACT_PATH?.trim() || defaultMemoryArtifactPath),
-  userServiceUrl,
-  userServiceEndpointArn,
+  internalUserServiceUrl,
+  internalUserServiceEndpointArn,
   corsOrigins,
   embeddingBaseUrl,
   embeddingModel,
@@ -196,10 +196,10 @@ const ask = new AskServiceStack(app, 'SecondMemoryAskService', {
   env,
   artifactPath: resolve(process.env.ASK_ARTIFACT_PATH ?? 'dist/assets/ask-service.zip'),
   corsOrigins,
-  memoryUrl: internalMemoryUrl,
-  memoryEndpointArn: internalMemoryEndpointArn,
-  userServiceUrl,
-  userServiceEndpointArn,
+  internalMemoryUrl,
+  internalMemoryEndpointArn,
+  internalUserServiceUrl,
+  internalUserServiceEndpointArn,
   chatBaseUrl,
   chatModel,
   chatKeyParameterName,
@@ -227,10 +227,10 @@ const integrations = new IntegrationsServiceStack(app, 'SecondMemoryIntegrations
   calendarSyncFutureDays,
   calendarSyncBatchLimit,
   webConnectionsReturnUrl,
-  userServiceUrl,
-  userServiceEndpointArn,
-  memoryUrl: internalMemoryUrl,
-  memoryEndpointArn: internalMemoryEndpointArn,
+  internalUserServiceUrl,
+  internalUserServiceEndpointArn,
+  internalMemoryUrl,
+  internalMemoryEndpointArn,
   alarmTopicArn,
 });
 integrations.addStackDependency(memory);
@@ -241,10 +241,10 @@ const mcp = new McpServiceStack(app, 'SecondMemoryMcpService', {
   artifactPath: resolve(process.env.MCP_ARTIFACT_PATH?.trim() || 'dist/assets/mcp-service.zip'),
   mcpResourceUrl,
   issuerUrl: oauthIssuerUrl,
-  oauthServiceUrl: oauthInternalUrl,
-  oauthServiceEndpointArn: oauthInternalEndpointArn,
-  memoryServiceUrl: internalMemoryUrl,
-  memoryEndpointArn: internalMemoryEndpointArn,
+  internalOAuthServiceUrl,
+  internalOAuthServiceEndpointArn,
+  internalMemoryUrl,
+  internalMemoryEndpointArn,
   alarmTopicArn,
 });
 mcp.addStackDependency(oauth);

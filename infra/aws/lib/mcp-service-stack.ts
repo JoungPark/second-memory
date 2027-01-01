@@ -2,16 +2,16 @@ import { CfnOutput, Duration, Stack, type StackProps } from 'aws-cdk-lib';
 import { Grant } from 'aws-cdk-lib/aws-iam';
 import { WebFunction, WebFunctionAuthType, WebFunctionCode, WebFunctionRuntime } from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
-import { addEndpointAlarms } from './memory-service-stack';
+import { addEndpointAlarms } from './constructs/endpoint-alarms';
 
 export interface McpServiceStackProps extends StackProps {
   readonly artifactPath: string;
   readonly mcpResourceUrl: string;
   readonly issuerUrl: string;
-  readonly oauthServiceUrl: string;
-  readonly oauthServiceEndpointArn: string;
-  readonly memoryServiceUrl: string;
-  readonly memoryEndpointArn: string;
+  readonly internalOAuthServiceUrl: string;
+  readonly internalOAuthServiceEndpointArn: string;
+  readonly internalMemoryUrl: string;
+  readonly internalMemoryEndpointArn: string;
   readonly alarmTopicArn?: string;
 }
 
@@ -35,14 +35,14 @@ export class McpServiceStack extends Stack {
       environment: {
         MCP_RESOURCE_URL: props.mcpResourceUrl,
         OAUTH_ISSUER_URL: props.issuerUrl,
-        OAUTH_SERVICE_URL: props.oauthServiceUrl,
-        MEMORY_SERVICE_URL: props.memoryServiceUrl,
+        OAUTH_SERVICE_URL: props.internalOAuthServiceUrl,
+        MEMORY_SERVICE_URL: props.internalMemoryUrl,
       },
     });
     Grant.addToPrincipal({
       grantee: mcp,
       actions: ['lambda:InvokeWebFunctionEndpoint'],
-      resourceArns: [props.oauthServiceEndpointArn, props.memoryEndpointArn],
+      resourceArns: [props.internalOAuthServiceEndpointArn, props.internalMemoryEndpointArn],
     }).applyBefore(mcp.resourceRevision);
 
     addEndpointAlarms(this, functionName, endpointName, props.alarmTopicArn);

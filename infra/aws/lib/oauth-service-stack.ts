@@ -3,7 +3,7 @@ import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { Grant } from 'aws-cdk-lib/aws-iam';
 import { WebFunction, WebFunctionAuthType, WebFunctionCode, WebFunctionRuntime } from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
-import { addEndpointAlarms } from './memory-service-stack';
+import { addEndpointAlarms } from './constructs/endpoint-alarms';
 
 export interface OAuthServiceStackProps extends StackProps {
   readonly artifactPath: string;
@@ -11,8 +11,8 @@ export interface OAuthServiceStackProps extends StackProps {
   readonly issuerUrl: string;
   readonly mcpResourceUrl: string;
   readonly consentUrl: string;
-  readonly userServiceUrl: string;
-  readonly userServiceEndpointArn: string;
+  readonly internalUserServiceUrl: string;
+  readonly internalUserServiceEndpointArn: string;
   readonly alarmTopicArn?: string;
 }
 
@@ -38,7 +38,7 @@ export class OAuthServiceStack extends Stack {
       OAUTH_ISSUER_URL: props.issuerUrl,
       MCP_RESOURCE_URL: props.mcpResourceUrl,
       OAUTH_CONSENT_URL: props.consentUrl,
-      USER_SERVICE_URL: props.userServiceUrl,
+      USER_SERVICE_URL: props.internalUserServiceUrl,
     };
     const functionDefaults = {
       runtime: WebFunctionRuntime.NODEJS_24_X,
@@ -94,7 +94,7 @@ export class OAuthServiceStack extends Stack {
     Grant.addToPrincipal({
       grantee: publicService,
       actions: ['lambda:InvokeWebFunctionEndpoint'],
-      resourceArns: [props.userServiceEndpointArn],
+      resourceArns: [props.internalUserServiceEndpointArn],
     }).applyBefore(publicService.resourceRevision);
 
     addEndpointAlarms(this, publicFunctionName, 'public', props.alarmTopicArn);

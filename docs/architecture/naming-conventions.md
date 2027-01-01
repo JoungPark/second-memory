@@ -61,6 +61,6 @@ This document defines naming rules for NestJS services and AWS CDK infrastructur
 - Use `SCREAMING_SNAKE_CASE` for environment variables.
 - Service-specific configuration uses the owning domain prefix, such as `USER_`, `MEMORY_`, `ASK_`, `OAUTH_`, `INTEGRATION_`, or `MCP_`.
 - Shared configuration has no service prefix, such as `AWS_ACCOUNT`, `AWS_REGION`, `CORS_ORIGINS`, `FIREBASE_PROJECT_ID`, `DATABASE_URL_PARAMETER_NAME`, and `ALARM_TOPIC_ARN`.
-- Names for shared dependencies use the target service prefix, such as `USER_SERVICE_URL`, `MEMORY_SERVICE_URL`, and `OAUTH_SERVICE_URL`.
+- Names for internal service dependencies use `INTERNAL_` plus the target service prefix, such as `INTERNAL_USER_SERVICE_URL`, `INTERNAL_MEMORY_SERVICE_URL`, and `INTERNAL_OAUTH_SERVICE_URL`. External protocol values keep their domain names, such as `MCP_RESOURCE_URL` and `OAUTH_ISSUER_URL`.
 - Provider-specific configuration keeps the provider prefix, such as `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET_PARAMETER_NAME`.
 - DynamoDB table variables use `<DOMAIN>_DATA_TABLE_NAME` for the service's shared state table and `<DOMAIN>_<PURPOSE>_TABLE_NAME` for purpose-specific tables, such as `INTEGRATION_DATA_TABLE_NAME` and `ASK_SESSION_TABLE_NAME`.
