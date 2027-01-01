@@ -12,9 +12,9 @@ import { OAuthIntrospectionController } from './oauth/introspection/oauth-intros
 import { OAuthModule } from './oauth/oauth.module';
 import { OAuthTokenController } from './oauth/tokens/oauth-token.controller';
 
-export type OAuthServiceProfile = 'local' | 'public' | 'internal';
+export type OAuthServiceProfile = 'local' | 'external' | 'internal';
 
-const publicControllers = [
+const externalControllers = [
   OAuthDiscoveryController,
   OAuthAuthorizationController,
   OAuthRegistrationController,
@@ -26,9 +26,9 @@ const publicControllers = [
 const internalControllers = [OAuthIntrospectionController];
 
 const controllers: Record<OAuthServiceProfile, Type<unknown>[]> = {
-  public: [HealthController, ...publicControllers],
+  external: [HealthController, ...externalControllers],
   internal: [HealthController, ...internalControllers],
-  local: [HealthController, ...publicControllers, ...internalControllers],
+  local: [HealthController, ...externalControllers, ...internalControllers],
 };
 
 @Module({

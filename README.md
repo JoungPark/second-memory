@@ -12,7 +12,7 @@ This repository is a pnpm + Turborepo monorepo aligned with the V1 architecture 
 | ------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`                      | Done     | Next.js web client - auth, Self-Talk capture with post-save Related Memories, Ask handoff/chat, Search, Recent, Integrations, OAuth consent, Connected apps |
 | `apps/mobile`                   | Done     | Expo mobile client — same flows as web                                                                                                                      |
-| `services/memory-service`       | Done     | NestJS memory API — capture, list, public/internal search (keyword fallback), related context, outbox → BullMQ                                              |
+| `services/memory-service`       | Done     | NestJS memory API — capture, list, external/internal search (keyword fallback), related context, outbox → BullMQ                                            |
 | `services/worker-embeddings`    | Optional | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`)                                                |
 | `services/ask-service`          | Done     | NestJS RAG/chat orchestration, sessions, injected memory context, and conversation summaries                                                                |
 | `services/user-service`         | Done     | Resolves Firebase identity and manages daily credit balances                                                                                                |
@@ -158,11 +158,11 @@ Note: the worker currently uses local `sentence-transformers/all-MiniLM-L6-v2` (
 
 ## Vector Search
 
-Memory search (`POST /v1/memories/search` for authenticated clients and `POST /internal/v1/memories/search` for Ask Service) embeds the query and ranks entries by cosine similarity using pgvector. By default, memory-service uses **inline mode** with OpenAI (`text-embedding-3-small`, 1536 dims). Set `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, and `EMBEDDING_MODEL` in memory-service `.env`. If the embedding service is down or entries are not yet embedded, search falls back to keyword matching. Public search charges one Note credit before embedding and refunds it when embedding-unavailable fallback is used.
+Memory search (`POST /v1/memories/search` for authenticated clients and `POST /internal/v1/memories/search` for Ask Service) embeds the query and ranks entries by cosine similarity using pgvector. By default, memory-service uses **inline mode** with OpenAI (`text-embedding-3-small`, 1536 dims). Set `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, and `EMBEDDING_MODEL` in memory-service `.env`. If the embedding service is down or entries are not yet embedded, search falls back to keyword matching. External search charges one Note credit before embedding and refunds it when embedding-unavailable fallback is used.
 
 Post-save related memories reuse the inline embedding vector and exclude the newly saved entry. Tune the count with `CONTEXT_TOP_K` (default `5`); they share the `MIN_SEARCH_SCORE` (default `0.35`) vector threshold. In `worker` mode no vector exists synchronously, so saves return `relatedMemories: []`.
 
-Vector memory search applies `MIN_SEARCH_SCORE` (default `0.35`) to public search, internal search, and post-save related memories to exclude low-similarity matches. Keyword fallback matching keeps its own scoring and is not filtered by this vector threshold.
+Vector memory search applies `MIN_SEARCH_SCORE` (default `0.35`) to external search, internal search, and post-save related memories to exclude low-similarity matches. Keyword fallback matching keeps its own scoring and is not filtered by this vector threshold.
 
 ### Embedding storage modes
 

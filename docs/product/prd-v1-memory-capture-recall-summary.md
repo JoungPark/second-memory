@@ -99,7 +99,7 @@
 1. Security and Privacy
 
 - Enforce tenant and user scoping in all read/write paths.
-- Validate Firebase ID tokens on all public API requests before service access.
+- Validate Firebase ID tokens on all external API requests before service access.
 - Resolve Firebase uid to internal USER.id and tenant context for authorization checks.
 
 2. Latency

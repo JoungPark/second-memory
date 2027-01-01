@@ -1,6 +1,6 @@
 # AWS deployment and operations
 
-One CDK app deploys six stacks. `SecondMemoryMemoryService` runs the public Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` exposes a Firebase-authenticated balance read and IAM-protected identity, charge, and refund routes. `SecondMemoryAskService` runs public Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. `SecondMemoryIntegrations` runs Google connection linking and owns encrypted OAuth connections and integration state in its own DynamoDB table. `SecondMemoryOAuthService` runs the public and IAM-protected internal OAuth Service functions and owns its own authorization table. `SecondMemoryMcpService` runs the public MCP endpoint and calls internal OAuth and Memory. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
+One CDK app deploys six stacks. `SecondMemoryMemoryService` runs the external Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` exposes a Firebase-authenticated balance read and IAM-protected identity, charge, and refund routes. `SecondMemoryAskService` runs external Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. `SecondMemoryIntegrations` runs Google connection linking and owns encrypted OAuth connections and integration state in its own DynamoDB table. `SecondMemoryOAuthService` runs the external and IAM-protected internal OAuth Service functions and owns its own authorization table. `SecondMemoryMcpService` runs the external MCP endpoint and calls internal OAuth and Memory. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
 
 The User Service stack outputs `PublicUserServiceUrl` for `GET /v1/credits`. Set `NOTE_DAILY_CREDIT_LIMIT` and `ASK_DAILY_CREDIT_LIMIT` to configure both User Service functions. The default settings are 100 and 10. [User Service setup](../../services/user-service/README.md)
 
@@ -55,7 +55,7 @@ The diff compares the synthesized and deployed templates for all stacks. Use `--
 
 ## Memory service
 
-Set `EMBEDDING_BASE_URL` and `EMBEDDING_MODEL`. Use the model that produced the existing vectors. Set `FIREBASE_PROJECT_ID` for User Service. CDK configures both public and internal Memory to sign requests to User Service. Internal Memory uses credit access for its MCP routes. Memory requires PostgreSQL with the Prisma migrations applied and pgvector enabled. The database must accept verified TLS connections from Lambda's public IPv4 egress.
+Set `EMBEDDING_BASE_URL` and `EMBEDDING_MODEL`. Use the model that produced the existing vectors. Set `FIREBASE_PROJECT_ID` for User Service. CDK configures both external and internal Memory to sign requests to User Service. Internal Memory uses credit access for its MCP routes. Memory requires PostgreSQL with the Prisma migrations applied and pgvector enabled. The database must accept verified TLS connections from Lambda's public IPv4 egress.
 
 If the Memory parameters use a customer-managed KMS key, set `SSM_PARAMETER_KMS_KEY_ARN` to its ARN.
 
@@ -63,7 +63,7 @@ If PostgreSQL uses a private CA, save the certificate as `infra/aws/database-ca.
 
 ### Deploy Memory
 
-Both Memory functions use `infra/aws/dist/assets/memory-service.zip` by default. To update one independently, point the other at the ZIP for its serving revision using `MEMORY_ARTIFACT_PATH` for public Memory or `INTERNAL_MEMORY_ARTIFACT_PATH` for internal Memory. Archive the serving ZIP before rebuilding if it is at the default output path.
+Both Memory functions use `infra/aws/dist/assets/memory-service.zip` by default. To update one independently, point the other at the ZIP for its serving revision using `MEMORY_ARTIFACT_PATH` for external Memory or `INTERNAL_MEMORY_ARTIFACT_PATH` for internal Memory. Archive the serving ZIP before rebuilding if it is at the default output path.
 
 Build the ZIP and review the stack diff before deploying. The build checks that the extracted ZIP loads the Linux Arm64 Prisma engine and startup modules with `require(esm)` disabled.
 
@@ -78,27 +78,27 @@ CDK includes User Service when deploying Memory. Once User Service has published
 
 Record `MemoryServiceUrl`, `MemoryServiceRevision`, `InternalMemoryServiceUrl`, `InternalMemoryServiceEndpointArn`, and `InternalMemoryServiceRevision` from the stack outputs.
 
-### Verify public Memory
+### Verify external Memory
 
 Send `GET /health` to `MemoryServiceUrl` and check for HTTP 200 with `status: "ok"` and `database: "ok"`. For a Lambda 502, inspect the `lambda-web-error-type` response header and the serving revision's CloudWatch logs. If the app returns HTTP 503 with `database: "unavailable"`, check PostgreSQL connectivity and certificate trust.
 
 Test capture and listing at `/v1/memories` with a Firebase bearer token from a dedicated test account. [Memory end-to-end test instructions](../../services/memory-service/README.md#e2e-tests)
 
-Before deploying changes to identity resolution, record a test account's user and tenant IDs and a known memory. After deployment, confirm the same IDs through User Service, then verify capture and listing through public Memory and recall through Ask. Repeat listing and recall with a second test account to verify isolation. Monitor public Memory and User Service 5xx rates and latency.
+Before deploying changes to identity resolution, record a test account's user and tenant IDs and a known memory. After deployment, confirm the same IDs through User Service, then verify capture and listing through external Memory and recall through Ask. Repeat listing and recall with a second test account to verify isolation. Monitor external Memory and User Service 5xx rates and latency.
 
-Open `/docs` on `MemoryServiceUrl` for Swagger UI or fetch `/docs-json` for the public OpenAPI document. Use **Authorize** with a Firebase ID token to try the memory routes.
+Open `/docs` on `MemoryServiceUrl` for Swagger UI or fetch `/docs-json` for the external OpenAPI document. Use **Authorize** with a Firebase ID token to try the memory routes.
 
 To smoke-test the extracted ZIP locally on Arm64, rebuild the Dockerfile with `--target build --load -t second-memory-memory-smoke`. Run that image with `--workdir /unpacked --entrypoint node` and the command `dist/main.js`. Publish port 3001 and pass a `DATABASE_URL` that points to a migrated disposable database reachable from the container.
 
 ### Verify internal Memory
 
-Use two dedicated Firebase test accounts. Capture a uniquely identifiable note through public Memory with the first account and record its ID. For signed requests to `InternalMemoryServiceUrl`, use AWS credentials with `lambda:InvokeWebFunctionEndpoint` on `InternalMemoryServiceEndpointArn`. Send JSON with `Content-Type: application/json` and sign for `lambda` in the stack Region using SigV4 and `X-Amz-Content-SHA256`. [Lambda Web endpoint access control](https://docs.aws.amazon.com/lambda/latest/dg/web-functions-endpoint-access-control.html)
+Use two dedicated Firebase test accounts. Capture a uniquely identifiable note through external Memory with the first account and record its ID. For signed requests to `InternalMemoryServiceUrl`, use AWS credentials with `lambda:InvokeWebFunctionEndpoint` on `InternalMemoryServiceEndpointArn`. Send JSON with `Content-Type: application/json` and sign for `lambda` in the stack Region using SigV4 and `X-Amz-Content-SHA256`. [Lambda Web endpoint access control](https://docs.aws.amazon.com/lambda/latest/dg/web-functions-endpoint-access-control.html)
 
 1. Call `POST /internal/v1/auth/resolve` on `UserServiceUrl` with each account's Firebase ID token in the JSON field `idToken`. Use a principal with invoke permission on `UserServiceEndpointArn`. Verify HTTP 200 with distinct user IDs and record each account's `tenantId` and `userId`.
 2. Call `POST /internal/v1/memories/search` with the note text in `query`. Include each account's IDs in the signed `x-tenant-id` and `x-user-id` headers. Verify that the note ID appears only in the owner's results.
-3. Call `POST /internal/v1/memories` twice with the owner's signed headers and the same body. Set `entryType` to `conversation_summary`, put a unique marker in `content`, and reuse the same `idempotencyKey`. Verify that both responses return the same ID. Use each account's Firebase bearer token on public `GET /v1/memories` with the marker as `keyword` to verify that only the owner sees the single synthetic summary.
+3. Call `POST /internal/v1/memories` twice with the owner's signed headers and the same body. Set `entryType` to `conversation_summary`, put a unique marker in `content`, and reuse the same `idempotencyKey`. Verify that both responses return the same ID. Use each account's Firebase bearer token on external `GET /v1/memories` with the marker as `keyword` to verify that only the owner sees the single synthetic summary.
 4. Call `POST /internal/v1/mcp/memories` with the owner's signed headers, a unique marker in `content`, and an `idempotencyKey`. Repeat the call with the same key. Verify both responses return the same ID and the Note credit balance decreases once. Call `POST /internal/v1/mcp/memories/search` with the marker and verify only the owner's memory appears. Verify blank content, blank queries, and out-of-range `topK` values return HTTP 400.
-5. Verify unsigned requests to the MCP and existing internal memory routes return HTTP 403 on `InternalMemoryServiceUrl` and HTTP 404 on `MemoryServiceUrl`. Verify the removed resolver returns HTTP 404 on public Memory and on IAM-authenticated internal Memory requests.
+5. Verify unsigned requests to the MCP and existing internal memory routes return HTTP 403 on `InternalMemoryServiceUrl` and HTTP 404 on `MemoryServiceUrl`. Verify the removed resolver returns HTTP 404 on external Memory and on IAM-authenticated internal Memory requests.
 
 ## Ask service
 
@@ -170,11 +170,11 @@ If the log says `Unable to read the configured SecureString credentials from SSM
 
 Set `OAUTH_ISSUER_URL`, `MCP_RESOURCE_URL`, and `OAUTH_CONSENT_URL`. The issuer must be an exact HTTPS origin. `MCP_RESOURCE_URL` must be the exact HTTPS URI of the MCP endpoint, ending in `/mcp` with no trailing slash, query, or fragment. The consent URL is the web page that shows the approval screen. Set `MCP_RESOURCE_URL` to the final MCP endpoint and deploy OAuth Service after MCP Service is reachable at that URL.
 
-The stack creates the `OAuthData` DynamoDB table with TTL and point-in-time recovery. The public Web Function can invoke the User Service internal endpoint for identity resolution. The internal Web Function has IAM endpoint authentication and read-only table access.
+The stack creates the `OAuthData` DynamoDB table with TTL and point-in-time recovery. The external Web Function can invoke the User Service internal endpoint for identity resolution. The internal Web Function has IAM endpoint authentication and read-only table access.
 
 ### Deploy OAuth
 
-If the public endpoint URL is not known yet, deploy once with an HTTPS placeholder in `OAUTH_ISSUER_URL`. Copy `OAuthServiceUrl` from the outputs, update `infra/aws/.env`, and deploy again.
+If the external endpoint URL is not known yet, deploy once with an HTTPS placeholder in `OAUTH_ISSUER_URL`. Copy `OAuthServiceUrl` from the outputs, update `infra/aws/.env`, and deploy again.
 
 ```powershell
 pnpm --filter @second-memory/aws build:zip:oauth
@@ -187,11 +187,11 @@ Record `OAuthServiceUrl`, `OAuthServiceRevision`, `OAuthInternalUrl`, `OAuthInte
 
 ### Verify OAuth
 
-Send `GET /health` to `OAuthServiceUrl` and `OAuthInternalUrl`. The public request returns HTTP 200 and the public `/docs` page is available. An unsigned request to `OAuthInternalUrl` returns HTTP 403; the internal function does not serve `/docs`. [OAuth Service setup](../../services/oauth-service/README.md)
+Send `GET /health` to `OAuthServiceUrl` and `OAuthInternalUrl`. The external request returns HTTP 200 and the external `/docs` page is available. An unsigned request to `OAuthInternalUrl` returns HTTP 403; the internal function does not serve `/docs`. [OAuth Service setup](../../services/oauth-service/README.md)
 
 ## MCP service
 
-`SecondMemoryMcpService` runs one public Web Function at `/mcp` and the protected resource metadata paths. CDK sets `MCP_RESOURCE_URL`, `OAUTH_ISSUER_URL`, `OAUTH_SERVICE_URL`, and `MEMORY_SERVICE_URL`. `MCP_RESOURCE_URL` is the same single value passed to OAuth Service. The function can invoke only the internal OAuth Service and Memory Service endpoints for token introspection and memory tools.
+`SecondMemoryMcpService` runs one external Web Function at `/mcp` and the protected resource metadata paths. CDK sets `MCP_RESOURCE_URL`, `OAUTH_ISSUER_URL`, `OAUTH_SERVICE_URL`, and `MEMORY_SERVICE_URL`. `MCP_RESOURCE_URL` is the same single value passed to OAuth Service. The function can invoke only the internal OAuth Service and Memory Service endpoints for token introspection and memory tools.
 
 Build the ZIP and deploy after Memory and OAuth have published their internal endpoint exports:
 
@@ -210,7 +210,7 @@ Archive each verified ZIP and its CDK inputs. To roll back, set the correspondin
 
 | Function        | Artifact path setting           |
 | --------------- | ------------------------------- |
-| Public Memory   | `MEMORY_ARTIFACT_PATH`          |
+| External Memory | `MEMORY_ARTIFACT_PATH`          |
 | Internal Memory | `INTERNAL_MEMORY_ARTIFACT_PATH` |
 | Ask             | `ASK_ARTIFACT_PATH`             |
 | User            | `USER_ARTIFACT_PATH`            |

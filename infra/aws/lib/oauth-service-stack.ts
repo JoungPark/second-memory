@@ -56,7 +56,7 @@ export class OAuthServiceStack extends Stack {
       defaultEndpoint: { endpointName: 'public', maxEnvironments: 5 },
       environment: {
         ...sharedEnvironment,
-        OAUTH_SERVICE_PROFILE: 'public',
+        OAUTH_SERVICE_PROFILE: 'external',
         CORS_ORIGINS: props.corsOrigins.join(','),
       },
     });

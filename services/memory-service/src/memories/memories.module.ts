@@ -15,13 +15,13 @@ import { MemoriesService } from './memories.service';
 })
 export class MemoriesModule {
   static forProfile(profile: 'server' | 'lambda-web' | 'lambda-web-internal'): DynamicModule {
-    const hasPublicRoutes = profile !== 'lambda-web-internal';
+    const hasExternalRoutes = profile !== 'lambda-web-internal';
     const hasInternalRoutes = profile !== 'lambda-web';
     return {
       module: MemoriesModule,
-      imports: [...(hasPublicRoutes ? [UserServiceAuthModule] : []), CreditsClientModule],
+      imports: [...(hasExternalRoutes ? [UserServiceAuthModule] : []), CreditsClientModule],
       controllers: [
-        ...(hasPublicRoutes ? [MemoriesController] : []),
+        ...(hasExternalRoutes ? [MemoriesController] : []),
         ...(hasInternalRoutes ? [InternalMemoriesController, InternalMcpMemoriesController] : []),
       ],
       providers: hasInternalRoutes ? [InternalRequestContextGuard] : [],

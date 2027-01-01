@@ -20,11 +20,11 @@ Memory listens on port `3001` by default.
 
 Set these in `.env` (see `.env.example`):
 
-| Variable                 | Default  | Purpose                                                                            |
-| ------------------------ | -------- | ---------------------------------------------------------------------------------- |
-| `EMBEDDING_STORAGE_MODE` | `inline` | `inline` embeds synchronously; `worker` indexes asynchronously via BullMQ          |
-| `MIN_SEARCH_SCORE`       | `0.35`   | Minimum cosine similarity for public search, internal search, and related memories |
-| `CONTEXT_TOP_K`          | `5`      | Maximum related memories returned after a save with `includeContext: true`         |
+| Variable                 | Default  | Purpose                                                                              |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------ |
+| `EMBEDDING_STORAGE_MODE` | `inline` | `inline` embeds synchronously; `worker` indexes asynchronously via BullMQ            |
+| `MIN_SEARCH_SCORE`       | `0.35`   | Minimum cosine similarity for external search, internal search, and related memories |
+| `CONTEXT_TOP_K`          | `5`      | Maximum related memories returned after a save with `includeContext: true`           |
 
 ## Deploy to AWS
 
@@ -38,10 +38,10 @@ Run `pnpm --filter @second-memory/memory-service test:e2e` from the repository r
 
 ## Swagger UI
 
-Swagger UI is available at `/docs` in the local and public Lambda Web profiles. Fetch `/docs-json` for the OpenAPI document. [Local Swagger UI](http://localhost:3001/docs)
+Swagger UI is available at `/docs` in the local and external Lambda Web profiles. Fetch `/docs-json` for the OpenAPI document. [Local Swagger UI](http://localhost:3001/docs)
 
 - Use **Authorize** with a Firebase ID token to call `/v1/memories`.
-- The public Lambda Web docs cover `/health`, `/v1/memories`, and `/v1/memories/search`. The standalone development profile also exposes the internal routes for trusted callers using `x-tenant-id` and `x-user-id` headers.
+- The external Lambda Web docs cover `/health`, `/v1/memories`, and `/v1/memories/search`. The standalone development profile also exposes the internal routes for trusted callers using `x-tenant-id` and `x-user-id` headers.
 - The AWS internal routes are described in the [internal Memory verification guide](../../infra/aws/README.md#verify-internal-memory).
 
 ## API
@@ -130,7 +130,7 @@ Response (`200`):
 
 ### `POST /internal/v1/memories`
 
-Create an internal memory (requires `x-tenant-id` and `x-user-id` headers). Ask handles the charge for summaries. Internal create accepts `conversation_summary`, `email`, and `calendar_event`; public create remains limited to `note` and `self_talk`.
+Create an internal memory (requires `x-tenant-id` and `x-user-id` headers). Ask handles the charge for summaries. Internal create accepts `conversation_summary`, `email`, and `calendar_event`; external create remains limited to `note` and `self_talk`.
 
 A `503` with `code: MEMORY_WRITE_REJECTED` confirms that the request did not save a memory. Ask uses this to refund the charge.
 
@@ -183,11 +183,11 @@ Search memories by vector similarity (requires `x-tenant-id` and `x-user-id` hea
 
 ### `POST /internal/v1/mcp/memories`
 
-Create a `note` for an MCP client (requires `x-tenant-id` and `x-user-id` headers). Send `{ "content": "..." }` with an optional `idempotencyKey`. Content must contain a non-whitespace character and is limited to 10000 characters. The key is limited to 128 characters. The route uses the public save path, charges one Note credit, and does not look up related memories. Repeating a key returns the existing memory without another charge.
+Create a `note` for an MCP client (requires `x-tenant-id` and `x-user-id` headers). Send `{ "content": "..." }` with an optional `idempotencyKey`. Content must contain a non-whitespace character and is limited to 10000 characters. The key is limited to 128 characters. The route uses the external save path, charges one Note credit, and does not look up related memories. Repeating a key returns the existing memory without another charge.
 
 ### `POST /internal/v1/mcp/memories/search`
 
-Search memories for an MCP client using the public search path and credit rules. Send `{ "query": "..." }` with an optional `topK` from 1 to 50. The query is trimmed and limited to 2000 characters. `topK` defaults to 10. Zero-result searches keep the charge; unavailable embeddings refund it and use keyword fallback.
+Search memories for an MCP client using the external search path and credit rules. Send `{ "query": "..." }` with an optional `topK` from 1 to 50. The query is trimmed and limited to 2000 characters. `topK` defaults to 10. Zero-result searches keep the charge; unavailable embeddings refund it and use keyword fallback.
 
 ### `GET /health`
 

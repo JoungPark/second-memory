@@ -4,7 +4,7 @@ Resolves Firebase ID tokens to user and tenant IDs. User Service looks up accoun
 
 `POST /internal/v1/auth/resolve` accepts `{ "idToken": "<Firebase ID token>" }` and returns HTTP 200 with `userId` and `tenantId`. Invalid bodies return 400, invalid tokens return 401, and dependency failures return 503. OAuth Service calls this endpoint to resolve consent and connected-app users.
 
-The public AWS endpoint serves `GET /v1/credits`. Send a Firebase bearer token to read the account's two balances and next reset time. The IAM-only endpoint serves identity resolution, credit charges, and refunds. The [API specs](../../docs/tasks/001-public-demo-usage-limits.md#api-specifications) cover requests and responses.
+The external AWS endpoint serves `GET /v1/credits`. Send a Firebase bearer token to read the account's two balances and next reset time. The IAM-only endpoint serves identity resolution, credit charges, and refunds. The [API specs](../../docs/tasks/001-public-demo-usage-limits.md#api-specifications) cover requests and responses.
 
 Build the Arm64 ZIP with `pnpm --filter @second-memory/aws build:zip:user`.
 
@@ -25,18 +25,18 @@ Set `USER_TEST_DYNAMODB_ENDPOINT` to a disposable DynamoDB Local endpoint and ru
 
 ## Swagger UI
 
-Swagger UI is available at `/docs` in the local and public profiles. Fetch `/docs-json` for the OpenAPI document. [Local Swagger UI](http://localhost:3003/docs)
+Swagger UI is available at `/docs` in the local and external profiles. Fetch `/docs-json` for the OpenAPI document. [Local Swagger UI](http://localhost:3003/docs)
 
 - Use **Authorize** with a Firebase ID token to call `/v1/credits`.
-- The public profile documents only `/v1/credits`. The local profile also documents the internal routes using `x-tenant-id` and `x-user-id` headers.
+- The external profile documents only `/v1/credits`. The local profile also documents the internal routes using `x-tenant-id` and `x-user-id` headers.
 - The internal profile does not serve Swagger docs.
 
 ## AWS deployment
 
-Use `PublicUserServiceUrl` for the public balance read. Use `UserServiceUrl` and `UserServiceEndpointArn` for signed backend calls. The stack also outputs `UserDataTableName`, `UserServiceRevision`, and `PublicUserServiceRevision`.
+Use `PublicUserServiceUrl` for the external balance read. Use `UserServiceUrl` and `UserServiceEndpointArn` for signed backend calls. The stack also outputs `UserDataTableName`, `UserServiceRevision`, and `PublicUserServiceRevision`.
 
 Verify with an operator principal granted `lambda:InvokeWebFunctionEndpoint` on the exact endpoint ARN. Sign requests for service `lambda` in the deployed Region, including `X-Amz-Content-SHA256`. Resolve an existing test account and compare the IDs with those recorded before deployment. Verify unsigned access returns 403 and a signed request with an invalid Firebase token returns 401. Keep tokens and credentials out of logs and shell history.
 
-On the public URL, verify a valid Firebase token reads its own balance. Check for HTTP 401 without a token and HTTP 404 on the internal charge and refund routes.
+On the external URL, verify a valid Firebase token reads its own balance. Check for HTTP 401 without a token and HTTP 404 on the internal charge and refund routes.
 
 Pushes to `main` trigger AWS deployment through the existing workflow. Local synthesis and ZIP builds support verification before a rollout is authorized.

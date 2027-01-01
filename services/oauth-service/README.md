@@ -18,9 +18,9 @@ Copy `.env.example` to `.env`, then start the service. Consent and connected-app
 pnpm --filter @second-memory/oauth-service dev
 ```
 
-Local requests use loopback port 3005. `GET /health` returns `{ "status": "ok", "service": "oauth-service" }`. Swagger UI is available at `/docs` in the local and public profiles.
+Local requests use loopback port 3005. `GET /health` returns `{ "status": "ok", "service": "oauth-service" }`. Swagger UI is available at `/docs` in the local and external profiles.
 
-`OAUTH_SERVICE_PROFILE` selects `public`, `internal`, or `local`. Local mode is the default outside AWS Lambda. Lambda defaults to `internal`; the public function sets `public`. The internal profile has no CORS or Swagger UI. It serves health and internal introspection only, while the public profile does not expose introspection.
+`OAUTH_SERVICE_PROFILE` selects `external`, `internal`, or `local`. Local mode is the default outside AWS Lambda. Lambda defaults to `internal`; the external function sets `external`. The internal profile has no CORS or Swagger UI. It serves health and internal introspection only, while the external profile does not expose introspection.
 
 ## OAuth protocol
 
@@ -75,11 +75,11 @@ Run `pnpm --filter @second-memory/oauth-service test`. Tests cover health profil
 Build the Arm64 ZIP with `pnpm --filter @second-memory/aws build:zip:oauth`. The `SecondMemoryOAuthService` stack owns:
 
 - The `OAuthData` DynamoDB table with TTL and point-in-time recovery.
-- A public Web Function with application-managed endpoint authentication for browser and OAuth traffic.
+- An external Web Function with application-managed endpoint authentication for browser and OAuth traffic.
 - An internal Web Function with IAM authentication for introspection.
 
 Stack outputs: `OAuthServiceUrl`, `OAuthServiceRevision`, `OAuthInternalUrl`, `OAuthInternalEndpointArn`, `OAuthInternalRevision`, and `OAuthDataTableName`.
 
-Set `OAUTH_ISSUER_URL`, `MCP_RESOURCE_URL`, and `OAUTH_CONSENT_URL` in `infra/aws/.env` before synthesis. `OAUTH_ISSUER_URL` must be an exact HTTPS origin. `MCP_RESOURCE_URL` must be the exact HTTPS URI of the MCP endpoint, ending in `/mcp` with no trailing slash, query, or fragment. If the public endpoint URL is not known yet, deploy with an HTTPS placeholder, copy `OAuthServiceUrl` from the outputs, update `OAUTH_ISSUER_URL`, and deploy again. `OAUTH_DATA_TABLE_NAME` is set by the stack.
+Set `OAUTH_ISSUER_URL`, `MCP_RESOURCE_URL`, and `OAUTH_CONSENT_URL` in `infra/aws/.env` before synthesis. `OAUTH_ISSUER_URL` must be an exact HTTPS origin. `MCP_RESOURCE_URL` must be the exact HTTPS URI of the MCP endpoint, ending in `/mcp` with no trailing slash, query, or fragment. If the external endpoint URL is not known yet, deploy with an HTTPS placeholder, copy `OAuthServiceUrl` from the outputs, update `OAUTH_ISSUER_URL`, and deploy again. `OAUTH_DATA_TABLE_NAME` is set by the stack.
 
-Verify `GET /health` returns HTTP 200 on the public URL. Verify `GET /.well-known/oauth-authorization-server` returns the configured issuer and endpoints. Send an unsigned request to `OAuthInternalUrl/health` and confirm it returns HTTP 403. Verify the public function can invoke the configured User Service internal endpoint.
+Verify `GET /health` returns HTTP 200 on the external URL. Verify `GET /.well-known/oauth-authorization-server` returns the configured issuer and endpoints. Send an unsigned request to `OAuthInternalUrl/health` and confirm it returns HTTP 403. Verify the external function can invoke the configured User Service internal endpoint.

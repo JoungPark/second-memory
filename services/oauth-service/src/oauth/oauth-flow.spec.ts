@@ -266,7 +266,7 @@ async function boot(): Promise<TestContext> {
     if (!cimdMetadata.has(clientId)) throw new Error('Not found');
     return cimdMetadata.get(clientId);
   });
-  const module = await Test.createTestingModule({ imports: [AppModule.forProfile('public')] })
+  const module = await Test.createTestingModule({ imports: [AppModule.forProfile('external')] })
     .overrideProvider(OAUTH_REPOSITORY)
     .useValue(repository)
     .overrideProvider(CIMD_LOADER)
@@ -281,7 +281,7 @@ async function boot(): Promise<TestContext> {
     })
     .compile();
   const app = module.createNestApplication();
-  configureHttp(app, 'public', ['https://app.example.test']);
+  configureHttp(app, 'external', ['https://app.example.test']);
   await app.init();
   return {
     app,
@@ -1362,7 +1362,7 @@ describe('OAuth protocol endpoints', () => {
       }
     });
 
-    it('is not exposed on the public profile and validates the token input', async () => {
+    it('is not exposed on the external profile and validates the token input', async () => {
       await request(context.http).post('/internal/v1/oauth/introspect').send({ token: 'test' }).expect(404);
 
       const internal = await bootInternal(context.repository);

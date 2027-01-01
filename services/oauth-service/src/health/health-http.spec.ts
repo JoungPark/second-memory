@@ -13,7 +13,7 @@ async function boot(profile: OAuthServiceProfile): Promise<INestApplication> {
 }
 
 describe('OAuth Service scaffold HTTP', () => {
-  it.each<OAuthServiceProfile>(['public', 'internal', 'local'])('%s exposes a health check', async (profile) => {
+  it.each<OAuthServiceProfile>(['external', 'internal', 'local'])('%s exposes a health check', async (profile) => {
     const app = await boot(profile);
     try {
       await request(app.getHttpServer()).get('/health').expect(200, { status: 'ok', service: 'oauth-service' });
@@ -22,10 +22,10 @@ describe('OAuth Service scaffold HTTP', () => {
     }
   });
 
-  it('allows web consent and connected-app CORS only on the public profile', async () => {
-    const publicApp = await boot('public');
+  it('allows web consent and connected-app CORS only on the external profile', async () => {
+    const externalApp = await boot('external');
     try {
-      const preflight = await request(publicApp.getHttpServer())
+      const preflight = await request(externalApp.getHttpServer())
         .options('/health')
         .set('Origin', 'https://app.example.test')
         .set('Access-Control-Request-Method', 'DELETE')
@@ -35,9 +35,9 @@ describe('OAuth Service scaffold HTTP', () => {
       expect(preflight.headers['access-control-allow-methods']).toContain('DELETE');
       expect(preflight.headers['access-control-allow-headers']).toMatch(/Authorization/);
       expect(preflight.headers['access-control-allow-headers']).toMatch(/Content-Type/);
-      await request(publicApp.getHttpServer()).get('/docs').expect(200);
+      await request(externalApp.getHttpServer()).get('/docs').expect(200);
     } finally {
-      await publicApp.close();
+      await externalApp.close();
     }
 
     const internalApp = await boot('internal');

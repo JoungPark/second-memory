@@ -577,7 +577,7 @@ describe('MemoriesService', () => {
     expect(repository.searchByKeyword).not.toHaveBeenCalled();
   });
 
-  it('charges one Note credit before embedding and keeps it on public search success', async () => {
+  it('charges one Note credit before embedding and keeps it on external search success', async () => {
     service = await createService('inline');
     embeddingService.embedText.mockResolvedValue([1, 0, 0]);
     repository.searchByVector.mockResolvedValue([
@@ -590,7 +590,7 @@ describe('MemoriesService', () => {
       },
     ]);
 
-    const response = await service.searchPublicMemories(context, { query: '  travel plans  ' });
+    const response = await service.searchExternalMemories(context, { query: '  travel plans  ' });
 
     expect(response.results).toHaveLength(1);
     expect(credits.charge).toHaveBeenCalledTimes(1);
@@ -603,13 +603,13 @@ describe('MemoriesService', () => {
     expect(credits.refund).not.toHaveBeenCalled();
   });
 
-  it('keeps the Note credit charged for public search zero results', async () => {
+  it('keeps the Note credit charged for external search zero results', async () => {
     service = await createService('inline');
     embeddingService.embedText.mockResolvedValue([1, 0, 0]);
     repository.searchByVector.mockResolvedValue([]);
     repository.searchByKeyword.mockResolvedValue({ results: [] });
 
-    const response = await service.searchPublicMemories(context, { query: 'missing memory', topK: 20 });
+    const response = await service.searchExternalMemories(context, { query: 'missing memory', topK: 20 });
 
     expect(response).toEqual({ results: [] });
     expect(credits.charge).toHaveBeenCalledTimes(1);
@@ -617,7 +617,7 @@ describe('MemoriesService', () => {
     expect(credits.refund).not.toHaveBeenCalled();
   });
 
-  it('refunds the Note credit when public search falls back because embedding is unavailable', async () => {
+  it('refunds the Note credit when external search falls back because embedding is unavailable', async () => {
     service = await createService('inline');
     embeddingService.embedText.mockRejectedValue(new EmbeddingUnavailableError('Could not reach embedding API'));
     repository.searchByKeyword.mockResolvedValue({
@@ -632,7 +632,7 @@ describe('MemoriesService', () => {
       ],
     });
 
-    const response = await service.searchPublicMemories(context, { query: 'calm', topK: 20 });
+    const response = await service.searchExternalMemories(context, { query: 'calm', topK: 20 });
 
     expect(response.results).toHaveLength(1);
     expect(credits.charge).toHaveBeenCalledWith(context, 'capture');
@@ -641,12 +641,12 @@ describe('MemoriesService', () => {
     expect(repository.searchByKeyword).toHaveBeenCalled();
   });
 
-  it('refunds the Note credit when public search fails unexpectedly after charging', async () => {
+  it('refunds the Note credit when external search fails unexpectedly after charging', async () => {
     service = await createService('inline');
     embeddingService.embedText.mockResolvedValue([1, 0, 0]);
     repository.searchByVector.mockRejectedValue(new Error('Database unavailable'));
 
-    await expect(service.searchPublicMemories(context, { query: 'travel plans', topK: 20 })).rejects.toThrow(
+    await expect(service.searchExternalMemories(context, { query: 'travel plans', topK: 20 })).rejects.toThrow(
       'Database unavailable',
     );
 
@@ -659,7 +659,7 @@ describe('MemoriesService', () => {
     const insufficientCredits = new HttpException({ code: 'INSUFFICIENT_CREDITS', creditType: 'note' }, 429);
     credits.charge.mockRejectedValue(insufficientCredits);
 
-    await expect(service.searchPublicMemories(context, { query: 'travel plans', topK: 20 })).rejects.toBe(
+    await expect(service.searchExternalMemories(context, { query: 'travel plans', topK: 20 })).rejects.toBe(
       insufficientCredits,
     );
 
@@ -669,10 +669,10 @@ describe('MemoriesService', () => {
     expect(credits.refund).not.toHaveBeenCalled();
   });
 
-  it('returns 503 for public search when the credits client is unavailable', async () => {
+  it('returns 503 for external search when the credits client is unavailable', async () => {
     service = await createService('inline', { withCredits: false });
 
-    await expect(service.searchPublicMemories(context, { query: 'travel plans', topK: 20 })).rejects.toThrow(
+    await expect(service.searchExternalMemories(context, { query: 'travel plans', topK: 20 })).rejects.toThrow(
       ServiceUnavailableException,
     );
 
@@ -681,10 +681,10 @@ describe('MemoriesService', () => {
     expect(repository.searchByKeyword).not.toHaveBeenCalled();
   });
 
-  it('does not charge or embed public searches with blank queries', async () => {
+  it('does not charge or embed external searches with blank queries', async () => {
     service = await createService('inline');
 
-    const response = await service.searchPublicMemories(context, { query: '   ', topK: 20 });
+    const response = await service.searchExternalMemories(context, { query: '   ', topK: 20 });
 
     expect(response.results).toEqual([]);
     expect(credits.charge).not.toHaveBeenCalled();
@@ -693,7 +693,7 @@ describe('MemoriesService', () => {
     expect(repository.searchByKeyword).not.toHaveBeenCalled();
   });
 
-  it('creates MCP notes through the public save flow without related memories', async () => {
+  it('creates MCP notes through the external save flow without related memories', async () => {
     service = await createService('inline');
     const memory = { id: 'memory-1', createdAt: '2026-08-11T00:00:00.000Z' };
     embeddingService.embedText.mockResolvedValue([1, 0, 0]);

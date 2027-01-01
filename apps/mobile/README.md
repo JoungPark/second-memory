@@ -279,16 +279,16 @@ EAS commands (run from `apps/mobile`):
 
 All public config uses the `EXPO_PUBLIC_` prefix (see `.env.example`):
 
-| Variable                             | Purpose                                                |
-| ------------------------------------ | ------------------------------------------------------ |
-| `EXPO_PUBLIC_FIREBASE_*`             | Firebase client config                                 |
-| `EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID` | Google OAuth web client ID for Firebase Auth           |
-| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`   | Google OAuth iOS client ID                             |
-| `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME`  | Reversed iOS URL scheme for Google Sign-In             |
-| `EXPO_PUBLIC_MEMORY_API_URL`         | Memory service base URL                                |
-| `EXPO_PUBLIC_ASK_API_URL`            | Ask service base URL                                   |
-| `EXPO_PUBLIC_USER_API_URL`           | Public User Service base URL for daily credit balances |
-| `EXPO_PUBLIC_INTEGRATIONS_API_URL`   | Integrations Service base URL for Gmail connections    |
+| Variable                             | Purpose                                                  |
+| ------------------------------------ | -------------------------------------------------------- |
+| `EXPO_PUBLIC_FIREBASE_*`             | Firebase client config                                   |
+| `EXPO_PUBLIC_FIREBASE_WEB_CLIENT_ID` | Google OAuth web client ID for Firebase Auth             |
+| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`   | Google OAuth iOS client ID                               |
+| `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME`  | Reversed iOS URL scheme for Google Sign-In               |
+| `EXPO_PUBLIC_MEMORY_API_URL`         | Memory service base URL                                  |
+| `EXPO_PUBLIC_ASK_API_URL`            | Ask service base URL                                     |
+| `EXPO_PUBLIC_USER_API_URL`           | External User Service base URL for daily credit balances |
+| `EXPO_PUBLIC_INTEGRATIONS_API_URL`   | Integrations Service base URL for Gmail connections      |
 
 For EAS cloud builds, set these via `eas env:create` (see [EAS Build](#eas-build-cloud)). For local dev, use `apps/mobile/.env`.
 

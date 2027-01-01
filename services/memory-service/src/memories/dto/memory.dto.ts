@@ -154,7 +154,7 @@ export class SearchMemoriesDto {
   filters?: SearchFiltersDto;
 }
 
-export class PublicSearchMemoriesDto {
+export class ExternalSearchMemoriesDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(1)

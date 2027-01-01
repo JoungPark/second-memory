@@ -35,13 +35,13 @@ Shared hooks and providers live in `@second-memory/ui`; run their tests with `pn
 - Active Calendar accounts have **Choose calendars** and **Sync now**. The picker lists calendars with owner access only, preselects the primary calendar, excludes shared calendars, and supports saving an empty selection. While calendars are loading or saving, calendar actions are disabled.
 - Calendar sync uses no credits. It shows a summary notice, per-calendar results with counts and status, remaining-work guidance when another sync is needed, reconnect guidance, and newly captured calendar memories with date, title, preview, and an **Open in Google Calendar** link.
 - The OAuth callback returns to `/integrations?result=<result>&integration=<gmail|calendar>`. The app shows a Gmail- or Calendar-specific success or error notice and removes both query parameters from the URL.
-- Set `NEXT_PUBLIC_INTEGRATIONS_API_URL` to the public integrations endpoint. The local default is `http://localhost:3004`. Configure the integrations service and Google OAuth values as described in [Integrations Service](../../services/integrations-service/README.md).
+- Set `NEXT_PUBLIC_INTEGRATIONS_API_URL` to the external integrations endpoint. The local default is `http://localhost:3004`. Configure the integrations service and Google OAuth values as described in [Integrations Service](../../services/integrations-service/README.md).
 
 ## Connected apps and OAuth consent
 
 - **Settings → Connected apps** lists active AI client grants with the client name, granted scopes, connection date, and **Revoke**. Revoking a grant invalidates its access and refresh tokens immediately.
 - `/oauth/consent?request_id=<id>` shows the client name, redirect host, and scope descriptions. Signed-out visitors sign in with Google before the request loads. **Allow** or **Deny** returns the browser to the AI client. Missing, invalid, or expired requests show an unavailable message with a retry option.
-- Set `NEXT_PUBLIC_OAUTH_API_URL` to the public OAuth Service endpoint. The local default is `http://localhost:3005`. Set the OAuth Service `OAUTH_CONSENT_URL` to `https://localhost:3000/oauth/consent` locally or the deployed `/oauth/consent` URL in production, and include the web origin in `CORS_ORIGINS`. See [OAuth Service](../../services/oauth-service/README.md).
+- Set `NEXT_PUBLIC_OAUTH_API_URL` to the external OAuth Service endpoint. The local default is `http://localhost:3005`. Set the OAuth Service `OAUTH_CONSENT_URL` to `https://localhost:3000/oauth/consent` locally or the deployed `/oauth/consent` URL in production, and include the web origin in `CORS_ORIGINS`. See [OAuth Service](../../services/oauth-service/README.md).
 
 ## Getting Started
 

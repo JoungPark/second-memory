@@ -43,7 +43,7 @@ async function boot(profile: UserServiceProfile) {
 
 describe('credit HTTP contracts', () => {
   it('exposes the Firebase-authenticated balance and only allows configured web origins', async () => {
-    const { app, http, credits } = await boot('public');
+    const { app, http, credits } = await boot('external');
     try {
       await request(http).get('/v1/credits').expect(401);
       await request(http).get('/v1/credits').set('Authorization', 'Bearer invalid').expect(401);
@@ -80,7 +80,7 @@ describe('credit HTTP contracts', () => {
     }
   });
 
-  it('serves local Swagger docs for public and internal routes', async () => {
+  it('serves local Swagger docs for external and internal routes', async () => {
     const { app, http } = await boot('local');
     try {
       const response = await request(http).get('/docs-json').expect(200).expect('Content-Type', /json/);

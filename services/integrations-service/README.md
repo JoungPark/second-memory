@@ -7,7 +7,7 @@ The service provides Google connection linking and management routes, manual Gma
 ## API
 
 - `POST /v1/connections/google/start` — Firebase bearer. Starts Google OAuth linking or reconnecting. Accepts optional `connectionId` and `integration` (`gmail` or `calendar`, default `gmail`). Returns `{ authorizationUrl }`. A link requests the capability's scopes; a reconnect requests every scope already stored on the connection.
-- `GET /v1/connections/google/callback` - Public OAuth callback. Validates single-use state, exchanges the code, and redirects to the configured web app's `/integrations` route with `result` and `integration` query parameters. Adding an integration to an existing Google connection requires the grant to include both the new and existing scopes; a missing scope leaves the connection unchanged.
+- `GET /v1/connections/google/callback` - External OAuth callback. Validates single-use state, exchanges the code, and redirects to the configured web app's `/integrations` route with `result` and `integration` query parameters. Adding an integration to an existing Google connection requires the grant to include both the new and existing scopes; a missing scope leaves the connection unchanged.
 - `GET /v1/connections` — Firebase bearer. Lists the caller's connections without token fields.
 - `DELETE /v1/connections/:connectionId` — Firebase bearer. Revokes Google access and removes the connection.
 - `POST /v1/integrations/gmail/sync` — Firebase bearer. Manually syncs labelled `second-memory` mail for an owned connection (`{ connectionId }`).

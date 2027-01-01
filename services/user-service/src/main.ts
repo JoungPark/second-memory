@@ -7,7 +7,7 @@ async function bootstrap(): Promise<void> {
   const endpoint = process.env.AWS_LAMBDA_HTTP_ENDPOINT;
   const address = endpoint === undefined ? undefined : readLambdaWebAddress(endpoint);
   const profile = process.env.USER_SERVICE_PROFILE ?? (address ? 'internal' : 'local');
-  if (profile !== 'public' && profile !== 'internal' && (profile !== 'local' || address)) {
+  if (profile !== 'external' && profile !== 'internal' && (profile !== 'local' || address)) {
     throw new Error('Invalid User Service profile');
   }
   const { AppModule } = await import('./app.module');

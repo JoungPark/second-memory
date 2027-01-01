@@ -78,7 +78,7 @@ Out of scope:
 
 - Decision: Use Firebase Authentication for V1 identity, and map Firebase uid to internal USER records through USER.firebase_uid.
 - Rationale: Fast, managed authentication across web and mobile while preserving internal UUID-based relational integrity.
-- Consequences: Public APIs must validate Firebase ID tokens and resolve internal tenant/user context before service access.
+- Consequences: External APIs must validate Firebase ID tokens and resolve internal tenant/user context before service access.
 - Revisit trigger: Multi-provider federation requirements that exceed a single uid mapping strategy.
 
 ## 4. Compatibility Notes with V1 Architecture

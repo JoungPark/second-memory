@@ -57,7 +57,7 @@ export class UserServiceStack extends Stack {
       code: WebFunctionCode.fromAssetToManagedBucket(props.artifactPath),
       defaultEndpointAuth: WebFunctionAuthType.APPLICATION_MANAGED,
       defaultEndpoint: { endpointName: publicEndpointName, maxEnvironments: 5 },
-      environment: { ...environment, USER_SERVICE_PROFILE: 'public', CORS_ORIGINS: props.corsOrigins.join(',') },
+      environment: { ...environment, USER_SERVICE_PROFILE: 'external', CORS_ORIGINS: props.corsOrigins.join(',') },
     });
     for (const grantee of [service, publicService]) {
       Grant.addToPrincipal({

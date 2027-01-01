@@ -6,7 +6,7 @@ import { PublicCreditsController } from './credits/public-credits.controller';
 import { IdentityModule } from './identity/identity.module';
 import { InternalIdentityController } from './identity/internal-identity.controller';
 
-export type UserServiceProfile = 'local' | 'public' | 'internal';
+export type UserServiceProfile = 'local' | 'external' | 'internal';
 
 @Module({
   imports: [
@@ -21,7 +21,7 @@ export type UserServiceProfile = 'local' | 'public' | 'internal';
 export class AppModule {
   static forProfile(profile: UserServiceProfile): DynamicModule {
     const controllers = {
-      public: [PublicCreditsController],
+      external: [PublicCreditsController],
       internal: [InternalIdentityController, InternalCreditsController],
       local: [PublicCreditsController, InternalIdentityController, InternalCreditsController],
     };

@@ -184,7 +184,10 @@ export class MemoriesService {
     return response;
   }
 
-  async searchPublicMemories(context: RequestContext, request: SearchMemoriesRequest): Promise<SearchMemoriesResponse> {
+  async searchExternalMemories(
+    context: RequestContext,
+    request: SearchMemoriesRequest,
+  ): Promise<SearchMemoriesResponse> {
     if (!request.query.trim()) {
       return { results: [] };
     }
@@ -215,7 +218,7 @@ export class MemoriesService {
     context: RequestContext,
     request: SearchMcpMemoriesRequest,
   ): Promise<SearchMcpMemoriesResponse> {
-    return this.searchPublicMemories(context, {
+    return this.searchExternalMemories(context, {
       query: request.query,
       topK: request.topK ?? 10,
     });

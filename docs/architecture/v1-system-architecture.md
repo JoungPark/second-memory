@@ -197,12 +197,12 @@ Notes:
 
 ## 6. Key API Contracts (V1)
 
-Auth contract for public APIs:
+Auth contract for external APIs:
 
-1. All public /v1/* endpoints require Authorization: Bearer <Firebase ID token>.
+1. All external /v1/* endpoints require Authorization: Bearer <Firebase ID token>.
 2. API Gateway/BFF verifies token signature and expiry, then resolves internal tenant/user context.
 
-Public APIs
+External APIs
 
 1. POST /v1/memories
 

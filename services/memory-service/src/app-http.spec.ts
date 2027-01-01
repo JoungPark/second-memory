@@ -61,7 +61,7 @@ describe('Lambda Web HTTP profile', () => {
     await app?.close();
   });
 
-  it('checks database health and enforces authorization and validation on public routes', async () => {
+  it('checks database health and enforces authorization and validation on external routes', async () => {
     const http = request(app.getHttpServer());
     await http.get('/health').expect(200).expect({ status: 'ok', service: 'memory-service', database: 'ok' });
     await http.get('/v1/memories').expect(401);
@@ -150,7 +150,7 @@ describe('Lambda Web HTTP profile', () => {
     }
   });
 
-  it('leaves internal routes unregistered in the public application', async () => {
+  it('leaves internal routes unregistered in the external application', async () => {
     const http = request(app.getHttpServer());
     for (const path of [
       '/internal/v1/memories',
@@ -164,7 +164,7 @@ describe('Lambda Web HTTP profile', () => {
     }
   });
 
-  it('serves Swagger UI and documents only the public API', async () => {
+  it('serves Swagger UI and documents only the external API', async () => {
     const http = request(app.getHttpServer());
     await http.get('/docs').expect(200).expect('Content-Type', /html/);
     await http.get('/docs/swagger-ui-bundle.js').expect(200);
@@ -272,7 +272,7 @@ describe('Internal memory HTTP profile', () => {
   });
 });
 
-it('requires an HTTPS User Service endpoint for public Lambda Memory', async () => {
+it('requires an HTTPS User Service endpoint for external Lambda Memory', async () => {
   await expect(
     Test.createTestingModule({ imports: [AppModule.forProfile('lambda-web')] })
       .overrideProvider(ConfigService)

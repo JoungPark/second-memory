@@ -501,7 +501,7 @@ describe('MemoryService inline storage mode (e2e)', () => {
     }
   });
 
-  it('rejects unauthenticated public search requests without charging or embedding', async () => {
+  it('rejects unauthenticated external search requests without charging or embedding', async () => {
     await request(app.getHttpServer()).post('/v1/memories/search').send({ query: 'travel plans' }).expect(401);
     await request(app.getHttpServer())
       .post('/v1/memories/search')
@@ -514,7 +514,7 @@ describe('MemoryService inline storage mode (e2e)', () => {
     expect(jest.mocked(app.get(EmbeddingService).embedText)).not.toHaveBeenCalled();
   });
 
-  it('rejects invalid public search payloads before charging or embedding', async () => {
+  it('rejects invalid external search payloads before charging or embedding', async () => {
     const token = 'firebase-search-validation';
     createTestAccount(token);
     const invalidPayloads = [
@@ -544,7 +544,7 @@ describe('MemoryService inline storage mode (e2e)', () => {
     expect(jest.mocked(app.get(EmbeddingService).embedText)).not.toHaveBeenCalled();
   });
 
-  it('charges one Note credit per public search and returns only the caller memories across all entry types', async () => {
+  it('charges one Note credit per external search and returns only the caller memories across all entry types', async () => {
     const owner = createTestAccount('search-owner');
     const otherTenant = createTestAccount('search-other-tenant');
     const sameTenantOtherUser = createTestAccount('search-same-tenant', owner.tenantId);
@@ -608,7 +608,7 @@ describe('MemoryService inline storage mode (e2e)', () => {
     expect(sameTenantResponse.body.results.map((result: { id: string }) => result.id)).toEqual([foreignUser.id]);
   });
 
-  it('keeps the Note credit when a public search returns zero results', async () => {
+  it('keeps the Note credit when a external search returns zero results', async () => {
     const owner = createTestAccount('search-zero-results');
     const storedVector = axisVector(0);
     const oppositeVector = storedVector.map((value) => -value);
@@ -626,7 +626,7 @@ describe('MemoryService inline storage mode (e2e)', () => {
     expect(testCredits.refund).not.toHaveBeenCalled();
   });
 
-  it('filters vector results below MIN_SEARCH_SCORE for public and internal search', async () => {
+  it('filters vector results below MIN_SEARCH_SCORE for external and internal search', async () => {
     const owner = createTestAccount('search-min-score');
     const lowSimilarityVector = axisVector(0).map((_, index) =>
       index === 0 ? 0.13 : index === 1 ? Math.sqrt(1 - 0.13 ** 2) : 0,
@@ -634,13 +634,13 @@ describe('MemoryService inline storage mode (e2e)', () => {
     await seedMemory(owner, 'note', 'Unrelated content', axisVector(0));
     jest.mocked(app.get(EmbeddingService).embedText).mockResolvedValue(lowSimilarityVector);
 
-    const publicResponse = await request(app.getHttpServer())
+    const externalResponse = await request(app.getHttpServer())
       .post('/v1/memories/search')
       .set('Authorization', 'Bearer search-min-score')
       .send({ query: 'distant words', topK: 20 })
       .expect(200);
 
-    expect(publicResponse.body).toEqual({ results: [] });
+    expect(externalResponse.body).toEqual({ results: [] });
     expect(testCredits.charge).toHaveBeenCalledWith(owner, 'capture');
     expect(testCredits.refund).not.toHaveBeenCalled();
 
@@ -691,7 +691,7 @@ describe('MemoryService inline storage mode (e2e)', () => {
     expect(testCredits.refund).toHaveBeenCalledWith(owner, 'note-charge');
   });
 
-  it('refunds the Note credit when public search fails unexpectedly after charging', async () => {
+  it('refunds the Note credit when external search fails unexpectedly after charging', async () => {
     const owner = createTestAccount('search-unexpected-failure');
     await seedMemory(owner, 'note', 'Trip to Kyoto', axisVector(0));
     jest.mocked(app.get(EmbeddingService).embedText).mockResolvedValue(axisVector(0));
@@ -749,16 +749,16 @@ describe('MemoryService inline storage mode (e2e)', () => {
     expect(await prisma.outboxEvent.count()).toBe(0);
   });
 
-  it('rejects public calendar_event creation without charging or embedding', async () => {
-    createTestAccount('firebase-calendar-public');
+  it('rejects external calendar_event creation without charging or embedding', async () => {
+    createTestAccount('firebase-calendar-external');
     testCredits.charge.mockClear();
     testCredits.refund.mockClear();
     jest.mocked(app.get(EmbeddingService).embedText).mockClear();
 
     await request(app.getHttpServer())
       .post('/v1/memories')
-      .set('Authorization', 'Bearer firebase-calendar-public')
-      .send({ entryType: 'calendar_event', content: 'Not allowed for public capture' })
+      .set('Authorization', 'Bearer firebase-calendar-external')
+      .send({ entryType: 'calendar_event', content: 'Not allowed for external capture' })
       .expect(400);
 
     expect(testCredits.charge).not.toHaveBeenCalled();

@@ -27,9 +27,9 @@ describe('memory DTO entry types', () => {
     await expect(
       errorsFor(CreateInternalMemoryDto, { entryType: 'note', content: 'Not internal' }),
     ).resolves.toHaveLength(1);
-    await expect(errorsFor(CreateMemoryDto, { entryType: 'email', content: 'Not public' })).resolves.toHaveLength(1);
+    await expect(errorsFor(CreateMemoryDto, { entryType: 'email', content: 'Not external' })).resolves.toHaveLength(1);
     await expect(
-      errorsFor(CreateMemoryDto, { entryType: 'calendar_event', content: 'Not public' }),
+      errorsFor(CreateMemoryDto, { entryType: 'calendar_event', content: 'Not external' }),
     ).resolves.toHaveLength(1);
   });
 
