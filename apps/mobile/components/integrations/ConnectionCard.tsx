@@ -67,6 +67,7 @@ export function ConnectionCard({
           style={[styles.secondaryButton, busy && styles.buttonDisabled]}
           disabled={busy}
           accessibilityRole="button"
+          accessibilityLabel={`Disconnect Gmail for ${connection.email}`}
           onPress={onDisconnect}
         >
           {disconnecting ? (

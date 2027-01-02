@@ -1,5 +1,11 @@
 import type { ConnectionSummary, GmailSyncResponse, GoogleIntegration } from '@second-memory/client-sdk';
-import { connectionsForIntegration, formatGmailSyncNotice, useConnections, useCredits } from '@second-memory/ui';
+import {
+  connectionsForIntegration,
+  disconnectIntegrationConfirmation,
+  formatGmailSyncNotice,
+  useConnections,
+  useCredits,
+} from '@second-memory/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -62,12 +68,13 @@ export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
     loading,
     error,
     starting,
-    disconnectingId,
+    disconnecting,
+    isDisconnecting,
     syncingId,
     syncError,
     refresh,
     startConnection,
-    disconnectConnection,
+    disconnectIntegration,
     markNeedsReauth,
     syncConnection,
   } = useConnections(openInBrowser);
@@ -111,7 +118,7 @@ export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
 
   const gmailConnections = connectionsForIntegration(connections, 'gmail');
   const calendarConnections = connectionsForIntegration(connections, 'calendar');
-  const busy = starting || syncingId !== null || disconnectingId !== null;
+  const busy = starting || syncingId !== null || disconnecting.length > 0;
   const notice: IntegrationNotice | null = syncError
     ? { message: syncError, tone: 'error' }
     : lastSync
@@ -149,17 +156,17 @@ export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
     if (response) setLastSync(response);
   }
 
-  function handleDisconnect(connection: ConnectionSummary) {
+  function handleDisconnect(connection: ConnectionSummary, integration: GoogleIntegration) {
+    const { title, message } = disconnectIntegrationConfirmation(connection, integration);
     const disconnect = () => {
       setLastSync(null);
       setReturnNotice(null);
       setAwaitingReturn(false);
-      void disconnectConnection(connection.id);
+      pendingReturn.current = null;
+      void disconnectIntegration(connection.id, integration);
     };
-    const title = 'Disconnect Gmail?';
-    const message = `This removes ${connection.email} and revokes Google access.`;
     if (Platform.OS === 'web') {
-      if (globalThis.confirm(message)) disconnect();
+      if (globalThis.confirm(`${title}\n\n${message}`)) disconnect();
       return;
     }
     Alert.alert(title, message, [
@@ -179,7 +186,9 @@ export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
         </Pressable>
         <Text style={styles.title}>Integrations</Text>
         <Text style={styles.subtitle}>
-          Connect an account to capture selected information as memories. Remove access any time.
+          Connect an account to capture selected information as memories. Each service can be disconnected on its own.
+          Disconnecting the last service on a Google account revokes Second Memory&apos;s access to that account.
+          Captured memories are kept.
         </Text>
       </View>
 
@@ -242,10 +251,10 @@ export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
                     starting={starting}
                     syncing={syncingId === connection.id}
                     busy={busy}
-                    disconnecting={disconnectingId === connection.id}
+                    disconnecting={isDisconnecting(connection.id, 'gmail')}
                     onSync={() => void handleSync(connection.id)}
                     onReconnect={() => void handleReconnect(connection.id, 'gmail')}
-                    onDisconnect={() => handleDisconnect(connection)}
+                    onDisconnect={() => handleDisconnect(connection, 'gmail')}
                   />
                 ))}
               </View>
@@ -265,8 +274,10 @@ export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
           loadError={error}
           starting={starting}
           globalBusy={busy}
+          isDisconnecting={(connectionId) => isDisconnecting(connectionId, 'calendar')}
           onConnect={() => void handleConnect('calendar')}
           onReconnect={(connectionId) => void handleReconnect(connectionId, 'calendar')}
+          onDisconnect={(connection) => handleDisconnect(connection, 'calendar')}
           onRetry={() => void refresh()}
           onNeedsReauth={markNeedsReauth}
         />

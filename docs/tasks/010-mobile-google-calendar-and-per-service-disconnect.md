@@ -133,7 +133,7 @@ Implemented:
 - `RemoveConnectionIntegrationResponse` is exported from the client SDK.
 - `useConnections.disconnectIntegration(connectionId, integration)` patches the remaining connection from the response. It removes the connection when the response is `null`.
 - Busy state is tracked per connection and integration through `disconnecting` and `isDisconnecting(connectionId, integration)`.
-- The existing account-level `disconnectConnection` method remains while web and mobile still call it.
+- The existing account-level `disconnectConnection` method remains in the hook for the backend account-level API. No client screen calls it after tasks `010-3` and `010-5`.
 - Client SDK tests cover both response shapes, path encoding, the unauthenticated case, and errors. Hook tests cover remaining and last-integration responses, per-integration busy state, and failures.
 
 Verify:
@@ -189,18 +189,26 @@ pnpm --filter @second-memory/mobile lint
 
 Manual device check remains for connect, choose, sync, and browser-return notices.
 
-### 010-5 — Mobile per-service disconnect
+### 010-5 — Mobile per-service disconnect (done)
 
-- Remove account-wide disconnect from Gmail cards.
-- Add **Disconnect** to Gmail and Calendar cards using `disconnectIntegration`.
-- Use the shared `disconnectIntegrationConfirmation` helper for confirmation copy. Match the web rules.
-- Use `Alert` on native platforms and `confirm` on web.
-- Show busy state per connection and integration.
-- Update the Integrations subtitle to describe per-service disconnect.
-- Verify on a device:
-  - Calendar disconnect on a shared account leaves Gmail working.
-  - Last-service disconnect removes the account.
-  - Reconnect restores all services on the account.
+Implemented:
+
+- Gmail and Calendar card **Disconnect** buttons call `disconnectIntegration` with the matching integration.
+- Confirmation uses the shared `disconnectIntegrationConfirmation` helper and platform confirmation: `Alert` on native platforms and `confirm` on web.
+- Busy state is tracked per connection and integration. Other actions are disabled while a disconnect is pending.
+- Calendar cards now have a **Disconnect** button. The account-level disconnect is no longer called from mobile.
+- Mobile button labels include the service and account email.
+- The Integrations subtitle describes per-service disconnect and last-service revocation.
+
+Verify:
+
+```bash
+pnpm build:packages
+pnpm --filter @second-memory/ui test
+pnpm --filter @second-memory/mobile lint
+```
+
+Manual device check remains for shared-account disconnect, last-service disconnect, and reconnect.
 
 ### 010-6 — Documentation and final verification
 

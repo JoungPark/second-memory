@@ -11,7 +11,9 @@ type CalendarConnectionCardProps = {
   connection: ConnectionSummary;
   starting: boolean;
   globalBusy: boolean;
+  disconnecting: boolean;
   onReconnect: () => void;
+  onDisconnect: () => void;
   onNeedsReauth: (connectionId: string) => void;
 };
 
@@ -19,7 +21,9 @@ export function CalendarConnectionCard({
   connection,
   starting,
   globalBusy,
+  disconnecting,
   onReconnect,
+  onDisconnect,
   onNeedsReauth,
 }: CalendarConnectionCardProps) {
   const calendar = useCalendarConnection(connection.id, onNeedsReauth);
@@ -91,6 +95,19 @@ export function CalendarConnectionCard({
             )}
           </Pressable>
         ) : null}
+        <Pressable
+          style={[styles.secondaryButton, disabled && styles.buttonDisabled]}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel={`Disconnect Google Calendar for ${connection.email}`}
+          onPress={onDisconnect}
+        >
+          {disconnecting ? (
+            <ActivityIndicator size="small" color="#b91c1c" />
+          ) : (
+            <Text style={[styles.secondaryButtonText, styles.dangerText]}>Disconnect</Text>
+          )}
+        </Pressable>
       </View>
 
       {calendar.saved ? <Text style={styles.savedText}>Calendar selection saved.</Text> : null}
@@ -190,6 +207,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#18181b',
+  },
+  dangerText: {
+    color: '#b91c1c',
   },
   buttonDisabled: {
     opacity: 0.5,

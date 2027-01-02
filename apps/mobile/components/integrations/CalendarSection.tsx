@@ -9,8 +9,10 @@ type CalendarSectionProps = {
   loadError: string | null;
   starting: boolean;
   globalBusy: boolean;
+  isDisconnecting: (connectionId: string) => boolean;
   onConnect: () => void;
   onReconnect: (connectionId: string) => void;
+  onDisconnect: (connection: ConnectionSummary) => void;
   onRetry: () => void;
   onNeedsReauth: (connectionId: string) => void;
 };
@@ -21,8 +23,10 @@ export function CalendarSection({
   loadError,
   starting,
   globalBusy,
+  isDisconnecting,
   onConnect,
   onReconnect,
+  onDisconnect,
   onRetry,
   onNeedsReauth,
 }: CalendarSectionProps) {
@@ -74,7 +78,9 @@ export function CalendarSection({
                 connection={connection}
                 starting={starting}
                 globalBusy={globalBusy}
+                disconnecting={isDisconnecting(connection.id)}
                 onReconnect={() => onReconnect(connection.id)}
+                onDisconnect={() => onDisconnect(connection)}
                 onNeedsReauth={onNeedsReauth}
               />
             ))}
