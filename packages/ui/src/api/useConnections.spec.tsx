@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
     listConnections: vi.fn(),
     startConnection: vi.fn(),
     deleteConnection: vi.fn(),
+    removeConnectionIntegration: vi.fn(),
     syncGmailConnection: vi.fn(),
   },
 }));
@@ -33,6 +34,7 @@ describe('useConnections', () => {
       authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?state=abc',
     });
     mocks.integrationsApi.deleteConnection.mockResolvedValue(undefined);
+    mocks.integrationsApi.removeConnectionIntegration.mockResolvedValue({ connection: null });
     mocks.integrationsApi.syncGmailConnection.mockResolvedValue({
       connectionId: connection.id,
       status: 'completed',
@@ -111,6 +113,64 @@ describe('useConnections', () => {
     expect(mocks.integrationsApi.deleteConnection).toHaveBeenCalledWith(connection.id);
     expect(result.current.connections).toEqual([]);
     expect(result.current.disconnectingId).toBeNull();
+  });
+
+  it('patches the remaining connection after disconnecting one integration and tracks per-integration busy state', async () => {
+    const calendarScope = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly';
+    const combined: ConnectionSummary = { ...connection, scopes: [...connection.scopes, calendarScope] };
+    const gmailOnly: ConnectionSummary = { ...connection, scopes: connection.scopes };
+    mocks.integrationsApi.listConnections.mockResolvedValue({ connections: [combined] });
+    let resolveDisconnect!: (value: { connection: ConnectionSummary }) => void;
+    mocks.integrationsApi.removeConnectionIntegration.mockReturnValue(
+      new Promise((resolve) => {
+        resolveDisconnect = resolve;
+      }),
+    );
+    const { result } = renderHook(() => useConnections(vi.fn()));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let pending!: Promise<boolean>;
+    act(() => {
+      pending = result.current.disconnectIntegration(connection.id, 'calendar');
+    });
+    expect(result.current.isDisconnecting(connection.id, 'calendar')).toBe(true);
+    expect(result.current.isDisconnecting(connection.id, 'gmail')).toBe(false);
+    expect(result.current.disconnecting).toEqual([{ connectionId: connection.id, integration: 'calendar' }]);
+
+    await act(async () => {
+      resolveDisconnect({ connection: gmailOnly });
+      expect(await pending).toBe(true);
+    });
+    expect(mocks.integrationsApi.removeConnectionIntegration).toHaveBeenCalledWith(connection.id, 'calendar');
+    expect(result.current.connections).toEqual([gmailOnly]);
+    expect(result.current.isDisconnecting(connection.id, 'calendar')).toBe(false);
+    expect(result.current.disconnecting).toEqual([]);
+    expect(result.current.error).toBeNull();
+  });
+
+  it('removes the account connection when the last integration is disconnected', async () => {
+    const { result } = renderHook(() => useConnections(vi.fn()));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      expect(await result.current.disconnectIntegration(connection.id, 'gmail')).toBe(true);
+    });
+    expect(mocks.integrationsApi.removeConnectionIntegration).toHaveBeenCalledWith(connection.id, 'gmail');
+    expect(result.current.connections).toEqual([]);
+    expect(result.current.isDisconnecting(connection.id, 'gmail')).toBe(false);
+  });
+
+  it('reports integration disconnect errors and keeps the connection list', async () => {
+    mocks.integrationsApi.removeConnectionIntegration.mockRejectedValueOnce(new Error('Could not disconnect'));
+    const { result } = renderHook(() => useConnections(vi.fn()));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      expect(await result.current.disconnectIntegration(connection.id, 'calendar')).toBe(false);
+    });
+    expect(result.current.error).toBe('Could not disconnect');
+    expect(result.current.connections).toEqual([connection]);
+    expect(result.current.disconnecting).toEqual([]);
   });
 
   it('syncs a connection, exposes busy state, and returns the result', async () => {

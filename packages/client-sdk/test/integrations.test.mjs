@@ -61,6 +61,40 @@ test('deletes a connection with an encoded ID and accepts HTTP 204', async (t) =
   assert.equal(fetch.mock.callCount(), 1);
 });
 
+test('removes one integration from a connection and returns the remaining connection or null', async (t) => {
+  const calendar = {
+    ...connection,
+    scopes: ['openid', 'email', 'https://www.googleapis.com/auth/calendar.calendarlist.readonly'],
+  };
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push({ url, init });
+    return Response.json(calls.length === 1 ? { connection: calendar } : { connection: null });
+  });
+
+  const client = new IntegrationsApiClient(options);
+  assert.deepEqual(await client.removeConnectionIntegration(connection.id, 'gmail'), { connection: calendar });
+  assert.equal(calls[0].url, `${baseUrl}/v1/connections/${connection.id}/integrations/gmail`);
+  assert.equal(calls[0].init.method, 'DELETE');
+  assert.equal(calls[0].init.headers.get('Authorization'), 'Bearer firebase-token');
+
+  assert.deepEqual(await client.removeConnectionIntegration(connection.id, 'calendar'), { connection: null });
+  assert.equal(calls[1].url, `${baseUrl}/v1/connections/${connection.id}/integrations/calendar`);
+  assert.equal(calls[1].init.method, 'DELETE');
+});
+
+test('encodes connection IDs and integrations in the remove-integration path', async (t) => {
+  const encode = globalThis.encodeURIComponent;
+  const connectionId = 'id/with space';
+  const fetch = t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(url, `${baseUrl}/v1/connections/${encode(connectionId)}/integrations/${encode('gmail')}`);
+    return Response.json({ connection: null });
+  });
+
+  await new IntegrationsApiClient(options).removeConnectionIntegration(connectionId, 'gmail');
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
 test('syncs a Gmail connection and returns the sync response', async (t) => {
   const payload = {
     connectionId: connection.id,
@@ -216,6 +250,7 @@ test('requires a Firebase token before calling integrations endpoints', async (t
   await assert.rejects(client.listConnections(), /Not authenticated/);
   await assert.rejects(client.startConnection(), /Not authenticated/);
   await assert.rejects(client.deleteConnection(connection.id), /Not authenticated/);
+  await assert.rejects(client.removeConnectionIntegration(connection.id, 'gmail'), /Not authenticated/);
   await assert.rejects(client.listCalendars(connection.id), /Not authenticated/);
   await assert.rejects(client.updateCalendarSelection(connection.id, []), /Not authenticated/);
   await assert.rejects(client.syncCalendarConnection(connection.id), /Not authenticated/);
@@ -226,6 +261,10 @@ test('reports integrations API errors with the service label', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => new Response('connection not found', { status: 404 }));
   await assert.rejects(
     new IntegrationsApiClient(options).deleteConnection(connection.id),
+    /Integrations API request failed \(404/,
+  );
+  await assert.rejects(
+    new IntegrationsApiClient(options).removeConnectionIntegration(connection.id, 'calendar'),
     /Integrations API request failed \(404/,
   );
 });

@@ -2,7 +2,9 @@ import type {
   CalendarListResponse,
   CalendarSyncResponse,
   GmailSyncResponse,
+  GoogleIntegration,
   ListConnectionsResponse,
+  RemoveConnectionIntegrationResponse,
   StartConnectionRequest,
   StartConnectionResponse,
 } from '@second-memory/shared-types';
@@ -114,6 +116,17 @@ export class IntegrationsApiClient {
 
   async deleteConnection(connectionId: string): Promise<void> {
     await this.request(`/v1/connections/${encodeURIComponent(connectionId)}`, { method: 'DELETE' });
+  }
+
+  async removeConnectionIntegration(
+    connectionId: string,
+    integration: GoogleIntegration,
+  ): Promise<RemoveConnectionIntegrationResponse> {
+    const response = await this.request(
+      `/v1/connections/${encodeURIComponent(connectionId)}/integrations/${encodeURIComponent(integration)}`,
+      { method: 'DELETE' },
+    );
+    return response.json() as Promise<RemoveConnectionIntegrationResponse>;
   }
 
   async syncGmailConnection(connectionId: string): Promise<GmailSyncResponse> {

@@ -52,6 +52,7 @@ export type {
   GoogleIntegration,
   ListConnectionsResponse,
   MemoryRecord,
+  RemoveConnectionIntegrationResponse,
   SelectableCalendar,
   StartConnectionRequest,
   StartConnectionResponse,

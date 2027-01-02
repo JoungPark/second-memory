@@ -125,16 +125,26 @@ pnpm --filter @second-memory/integrations-service lint
 pnpm --filter @second-memory/integrations-service build
 ```
 
-### 010-2 — Client SDK and shared connections hook
+### 010-2 — Client SDK and shared connections hook (done)
 
-- Add `removeConnectionIntegration(connectionId, integration)` to `packages/client-sdk`. It calls the new route and returns `{ connection }`.
-- Add client SDK tests for path encoding, response handling, and errors.
-- Extend `useConnections` in `packages/ui` with `disconnectIntegration(connectionId, integration)`.
-- Track busy state by connection and integration.
-- Patch `connections` from the response. Remove the connection when `connection` is `null`. Update its scopes otherwise.
-- Keep or remove the old account-level method based on remaining callers.
-- Add hook tests for both remaining and last-integration responses and for failures.
-- Verify with `pnpm --filter @second-memory/ui test` and `pnpm build:packages`.
+Implemented:
+
+- `IntegrationsApiClient.removeConnectionIntegration(connectionId, integration)` calls the new route and returns `RemoveConnectionIntegrationResponse`.
+- `RemoveConnectionIntegrationResponse` is exported from the client SDK.
+- `useConnections.disconnectIntegration(connectionId, integration)` patches the remaining connection from the response. It removes the connection when the response is `null`.
+- Busy state is tracked per connection and integration through `disconnecting` and `isDisconnecting(connectionId, integration)`.
+- The existing account-level `disconnectConnection` method remains while web and mobile still call it.
+- Client SDK tests cover both response shapes, path encoding, the unauthenticated case, and errors. Hook tests cover remaining and last-integration responses, per-integration busy state, and failures.
+
+Verify:
+
+```bash
+pnpm build:packages
+pnpm --filter @second-memory/client-sdk test
+pnpm --filter @second-memory/ui test
+pnpm --filter @second-memory/client-sdk lint
+pnpm --filter @second-memory/ui lint
+```
 
 ### 010-3 — Web per-service disconnect
 
