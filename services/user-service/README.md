@@ -33,7 +33,7 @@ Swagger UI is available at `/docs` in the local and external profiles. Fetch `/d
 
 ## AWS deployment
 
-Use `PublicUserServiceUrl` for the external balance read. Use `InternalUserServiceUrl`, `InternalUserServiceEndpointArn`, and `InternalUserServiceRevision` for signed backend calls. The stack also outputs `UserDataTableName` and `PublicUserServiceRevision`, and keeps the legacy `UserServiceUrl`, `UserServiceEndpointArn`, and `UserServiceRevision` outputs during migration.
+Use `PublicUserServiceUrl` for the external balance read. Use `InternalUserServiceUrl`, `InternalUserServiceEndpointArn`, and `InternalUserServiceRevision` for signed backend calls. The stack also outputs `UserDataTableName` and `PublicUserServiceRevision`.
 
 Verify with an operator principal granted `lambda:InvokeWebFunctionEndpoint` on the exact endpoint ARN. Sign requests for service `lambda` in the deployed Region, including `X-Amz-Content-SHA256`. Resolve an existing test account and compare the IDs with those recorded before deployment. Verify unsigned access returns 403 and a signed request with an invalid Firebase token returns 401. Keep tokens and credentials out of logs and shell history.
 

@@ -141,8 +141,6 @@ const user = new UserServiceStack(app, 'SecondMemoryUserService', {
 });
 
 // The managed ZIP publisher resolves environment variables before CDK links cross-stack resource attributes.
-user.exportValue(user.legacyInternalUrl, { name: `${user.stackName}:UserServiceUrl` });
-user.exportValue(user.legacyInternalEndpointArn, { name: `${user.stackName}:UserServiceEndpointArn` });
 const internalUserServiceUrl = user.exportValue(user.internalUrl, {
   name: `${user.stackName}:InternalUserServiceUrl`,
 });
@@ -163,8 +161,6 @@ const oauth = new OAuthServiceStack(app, 'SecondMemoryOAuthService', {
 });
 oauth.addStackDependency(user);
 oauth.exportValue(oauth.publicUrl, { name: `${oauth.stackName}:OAuthServiceUrl` });
-oauth.exportValue(oauth.internalUrl, { name: `${oauth.stackName}:OAuthInternalUrl` });
-oauth.exportValue(oauth.internalEndpointArn, { name: `${oauth.stackName}:OAuthInternalEndpointArn` });
 const internalOAuthServiceUrl = oauth.exportValue(oauth.internalUrl, {
   name: `${oauth.stackName}:InternalOAuthServiceUrl`,
 });

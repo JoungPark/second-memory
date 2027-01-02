@@ -17,8 +17,6 @@ export interface UserServiceStackProps extends StackProps {
 export class UserServiceStack extends Stack {
   readonly internalUrl: string;
   readonly internalEndpointArn: string;
-  readonly legacyInternalUrl: string;
-  readonly legacyInternalEndpointArn: string;
 
   constructor(scope: Construct, id: string, props: UserServiceStackProps) {
     super(scope, id, props);
@@ -35,22 +33,12 @@ export class UserServiceStack extends Stack {
       NOTE_DAILY_CREDIT_LIMIT: props.noteDailyCreditLimit,
       ASK_DAILY_CREDIT_LIMIT: props.askDailyCreditLimit,
     };
-    const functionName = 'second-memory-user-service';
-    const endpointName = 'internal';
     const functionDefaults = {
       runtime: WebFunctionRuntime.NODEJS_24_X,
       entryPoint: 'dist/main.js',
       timeout: Duration.seconds(30),
       maxConcurrencyPerEnvironment: 1,
     };
-    const service = new WebFunction(this, 'UserService', {
-      ...functionDefaults,
-      webFunctionName: functionName,
-      code: WebFunctionCode.fromAssetToManagedBucket(props.artifactPath),
-      defaultEndpointAuth: WebFunctionAuthType.IAM_AUTH,
-      defaultEndpoint: { endpointName, maxEnvironments: 5 },
-      environment: { ...environment, USER_SERVICE_PROFILE: 'internal' },
-    });
     const publicFunctionName = 'second-memory-public-user-service';
     const publicEndpointName = 'public';
     const publicService = new WebFunction(this, 'PublicUserService', {
@@ -71,19 +59,13 @@ export class UserServiceStack extends Stack {
       defaultEndpoint: { endpointName: internalEndpointName, maxEnvironments: 5 },
       environment: { ...environment, USER_SERVICE_PROFILE: 'internal' },
     });
-    for (const grantee of [service, publicService, internalService]) {
+    for (const grantee of [publicService, internalService]) {
       Grant.addToPrincipal({
         grantee,
         actions: ['dynamodb:GetItem'],
         resourceArns: [userData.tableArn],
       }).applyBefore(grantee.resourceRevision);
     }
-    Grant.addToPrincipal({
-      grantee: service,
-      actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
-      resourceArns: [userData.tableArn],
-      conditions: { StringEquals: { 'dynamodb:EnclosingOperation': 'TransactWriteItems' } },
-    }).applyBefore(service.resourceRevision);
     Grant.addToPrincipal({
       grantee: publicService,
       actions: ['dynamodb:PutItem'],
@@ -96,16 +78,10 @@ export class UserServiceStack extends Stack {
       resourceArns: [userData.tableArn],
       conditions: { StringEquals: { 'dynamodb:EnclosingOperation': 'TransactWriteItems' } },
     }).applyBefore(internalService.resourceRevision);
-    addEndpointAlarms(this, functionName, endpointName, props.alarmTopicArn);
     addEndpointAlarms(this, publicFunctionName, publicEndpointName, props.alarmTopicArn, 'Public');
     addEndpointAlarms(this, internalFunctionName, internalEndpointName, props.alarmTopicArn, 'Internal');
-    this.legacyInternalUrl = `https://${service.endpoint.domainName}`;
-    this.legacyInternalEndpointArn = service.endpoint.endpointArn;
     this.internalUrl = `https://${internalService.endpoint.domainName}`;
     this.internalEndpointArn = internalService.endpoint.endpointArn;
-    new CfnOutput(this, 'UserServiceUrl', { value: this.legacyInternalUrl });
-    new CfnOutput(this, 'UserServiceEndpointArn', { value: this.legacyInternalEndpointArn });
-    new CfnOutput(this, 'UserServiceRevision', { value: service.revisionId });
     new CfnOutput(this, 'InternalUserServiceUrl', { value: this.internalUrl });
     new CfnOutput(this, 'InternalUserServiceEndpointArn', { value: this.internalEndpointArn });
     new CfnOutput(this, 'InternalUserServiceRevision', { value: internalService.revisionId });

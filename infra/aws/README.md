@@ -2,7 +2,7 @@
 
 One CDK app deploys six stacks. `SecondMemoryMemoryService` runs the external Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` exposes a Firebase-authenticated balance read and IAM-protected identity, charge, and refund routes. `SecondMemoryAskService` runs external Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. `SecondMemoryIntegrations` runs Google connection linking and owns encrypted OAuth connections and integration state in its own DynamoDB table. `SecondMemoryOAuthService` runs the external and IAM-protected internal OAuth Service functions and owns its own authorization table. `SecondMemoryMcpService` runs the external MCP endpoint and calls internal OAuth and Memory. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
 
-The User Service stack outputs `PublicUserServiceUrl` for `GET /v1/credits` and `InternalUserServiceUrl` with `InternalUserServiceEndpointArn` for signed backend calls. Legacy `UserServiceUrl` and `UserServiceEndpointArn` outputs remain during migration. Set `NOTE_DAILY_CREDIT_LIMIT` and `ASK_DAILY_CREDIT_LIMIT` to configure the User Service functions. The default settings are 100 and 10. [User Service setup](../../services/user-service/README.md)
+The User Service stack outputs `PublicUserServiceUrl` for `GET /v1/credits` and `InternalUserServiceUrl` with `InternalUserServiceEndpointArn` for signed backend calls. Set `NOTE_DAILY_CREDIT_LIMIT` and `ASK_DAILY_CREDIT_LIMIT` to configure the User Service functions. The default settings are 100 and 10. [User Service setup](../../services/user-service/README.md)
 
 ## Workspace setup
 
@@ -183,7 +183,7 @@ pnpm --filter @second-memory/aws cdk diff SecondMemoryOAuthService --method=temp
 pnpm --filter @second-memory/aws cdk deploy SecondMemoryOAuthService
 ```
 
-Record `OAuthServiceUrl`, `OAuthServiceRevision`, `InternalOAuthServiceUrl`, `InternalOAuthServiceEndpointArn`, `InternalOAuthServiceRevision`, and `OAuthDataTableName`. Legacy `OAuthInternalUrl`, `OAuthInternalEndpointArn`, and `OAuthInternalRevision` outputs remain during migration. MCP Service uses `InternalOAuthServiceUrl` and `InternalOAuthServiceEndpointArn` for signed introspection calls.
+Record `OAuthServiceUrl`, `OAuthServiceRevision`, `InternalOAuthServiceUrl`, `InternalOAuthServiceEndpointArn`, `InternalOAuthServiceRevision`, and `OAuthDataTableName`. MCP Service uses `InternalOAuthServiceUrl` and `InternalOAuthServiceEndpointArn` for signed introspection calls.
 
 ### Verify OAuth
 

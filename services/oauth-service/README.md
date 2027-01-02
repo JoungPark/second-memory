@@ -78,7 +78,7 @@ Build the Arm64 ZIP with `pnpm --filter @second-memory/aws build:zip:oauth`. The
 - An external Web Function with application-managed endpoint authentication for browser and OAuth traffic.
 - An internal Web Function with IAM authentication for introspection.
 
-Stack outputs: `OAuthServiceUrl`, `OAuthServiceRevision`, `InternalOAuthServiceUrl`, `InternalOAuthServiceEndpointArn`, `InternalOAuthServiceRevision`, and `OAuthDataTableName`. Legacy `OAuthInternalUrl`, `OAuthInternalEndpointArn`, and `OAuthInternalRevision` outputs remain during migration.
+Stack outputs: `OAuthServiceUrl`, `OAuthServiceRevision`, `InternalOAuthServiceUrl`, `InternalOAuthServiceEndpointArn`, `InternalOAuthServiceRevision`, and `OAuthDataTableName`.
 
 Set `OAUTH_ISSUER_URL`, `MCP_RESOURCE_URL`, and `OAUTH_CONSENT_URL` in `infra/aws/.env` before synthesis. `OAUTH_ISSUER_URL` must be an exact HTTPS origin. `MCP_RESOURCE_URL` must be the exact HTTPS URI of the MCP endpoint, ending in `/mcp` with no trailing slash, query, or fragment. If the external endpoint URL is not known yet, deploy with an HTTPS placeholder, copy `OAuthServiceUrl` from the outputs, update `OAUTH_ISSUER_URL`, and deploy again. `OAUTH_DATA_TABLE_NAME` is set by the stack.
 

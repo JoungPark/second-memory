@@ -105,9 +105,6 @@ export class OAuthServiceStack extends Stack {
     this.internalEndpointArn = internalService.endpoint.endpointArn;
     new CfnOutput(this, 'OAuthServiceUrl', { value: this.publicUrl });
     new CfnOutput(this, 'OAuthServiceRevision', { value: publicService.revisionId });
-    new CfnOutput(this, 'OAuthInternalUrl', { value: this.internalUrl });
-    new CfnOutput(this, 'OAuthInternalEndpointArn', { value: this.internalEndpointArn });
-    new CfnOutput(this, 'OAuthInternalRevision', { value: internalService.revisionId });
     new CfnOutput(this, 'InternalOAuthServiceUrl', { value: this.internalUrl });
     new CfnOutput(this, 'InternalOAuthServiceEndpointArn', { value: this.internalEndpointArn });
     new CfnOutput(this, 'InternalOAuthServiceRevision', { value: internalService.revisionId });
