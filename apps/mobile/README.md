@@ -292,7 +292,7 @@ All public config uses the `EXPO_PUBLIC_` prefix (see `.env.example`):
 
 For EAS cloud builds, set these via `eas env:create` (see [EAS Build](#eas-build-cloud)). For local dev, use `apps/mobile/.env`.
 
-`EXPO_PUBLIC_USER_API_URL` defaults to `http://localhost:3003`. The Android emulator uses `10.0.2.2` to reach the host. For preview and production builds, use the `PublicUserServiceUrl` stack output. The Settings screen shows both balances and the next reset in your local time. [User Service setup](../../services/user-service/README.md)
+`EXPO_PUBLIC_USER_API_URL` defaults to `http://localhost:3003`. The Android emulator uses `10.0.2.2` to reach the host. For preview and production builds, use the `UserServiceUrl` stack output. The Settings screen shows both balances and the next reset in your local time. [User Service setup](../../services/user-service/README.md)
 
 `EXPO_PUBLIC_INTEGRATIONS_API_URL` defaults to `http://localhost:3004`. For preview and production builds, use the deployed Integrations API URL. The OAuth callback itself is configured on the Integrations Service (`WEB_CONNECTIONS_RETURN_URL`); the phone must be able to load that web page when the browser redirects after Google approval.
 
