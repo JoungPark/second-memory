@@ -65,3 +65,8 @@ export interface StartConnectionRequest {
 export interface StartConnectionResponse {
   authorizationUrl: string;
 }
+
+export interface RemoveConnectionIntegrationResponse {
+  /** The remaining connection, or null when removing the last integration removed the account connection. */
+  connection: ConnectionSummary | null;
+}

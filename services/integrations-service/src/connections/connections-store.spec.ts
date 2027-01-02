@@ -6,6 +6,7 @@ import {
   QueryCommand,
   TransactionCanceledException,
   TransactWriteItemsCommand,
+  UpdateItemCommand,
   type TransactWriteItem,
 } from '@aws-sdk/client-dynamodb';
 import { type ConnectionRecord, type Item } from './connection-record';
@@ -112,6 +113,21 @@ class MemoryDynamoClient {
       this.items.delete(key);
       return { Attributes: command.input.ReturnValues === 'ALL_OLD' ? structuredClone(item) : undefined };
     }
+    if (command instanceof UpdateItemCommand) {
+      const key = keyOf(command.input.Key as Item);
+      const item = this.items.get(key);
+      if (!item) {
+        throw new ConditionalCheckFailedException({ $metadata: {}, message: 'Missing item' });
+      }
+      const values = command.input.ExpressionAttributeValues ?? {};
+      const updated: Item = {
+        ...item,
+        scopes: values[':scopes'] as Item[string],
+        updatedAt: values[':updatedAt'] as Item[string],
+      };
+      this.items.set(key, structuredClone(updated));
+      return { Attributes: structuredClone(updated) };
+    }
     throw new Error(`Unsupported command: ${String(command)}`);
   }
 }
@@ -211,6 +227,23 @@ describe('ConnectionsStore', () => {
     await expect(store.findByGoogleAccount(otherUserId, providerAccountId)).resolves.toMatchObject({
       connectionId: otherConnectionId,
     });
+  });
+
+  it('updates only scopes and updatedAt atomically and returns undefined for a missing connection', async () => {
+    const { store } = fixture();
+    await store.saveConnection(connection);
+
+    const scopes = ['openid', 'https://www.googleapis.com/auth/userinfo.email'];
+    const updated = await store.updateConnectionScopes(userId, connectionId, scopes, '2026-12-27T01:02:03.123456Z');
+    expect(updated).toEqual({
+      ...connection,
+      scopes,
+      updatedAt: '2026-12-27T01:02:03.123456Z',
+    });
+    await expect(store.findById(userId, connectionId)).resolves.toEqual(updated);
+    await expect(
+      store.updateConnectionScopes(userId, otherConnectionId, scopes, '2026-12-27T01:02:03.123456Z'),
+    ).resolves.toBeUndefined();
   });
 
   it('keeps the same connection ID and linked time when reconnecting', async () => {

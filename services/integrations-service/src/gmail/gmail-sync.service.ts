@@ -5,7 +5,7 @@ import type { CapturedEmailMemory, GmailSyncResponse, RequestContext } from '@se
 import { MemoryCaptureService, type MemoryCaptureState } from '../capture/memory-capture.service';
 import { toInstant, type ConnectionRecord } from '../connections/connection-record';
 import { ConnectionsStore } from '../connections/connections-store';
-import { GMAIL_READONLY_SCOPE } from '../connections/google-oauth.client';
+import { hasGoogleIntegrationScopes } from '../connections/google-oauth.client';
 import { ConnectionNeedsReauthError, GoogleTokenService } from '../connections/google-token.service';
 import { InsufficientIntegrationCreditsError } from '../credits/integration-credits.client';
 import { extractEmailContent, type ExtractedEmailContent } from './email-content';
@@ -38,7 +38,10 @@ export class GmailSyncService {
     if (!connection || connection.provider !== 'google') {
       throw new NotFoundException('Connection not found');
     }
-    if (connection.status !== 'active' || !connection.scopes.includes(GMAIL_READONLY_SCOPE)) {
+    if (!hasGoogleIntegrationScopes(connection.scopes, 'gmail')) {
+      throw this.notConnected();
+    }
+    if (connection.status !== 'active') {
       throw this.needsReauth();
     }
 
@@ -237,6 +240,14 @@ export class GmailSyncService {
       statusCode: 409,
       code: 'NEEDS_REAUTH',
       message: 'Google connection needs to be reconnected',
+    });
+  }
+
+  private notConnected(): ConflictException {
+    return new ConflictException({
+      statusCode: 409,
+      code: 'INTEGRATION_NOT_CONNECTED',
+      message: 'Gmail is not connected for this account',
     });
   }
 

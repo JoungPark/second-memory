@@ -1,6 +1,25 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Res, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { ListConnectionsResponse, RequestContext, StartConnectionResponse } from '@second-memory/shared-types';
+import {
+  GOOGLE_INTEGRATIONS,
+  type GoogleIntegration,
+  type ListConnectionsResponse,
+  type RemoveConnectionIntegrationResponse,
+  type RequestContext,
+  type StartConnectionResponse,
+} from '@second-memory/shared-types';
 import { ReqContext, UserServiceAuthGuard } from '@second-memory/nest-auth';
 import type { Response } from 'express';
 import { StartConnectionDto } from './connections.dto';
@@ -52,8 +71,23 @@ export class ConnectionsController {
   @HttpCode(204)
   @UseGuards(UserServiceAuthGuard)
   @ApiBearerAuth('firebase')
-  @ApiOperation({ summary: 'Disconnect a linked connection' })
+  @ApiOperation({ summary: 'Disconnect a linked Google account connection' })
   remove(@ReqContext() context: RequestContext, @Param('connectionId') connectionId: string): Promise<void> {
     return this.connectionsService.remove(context, connectionId);
+  }
+
+  @Delete(':connectionId/integrations/:integration')
+  @UseGuards(UserServiceAuthGuard)
+  @ApiBearerAuth('firebase')
+  @ApiOperation({ summary: 'Disconnect one integration from a linked Google account connection' })
+  removeIntegration(
+    @ReqContext() context: RequestContext,
+    @Param('connectionId') connectionId: string,
+    @Param('integration') integration: string,
+  ): Promise<RemoveConnectionIntegrationResponse> {
+    if (!GOOGLE_INTEGRATIONS.includes(integration as GoogleIntegration)) {
+      throw new BadRequestException('Invalid integration');
+    }
+    return this.connectionsService.removeIntegration(context, connectionId, integration as GoogleIntegration);
   }
 }

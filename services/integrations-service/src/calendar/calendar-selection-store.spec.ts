@@ -186,6 +186,28 @@ describe('CalendarSelectionStore', () => {
     });
   });
 
+  it('clears selected calendars and selection state for one account only', async () => {
+    const { client, store } = fixture();
+    await store.replaceSelection(userId, providerAccountId, [primary, work], date1);
+    await store.initializeSelection(userId, otherProviderAccountId, sideProject, date1);
+
+    await store.clearSelection(userId, providerAccountId);
+
+    await expect(store.getSelectionState(userId, providerAccountId)).resolves.toBeUndefined();
+    await expect(store.listSelectedCalendars(userId, providerAccountId)).resolves.toEqual([]);
+    await expect(store.listSelectedCalendars(userId, otherProviderAccountId)).resolves.toEqual([
+      { userId, providerAccountId: otherProviderAccountId, ...sideProject, updatedAt: '2026-12-27T01:02:03.123000Z' },
+    ]);
+    expect([...client.items.keys()].sort()).toEqual(
+      [
+        `USER#${userId}\u0000CAL#${otherProviderAccountId}#${calendarKeyFor(sideProject.calendarId)}`,
+        `USER#${userId}\u0000CALSTATE#${otherProviderAccountId}`,
+      ].sort(),
+    );
+
+    await expect(store.clearSelection(userId, providerAccountId)).resolves.toBeUndefined();
+  });
+
   it('keeps selections separate per user and per Google account', async () => {
     const { store } = fixture();
     await store.initializeSelection(userId, providerAccountId, primary, date1);

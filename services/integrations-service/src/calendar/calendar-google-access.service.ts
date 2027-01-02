@@ -24,7 +24,10 @@ export class CalendarGoogleAccessService {
     if (!connection || connection.provider !== 'google') {
       throw new NotFoundException('Connection not found');
     }
-    if (connection.status !== 'active' || !hasGoogleIntegrationScopes(connection.scopes, 'calendar')) {
+    if (!hasGoogleIntegrationScopes(connection.scopes, 'calendar')) {
+      throw calendarNotConnected();
+    }
+    if (connection.status !== 'active') {
       throw calendarNeedsReauth();
     }
 
@@ -43,5 +46,13 @@ export function calendarNeedsReauth(): ConflictException {
     statusCode: 409,
     code: 'NEEDS_REAUTH',
     message: 'Google connection needs to be reconnected',
+  });
+}
+
+export function calendarNotConnected(): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    code: 'INTEGRATION_NOT_CONNECTED',
+    message: 'Google Calendar is not connected for this account',
   });
 }

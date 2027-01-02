@@ -1,14 +1,20 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type {
-  ConnectionSummary,
-  GoogleIntegration,
-  ListConnectionsResponse,
-  RequestContext,
-  StartConnectionRequest,
-  StartConnectionResponse,
+import {
+  GOOGLE_INTEGRATIONS,
+  GOOGLE_INTEGRATION_SCOPES,
+  type ConnectionSummary,
+  type GoogleIntegration,
+  type ListConnectionsResponse,
+  type RemoveConnectionIntegrationResponse,
+  type RequestContext,
+  type StartConnectionRequest,
+  type StartConnectionResponse,
 } from '@second-memory/shared-types';
+import { CalendarSelectionStore } from '../calendar/calendar-selection-store';
+import { CalendarSyncStore } from '../calendar/calendar-sync-store';
+import { GmailSyncStore } from '../gmail/gmail-sync-store';
 import { toInstant, type ConnectionRecord } from './connection-record';
 import { ConnectionLinkConflictError, ConnectionsStore } from './connections-store';
 import { OAuthStateStore } from './oauth-state-store';
@@ -69,6 +75,9 @@ export class ConnectionsService {
     private readonly states: OAuthStateStore,
     private readonly oauth: GoogleOAuthClient,
     private readonly cipher: TokenCipher,
+    private readonly calendarSelection: CalendarSelectionStore,
+    private readonly gmailSync: GmailSyncStore,
+    private readonly calendarSync: CalendarSyncStore,
   ) {
     const raw = config.getOrThrow<string>('web.connectionsReturnUrl');
     let url: URL;
@@ -135,7 +144,90 @@ export class ConnectionsService {
 
   async remove(context: RequestContext, connectionId: string): Promise<void> {
     const existing = await this.connections.findById(context.userId, connectionId);
-    if (!existing) throw new NotFoundException('Connection not found');
+    if (!existing || existing.provider !== 'google') throw new NotFoundException('Connection not found');
+    await this.withSyncLeases(context.userId, existing.providerAccountId, async () => {
+      const current = await this.connections.findById(context.userId, connectionId);
+      if (!current || current.provider !== 'google') throw new NotFoundException('Connection not found');
+      if (hasGoogleIntegrationScopes(current.scopes, 'calendar')) {
+        await this.calendarSelection.clearSelection(context.userId, current.providerAccountId);
+      }
+      await this.revokeAndDelete(context, current);
+    });
+  }
+
+  async removeIntegration(
+    context: RequestContext,
+    connectionId: string,
+    integration: GoogleIntegration,
+  ): Promise<RemoveConnectionIntegrationResponse> {
+    const existing = await this.connections.findById(context.userId, connectionId);
+    if (!existing || existing.provider !== 'google') throw new NotFoundException('Connection not found');
+    return this.withSyncLeases(context.userId, existing.providerAccountId, async () => {
+      const current = await this.connections.findById(context.userId, connectionId);
+      if (!current || current.provider !== 'google') throw new NotFoundException('Connection not found');
+
+      const granted = hasGoogleIntegrationScopes(current.scopes, integration);
+      if (integration === 'calendar') {
+        await this.calendarSelection.clearSelection(context.userId, current.providerAccountId);
+      }
+      if (!granted) {
+        return { connection: summary(current) };
+      }
+
+      const remaining = GOOGLE_INTEGRATIONS.filter(
+        (candidate) => candidate !== integration && hasGoogleIntegrationScopes(current.scopes, candidate),
+      );
+      if (remaining.length === 0) {
+        await this.revokeAndDelete(context, current);
+        return { connection: null };
+      }
+
+      const remainingScopes = normalizeGoogleScopes([
+        ...GOOGLE_IDENTITY_SCOPES,
+        ...remaining.flatMap((candidate) => GOOGLE_INTEGRATION_SCOPES[candidate]),
+      ]);
+      const updated = await this.connections.updateConnectionScopes(
+        context.userId,
+        connectionId,
+        remainingScopes,
+        toInstant(),
+      );
+      if (!updated) throw new NotFoundException('Connection not found');
+      return { connection: summary(updated) };
+    });
+  }
+
+  private async withSyncLeases<T>(userId: string, providerAccountId: string, operation: () => Promise<T>): Promise<T> {
+    const gmailLeaseId = randomUUID();
+    const calendarLeaseId = randomUUID();
+    const gmailAcquired = await this.gmailSync.acquireLease(userId, providerAccountId, gmailLeaseId);
+    if (!gmailAcquired) throw syncInProgress();
+    const calendarAcquired = await this.calendarSync.acquireLease(userId, providerAccountId, calendarLeaseId);
+    if (!calendarAcquired) {
+      await this.releaseLease('Gmail', () => this.gmailSync.releaseLease(userId, providerAccountId, gmailLeaseId));
+      throw syncInProgress();
+    }
+    try {
+      return await operation();
+    } finally {
+      await Promise.all([
+        this.releaseLease('Gmail', () => this.gmailSync.releaseLease(userId, providerAccountId, gmailLeaseId)),
+        this.releaseLease('Calendar', () => this.calendarSync.releaseLease(userId, providerAccountId, calendarLeaseId)),
+      ]);
+    }
+  }
+
+  private async releaseLease(label: string, release: () => Promise<void>): Promise<void> {
+    try {
+      await release();
+    } catch (error) {
+      this.logger.warn(
+        `Failed to release ${label} sync lease: ${error instanceof Error ? error.name : 'UnknownError'}`,
+      );
+    }
+  }
+
+  private async revokeAndDelete(context: RequestContext, existing: ConnectionRecord): Promise<void> {
     try {
       const refreshToken = await this.cipher.decrypt(
         { ciphertext: existing.refreshTokenCiphertext, keyId: existing.refreshTokenKeyId },
@@ -149,7 +241,7 @@ export class ConnectionsService {
     } catch {
       this.logger.warn('Unable to decrypt stored Google token for revocation');
     }
-    const deleted = await this.connections.deleteConnection(context.userId, connectionId);
+    const deleted = await this.connections.deleteConnection(context.userId, existing.connectionId);
     if (!deleted) throw new NotFoundException('Connection not found');
   }
 
@@ -233,6 +325,14 @@ export class ConnectionsService {
     if (integration) url.searchParams.set('integration', integration);
     return { result, redirectUrl: url.toString() };
   }
+}
+
+function syncInProgress(): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    code: 'SYNC_IN_PROGRESS',
+    message: 'A sync is already in progress',
+  });
 }
 
 function summary(record: ConnectionRecord): ConnectionSummary {

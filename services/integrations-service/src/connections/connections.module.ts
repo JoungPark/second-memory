@@ -3,6 +3,9 @@ import { KMSClient } from '@aws-sdk/client-kms';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { UserServiceAuthModule } from '@second-memory/nest-auth';
+import { CalendarSelectionStore } from '../calendar/calendar-selection-store';
+import { CalendarSyncStore } from '../calendar/calendar-sync-store';
+import { GmailSyncStore } from '../gmail/gmail-sync-store';
 import { ConnectionsController } from './connections.controller';
 import { ConnectionsService } from './connections.service';
 import { ConnectionsStore } from './connections-store';
@@ -51,9 +54,34 @@ import { TokenCipher } from './token-cipher';
         new TokenCipher(client, config.getOrThrow<string>('integrations.googleTokenKmsKeyArn')),
       inject: [ConfigService, KMSClient],
     },
+    {
+      provide: CalendarSelectionStore,
+      useFactory: (config: ConfigService, client: DynamoDBClient) =>
+        new CalendarSelectionStore(client, config.getOrThrow<string>('integrations.tableName')),
+      inject: [ConfigService, DynamoDBClient],
+    },
+    {
+      provide: GmailSyncStore,
+      useFactory: (config: ConfigService, client: DynamoDBClient) =>
+        new GmailSyncStore(client, config.getOrThrow<string>('integrations.tableName')),
+      inject: [ConfigService, DynamoDBClient],
+    },
+    {
+      provide: CalendarSyncStore,
+      useFactory: (config: ConfigService, client: DynamoDBClient) =>
+        new CalendarSyncStore(client, config.getOrThrow<string>('integrations.tableName')),
+      inject: [ConfigService, DynamoDBClient],
+    },
     ConnectionsService,
     GoogleTokenService,
   ],
-  exports: [GoogleTokenService, ConnectionsStore, DynamoDBClient],
+  exports: [
+    GoogleTokenService,
+    ConnectionsStore,
+    DynamoDBClient,
+    CalendarSelectionStore,
+    GmailSyncStore,
+    CalendarSyncStore,
+  ],
 })
 export class ConnectionsModule {}

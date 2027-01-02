@@ -3,6 +3,7 @@ import {
   DynamoDBClient,
   GetItemCommand,
   QueryCommand,
+  UpdateItemCommand,
 } from '@aws-sdk/client-dynamodb';
 import {
   connectionKey,
@@ -153,6 +154,35 @@ export class ConnectionsStore {
       }
     }
     throw new Error('Unable to save integration connection');
+  }
+
+  async updateConnectionScopes(
+    userId: string,
+    connectionId: string,
+    scopes: readonly string[],
+    updatedAt: string,
+  ): Promise<ConnectionRecord | undefined> {
+    if (!isUuid(userId) || !isUuid(connectionId)) return undefined;
+    try {
+      const { Attributes } = await this.client.send(
+        new UpdateItemCommand({
+          TableName: this.table,
+          Key: connectionKey(userId, connectionId),
+          UpdateExpression: 'SET scopes = :scopes, updatedAt = :updatedAt',
+          ConditionExpression: 'attribute_exists(pk)',
+          ExpressionAttributeValues: {
+            ':scopes': { L: scopes.map((scope) => ({ S: scope })) },
+            ':updatedAt': { S: updatedAt },
+          },
+          ReturnValues: 'ALL_NEW',
+        }),
+        { abortSignal: AbortSignal.timeout(2_000) },
+      );
+      return Attributes ? decodeConnectionItem(Attributes) : undefined;
+    } catch (error) {
+      if (error instanceof ConditionalCheckFailedException) return undefined;
+      throw error;
+    }
   }
 
   async deleteConnection(userId: string, connectionId: string): Promise<boolean> {

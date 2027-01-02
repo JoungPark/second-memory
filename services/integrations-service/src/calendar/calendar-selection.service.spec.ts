@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { RequestContext } from '@second-memory/shared-types';
 import type { ConnectionRecord } from '../connections/connection-record';
 import type { ConnectionsStore } from '../connections/connections-store';
@@ -244,7 +244,9 @@ describe('CalendarSelectionService', () => {
         scopes: ['openid', 'email', GOOGLE_CALENDAR_LIST_READONLY_SCOPE, GMAIL_READONLY_SCOPE],
       }),
     );
-    await expect(service.updateSelection(alice, connectionId, [primary.id])).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.updateSelection(alice, connectionId, [primary.id])).rejects.toMatchObject({
+      response: { code: 'INTEGRATION_NOT_CONNECTED' },
+    });
     expect(googleTokens.getAccessToken).not.toHaveBeenCalled();
   });
 

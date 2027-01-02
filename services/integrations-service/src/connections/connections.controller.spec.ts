@@ -18,6 +18,7 @@ describe('ConnectionsController', () => {
     handleCallback: jest.fn(),
     list: jest.fn(),
     remove: jest.fn(),
+    removeIntegration: jest.fn(),
   };
   const identity = { resolveIdentity: jest.fn() };
 
@@ -54,12 +55,14 @@ describe('ConnectionsController', () => {
       }),
       fetch(`${baseUrl}/v1/connections`),
       fetch(`${baseUrl}/v1/connections/${connectionId}`, { method: 'DELETE' }),
+      fetch(`${baseUrl}/v1/connections/${connectionId}/integrations/calendar`, { method: 'DELETE' }),
     ]) {
       expect((await request).status).toBe(401);
     }
     expect(service.start).not.toHaveBeenCalled();
     expect(service.list).not.toHaveBeenCalled();
     expect(service.remove).not.toHaveBeenCalled();
+    expect(service.removeIntegration).not.toHaveBeenCalled();
   });
 
   it('validates start bodies and returns the authorization URL with HTTP 200', async () => {
@@ -133,6 +136,48 @@ describe('ConnectionsController', () => {
 
     service.remove.mockRejectedValueOnce(new NotFoundException('Connection not found'));
     const missing = await fetch(`${baseUrl}/v1/connections/${connectionId}`, {
+      method: 'DELETE',
+      headers: { authorization: 'Bearer firebase-token' },
+    });
+    expect(missing.status).toBe(404);
+  });
+
+  it('removes one integration from an owned connection and validates the integration', async () => {
+    const remaining = {
+      id: connectionId,
+      provider: 'google' as const,
+      email: 'alice@example.com',
+      scopes: ['openid', 'https://www.googleapis.com/auth/userinfo.email'],
+      status: 'active' as const,
+      linkedAt: '2026-12-24T00:00:00.000000Z',
+      updatedAt: '2026-12-24T00:00:00.000000Z',
+    };
+    service.removeIntegration.mockResolvedValueOnce({ connection: remaining });
+    const response = await fetch(`${baseUrl}/v1/connections/${connectionId}/integrations/calendar`, {
+      method: 'DELETE',
+      headers: { authorization: 'Bearer firebase-token' },
+    });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ connection: remaining });
+    expect(service.removeIntegration).toHaveBeenCalledWith(context, connectionId, 'calendar');
+
+    service.removeIntegration.mockResolvedValueOnce({ connection: null });
+    const removed = await fetch(`${baseUrl}/v1/connections/${connectionId}/integrations/gmail`, {
+      method: 'DELETE',
+      headers: { authorization: 'Bearer firebase-token' },
+    });
+    expect(removed.status).toBe(200);
+    await expect(removed.json()).resolves.toEqual({ connection: null });
+
+    const invalid = await fetch(`${baseUrl}/v1/connections/${connectionId}/integrations/slack`, {
+      method: 'DELETE',
+      headers: { authorization: 'Bearer firebase-token' },
+    });
+    expect(invalid.status).toBe(400);
+    expect(service.removeIntegration).toHaveBeenCalledTimes(2);
+
+    service.removeIntegration.mockRejectedValueOnce(new NotFoundException('Connection not found'));
+    const missing = await fetch(`${baseUrl}/v1/connections/${connectionId}/integrations/calendar`, {
       method: 'DELETE',
       headers: { authorization: 'Bearer firebase-token' },
     });

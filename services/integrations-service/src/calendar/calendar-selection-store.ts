@@ -288,6 +288,27 @@ export class CalendarSelectionStore {
     }
   }
 
+  async clearSelection(userId: string, providerAccountId: string): Promise<void> {
+    const current = await this.listSelectedCalendars(userId, providerAccountId);
+    const writes: TransactWriteItem[] = [
+      {
+        Delete: {
+          TableName: this.table,
+          Key: stateKey(userId, providerAccountId),
+        },
+      },
+    ];
+    for (const record of current) {
+      writes.push({
+        Delete: {
+          TableName: this.table,
+          Key: selectedCalendarKey(userId, providerAccountId, calendarKeyFor(record.calendarId)),
+        },
+      });
+    }
+    await writeTransaction(this.client, writes);
+  }
+
   async replaceSelection(
     userId: string,
     providerAccountId: string,

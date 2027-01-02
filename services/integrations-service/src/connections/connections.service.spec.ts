@@ -2,6 +2,9 @@ import { NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { GoogleIntegration, RequestContext } from '@second-memory/shared-types';
 import { Logger } from '@nestjs/common';
+import type { CalendarSelectionStore } from '../calendar/calendar-selection-store';
+import type { CalendarSyncStore } from '../calendar/calendar-sync-store';
+import type { GmailSyncStore } from '../gmail/gmail-sync-store';
 import { type ConnectionRecord, type OAuthStateRecord } from './connection-record';
 import { ConnectionLinkConflictError, ConnectionsStore } from './connections-store';
 import { OAuthStateStore } from './oauth-state-store';
@@ -50,6 +53,13 @@ class MemoryConnectionsStore {
     this.records.set(this.key(next.userId, next.connectionId), next);
     return { connection: next, created: !existing };
   }
+  async updateConnectionScopes(userId: string, connectionId: string, scopes: string[], updatedAt: string) {
+    const existing = this.records.get(this.key(userId, connectionId));
+    if (!existing) return undefined;
+    const updated = { ...existing, scopes, updatedAt };
+    this.records.set(this.key(userId, connectionId), updated);
+    return updated;
+  }
   async deleteConnection(userId: string, connectionId: string) {
     return this.records.delete(this.key(userId, connectionId));
   }
@@ -97,14 +107,26 @@ function fixture() {
       return Buffer.from(encrypted.ciphertext, 'base64').toString();
     }),
   };
+  const calendarSelection = { clearSelection: jest.fn().mockResolvedValue(undefined) };
+  const gmailSync = {
+    acquireLease: jest.fn().mockResolvedValue(true),
+    releaseLease: jest.fn().mockResolvedValue(undefined),
+  };
+  const calendarSync = {
+    acquireLease: jest.fn().mockResolvedValue(true),
+    releaseLease: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new ConnectionsService(
     new ConfigService({ web: { connectionsReturnUrl: 'https://localhost:3000' } }),
     connections as unknown as ConnectionsStore,
     states as unknown as OAuthStateStore,
     oauth as unknown as GoogleOAuthClient,
     cipher as unknown as TokenCipher,
+    calendarSelection as unknown as CalendarSelectionStore,
+    gmailSync as unknown as GmailSyncStore,
+    calendarSync as unknown as CalendarSyncStore,
   );
-  return { service, connections, states, oauth, cipher };
+  return { service, connections, states, oauth, cipher, calendarSelection, gmailSync, calendarSync };
 }
 
 const identityScopes = ['openid', GOOGLE_USERINFO_EMAIL_SCOPE];
@@ -617,6 +639,117 @@ describe('ConnectionsService', () => {
     await expect(service.remove(bob, existingConnectionId)).rejects.toBeInstanceOf(NotFoundException);
   });
 
+  it('removing Calendar from a shared account keeps Gmail and the Google token', async () => {
+    const { service, connections, calendarSelection, gmailSync, calendarSync, oauth, cipher } = fixture();
+    await connections.saveConnection(connectionRecord({ scopes: combinedScopes }));
+
+    const result = await service.removeIntegration(alice, existingConnectionId, 'calendar');
+
+    expect(result.connection).toMatchObject({
+      id: existingConnectionId,
+      email: userInfo.email,
+      scopes: gmailScopes,
+      status: 'active',
+    });
+    expect(calendarSelection.clearSelection).toHaveBeenCalledWith(alice.userId, userInfo.providerAccountId);
+    const stored = await connections.findById(alice.userId, existingConnectionId);
+    expect(stored).toMatchObject({
+      connectionId: existingConnectionId,
+      scopes: gmailScopes,
+      status: 'active',
+      refreshTokenCiphertext: Buffer.from('existing-token').toString('base64'),
+      linkedAt: '2026-12-01T00:00:00.000000Z',
+    });
+    expect(oauth.revokeToken).not.toHaveBeenCalled();
+    expect(cipher.decrypt).not.toHaveBeenCalled();
+    expect(gmailSync.acquireLease).toHaveBeenCalledTimes(1);
+    expect(calendarSync.acquireLease).toHaveBeenCalledTimes(1);
+    expect(gmailSync.releaseLease).toHaveBeenCalledTimes(1);
+    expect(calendarSync.releaseLease).toHaveBeenCalledTimes(1);
+  });
+
+  it('removing Gmail from a shared account keeps Calendar and its selection', async () => {
+    const { service, connections, calendarSelection, oauth } = fixture();
+    await connections.saveConnection(connectionRecord({ scopes: combinedScopes }));
+
+    const result = await service.removeIntegration(alice, existingConnectionId, 'gmail');
+
+    expect(result.connection).toMatchObject({ id: existingConnectionId, scopes: calendarScopes, status: 'active' });
+    expect(calendarSelection.clearSelection).not.toHaveBeenCalled();
+    expect(oauth.revokeToken).not.toHaveBeenCalled();
+    expect((await connections.findById(alice.userId, existingConnectionId))?.scopes).toEqual(calendarScopes);
+  });
+
+  it('removing the last integration revokes Google access and deletes the connection', async () => {
+    const { service, connections, calendarSelection, oauth } = fixture();
+    await connections.saveConnection(connectionRecord({ scopes: calendarScopes }));
+
+    const result = await service.removeIntegration(alice, existingConnectionId, 'calendar');
+
+    expect(result).toEqual({ connection: null });
+    expect(calendarSelection.clearSelection).toHaveBeenCalledWith(alice.userId, userInfo.providerAccountId);
+    expect(oauth.revokeToken).toHaveBeenCalledWith('existing-token');
+    expect(connections.records.size).toBe(0);
+  });
+
+  it('removing an integration that is not granted is an idempotent no-op for an owned connection', async () => {
+    const { service, connections, calendarSelection, oauth, cipher } = fixture();
+    await connections.saveConnection(connectionRecord({ scopes: gmailScopes }));
+
+    const result = await service.removeIntegration(alice, existingConnectionId, 'calendar');
+
+    expect(result.connection).toMatchObject({ id: existingConnectionId, scopes: gmailScopes });
+    expect(calendarSelection.clearSelection).toHaveBeenCalledWith(alice.userId, userInfo.providerAccountId);
+    expect(oauth.revokeToken).not.toHaveBeenCalled();
+    expect(cipher.decrypt).not.toHaveBeenCalled();
+    expect((await connections.findById(alice.userId, existingConnectionId))?.scopes).toEqual(gmailScopes);
+  });
+
+  it('rejects removing an integration for an unknown or unowned connection before taking sync leases', async () => {
+    const { service, connections, gmailSync, calendarSync } = fixture();
+    await connections.saveConnection(connectionRecord());
+
+    await expect(
+      service.removeIntegration(alice, '00000000-0000-4000-8000-000000000099', 'gmail'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.removeIntegration(bob, existingConnectionId, 'gmail')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(gmailSync.acquireLease).not.toHaveBeenCalled();
+    expect(calendarSync.acquireLease).not.toHaveBeenCalled();
+  });
+
+  it('returns SYNC_IN_PROGRESS without changing the connection when a sync lease is held', async () => {
+    const { service, connections, gmailSync, calendarSync, oauth, calendarSelection } = fixture();
+    await connections.saveConnection(connectionRecord({ scopes: combinedScopes }));
+
+    gmailSync.acquireLease.mockResolvedValueOnce(false);
+    const gmailBusy = await service.removeIntegration(alice, existingConnectionId, 'calendar').catch((error) => error);
+    expect(gmailBusy).toMatchObject({ response: { code: 'SYNC_IN_PROGRESS' } });
+    expect(calendarSync.acquireLease).not.toHaveBeenCalled();
+
+    calendarSync.acquireLease.mockResolvedValueOnce(false);
+    const calendarBusy = await service.removeIntegration(alice, existingConnectionId, 'gmail').catch((error) => error);
+    expect(calendarBusy).toMatchObject({ response: { code: 'SYNC_IN_PROGRESS' } });
+    expect(gmailSync.releaseLease).toHaveBeenCalledTimes(1);
+    expect(calendarSync.releaseLease).not.toHaveBeenCalled();
+
+    expect(oauth.revokeToken).not.toHaveBeenCalled();
+    expect(calendarSelection.clearSelection).not.toHaveBeenCalled();
+    expect((await connections.findById(alice.userId, existingConnectionId))?.scopes).toEqual(combinedScopes);
+  });
+
+  it('full account disconnect clears Calendar selection before revoking the token', async () => {
+    const { service, connections, calendarSelection, oauth } = fixture();
+    await connections.saveConnection(connectionRecord({ scopes: combinedScopes }));
+
+    await service.remove(alice, existingConnectionId);
+
+    expect(calendarSelection.clearSelection).toHaveBeenCalledWith(alice.userId, userInfo.providerAccountId);
+    expect(oauth.revokeToken).toHaveBeenCalledWith('existing-token');
+    expect(connections.records.size).toBe(0);
+  });
+
   it('validates the configured web return URL', () => {
     for (const invalid of ['not-a-url', 'https://user:pass@localhost:3000', 'https://localhost:3000?a=1']) {
       expect(
@@ -627,6 +760,9 @@ describe('ConnectionsService', () => {
             {} as OAuthStateStore,
             {} as GoogleOAuthClient,
             {} as TokenCipher,
+            {} as CalendarSelectionStore,
+            {} as GmailSyncStore,
+            {} as CalendarSyncStore,
           ),
       ).toThrow('WEB_CONNECTIONS_RETURN_URL');
     }

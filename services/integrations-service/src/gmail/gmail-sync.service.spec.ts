@@ -123,18 +123,23 @@ describe('GmailSyncService', () => {
     expect(syncStore.acquireLease).not.toHaveBeenCalled();
   });
 
-  it('returns NEEDS_REAUTH before syncing inactive or under-scoped connections', async () => {
+  it('returns NEEDS_REAUTH for inactive connections before syncing', async () => {
     const { service, connections, syncStore } = fixture();
-    for (const invalid of [
-      { ...connection, status: 'needs_reauth' as const },
-      { ...connection, scopes: ['openid', 'email'] },
-    ]) {
-      connections.findById.mockResolvedValueOnce(invalid);
-      const error = await service.sync(alice, connection.connectionId).catch((failure: unknown) => failure);
-      expect(error).toBeInstanceOf(ConflictException);
-      expect(error).toMatchObject({ response: { code: 'NEEDS_REAUTH' } });
-    }
+    connections.findById.mockResolvedValueOnce({ ...connection, status: 'needs_reauth' as const });
+    const error = await service.sync(alice, connection.connectionId).catch((failure: unknown) => failure);
+    expect(error).toBeInstanceOf(ConflictException);
+    expect(error).toMatchObject({ response: { code: 'NEEDS_REAUTH' } });
     expect(syncStore.acquireLease).not.toHaveBeenCalled();
+  });
+
+  it('returns INTEGRATION_NOT_CONNECTED when the connection no longer grants Gmail', async () => {
+    const { service, connections, syncStore, tokens } = fixture();
+    connections.findById.mockResolvedValueOnce({ ...connection, scopes: ['openid', 'email'] });
+    const error = await service.sync(alice, connection.connectionId).catch((failure: unknown) => failure);
+    expect(error).toBeInstanceOf(ConflictException);
+    expect(error).toMatchObject({ response: { code: 'INTEGRATION_NOT_CONNECTED' } });
+    expect(syncStore.acquireLease).not.toHaveBeenCalled();
+    expect(tokens.getAccessToken).not.toHaveBeenCalled();
   });
 
   it('returns SYNC_IN_PROGRESS when another sync holds the lease', async () => {

@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { RequestContext } from '@second-memory/shared-types';
 import { randomUUID } from 'node:crypto';
@@ -646,8 +646,18 @@ describe('CalendarSyncService', () => {
     await expect(missing.service.sync(alice, connectionId)).rejects.toBeInstanceOf(NotFoundException);
 
     const inactive = fixture({ connection: connectionRecord({ status: 'needs_reauth' }) });
-    await expect(inactive.service.sync(alice, connectionId)).rejects.toBeInstanceOf(ConflictException);
+    await expect(inactive.service.sync(alice, connectionId)).rejects.toMatchObject({
+      response: { code: 'NEEDS_REAUTH' },
+    });
     expect(inactive.calendarClient.listEvents).not.toHaveBeenCalled();
+
+    const underScoped = fixture({
+      connection: connectionRecord({ scopes: ['openid', 'email', GMAIL_READONLY_SCOPE] }),
+    });
+    await expect(underScoped.service.sync(alice, connectionId)).rejects.toMatchObject({
+      response: { code: 'INTEGRATION_NOT_CONNECTED' },
+    });
+    expect(underScoped.syncStore.leaseId).toBeUndefined();
 
     const revoked = fixture();
     revoked.googleTokens.getAccessToken.mockRejectedValueOnce(new ConnectionNeedsReauthError());
