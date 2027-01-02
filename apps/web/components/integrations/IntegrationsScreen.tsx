@@ -1,15 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import type { ConnectionSummary, GmailSyncResponse } from '@second-memory/client-sdk';
+import type { ConnectionSummary, GmailSyncResponse, GoogleIntegration } from '@second-memory/client-sdk';
 import { connectionsForIntegration, formatGmailSyncNotice, useConnections, useCredits } from '@second-memory/ui';
 import { useState } from 'react';
 import { CalendarSection } from './CalendarSection';
+import { DisconnectConfirmDialog } from './DisconnectConfirmDialog';
 import { connectionStatusClassName, connectionStatusLabel, noticeClassName, resultNotice } from './notices';
 
 type IntegrationsScreenProps = {
   result: string | null;
   integration?: 'gmail' | 'calendar' | null;
+};
+
+type PendingDisconnect = {
+  connection: ConnectionSummary;
+  integration: GoogleIntegration;
 };
 
 function ConnectionCard({
@@ -66,7 +72,7 @@ function ConnectionCard({
           type="button"
           onClick={onDisconnect}
           disabled={busy}
-          aria-label={`Disconnect Google account ${connection.email}. This stops Gmail and Calendar for this account.`}
+          aria-label={`Disconnect Gmail for ${connection.email}`}
           className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {disconnecting ? 'Disconnecting…' : 'Disconnect'}
@@ -114,17 +120,20 @@ export function IntegrationsScreen({ result, integration = null }: IntegrationsS
     error,
     starting,
     disconnectingId,
+    disconnecting,
+    isDisconnecting,
     syncingId,
     syncError,
     refresh,
     startConnection,
-    disconnectConnection,
+    disconnectIntegration,
     markNeedsReauth,
     syncConnection,
   } = useConnections();
   const { refresh: refreshCredits } = useCredits();
   const [lastSync, setLastSync] = useState<GmailSyncResponse | null>(null);
-  const busy = starting || syncingId !== null || disconnectingId !== null;
+  const [pendingDisconnect, setPendingDisconnect] = useState<PendingDisconnect | null>(null);
+  const busy = starting || syncingId !== null || disconnectingId !== null || disconnecting.length > 0;
   const gmailConnections = connectionsForIntegration(connections, 'gmail');
   const calendarConnections = connectionsForIntegration(connections, 'calendar');
 
@@ -143,6 +152,16 @@ export function IntegrationsScreen({ result, integration = null }: IntegrationsS
     if (response) setLastSync(response);
   }
 
+  function requestDisconnect(connection: ConnectionSummary, integration: GoogleIntegration) {
+    setPendingDisconnect({ connection, integration });
+  }
+
+  async function handleConfirmDisconnect() {
+    if (!pendingDisconnect) return;
+    await disconnectIntegration(pendingDisconnect.connection.id, pendingDisconnect.integration);
+    setPendingDisconnect(null);
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
@@ -151,8 +170,9 @@ export function IntegrationsScreen({ result, integration = null }: IntegrationsS
         </Link>
         <h1 className="text-xl font-semibold text-zinc-900">Integrations</h1>
         <p className="text-sm text-zinc-500">
-          Connect an account to capture selected information as memories. Each Google account is one connection:
-          disconnecting it stops Gmail and Calendar for that account and keeps existing memories.
+          Connect an account to capture selected information as memories. Each service can be disconnected on its own.
+          Disconnecting the last service on a Google account revokes Second Memory&apos;s access to that account.
+          Captured memories are kept.
         </p>
       </div>
 
@@ -214,9 +234,9 @@ export function IntegrationsScreen({ result, integration = null }: IntegrationsS
                   starting={starting}
                   syncing={syncingId === connection.id}
                   busy={busy}
-                  disconnecting={disconnectingId === connection.id}
+                  disconnecting={isDisconnecting(connection.id, 'gmail')}
                   onReconnect={() => void startConnection(connection.id, 'gmail')}
-                  onDisconnect={() => void disconnectConnection(connection.id)}
+                  onDisconnect={() => requestDisconnect(connection, 'gmail')}
                   onSync={() => void handleSync(connection.id)}
                 />
               ))}
@@ -232,14 +252,23 @@ export function IntegrationsScreen({ result, integration = null }: IntegrationsS
         loading={loading}
         loadError={error}
         starting={starting}
-        disconnectingId={disconnectingId}
+        isDisconnecting={(connectionId) => isDisconnecting(connectionId, 'calendar')}
         globalBusy={busy}
         onConnect={() => void startConnection(undefined, 'calendar')}
         onReconnect={(connectionId) => void startConnection(connectionId, 'calendar')}
-        onDisconnect={(connectionId) => void disconnectConnection(connectionId)}
+        onDisconnect={(connection) => requestDisconnect(connection, 'calendar')}
         onRetry={() => void refresh()}
         onNeedsReauth={markNeedsReauth}
       />
+      {pendingDisconnect ? (
+        <DisconnectConfirmDialog
+          connection={pendingDisconnect.connection}
+          integration={pendingDisconnect.integration}
+          disconnecting={isDisconnecting(pendingDisconnect.connection.id, pendingDisconnect.integration)}
+          onConfirm={() => void handleConfirmDisconnect()}
+          onCancel={() => setPendingDisconnect(null)}
+        />
+      ) : null}
     </div>
   );
 }

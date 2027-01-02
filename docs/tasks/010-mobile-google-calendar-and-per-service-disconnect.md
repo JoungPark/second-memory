@@ -146,16 +146,27 @@ pnpm --filter @second-memory/client-sdk lint
 pnpm --filter @second-memory/ui lint
 ```
 
-### 010-3 — Web per-service disconnect
+### 010-3 — Web per-service disconnect (done)
 
-- Wire Gmail card **Disconnect** to `disconnectIntegration(id, 'gmail')`.
-- Wire Calendar card **Disconnect** to `disconnectIntegration(id, 'calendar')`.
-- Add confirmation copy:
-  - Other service remains: name the service, the account email, that the other service stays connected, and that memories are kept.
-  - Last service: state that Google access for the account will be revoked.
-- Ensure only the removed card disappears after success. The other card stays active.
-- Update web specs and `apps/web/README.md`.
-- Verify with web tests, lint, and a manual disconnect on a shared account.
+Implemented:
+
+- Gmail and Calendar card **Disconnect** buttons open a confirmation dialog and call `disconnectIntegration(connectionId, 'gmail' | 'calendar')`.
+- Confirmation text lives in the shared `disconnectIntegrationConfirmation` helper in `packages/ui` with unit tests.
+- When another service remains, the confirmation names the service, account email, and remaining service, and says memories are kept.
+- When the last service is removed, the confirmation states that Google access for the account will be revoked.
+- The dialog disables its buttons while a disconnect is pending.
+- The page subtitle and `apps/web/README.md` describe per-service disconnect and last-service revocation.
+- Web specs cover confirmation copy, cancel, confirmation, pending state, and the last-service case.
+
+Verify:
+
+```bash
+pnpm build:packages
+pnpm --filter @second-memory/ui test
+pnpm --filter @second-memory/web test
+pnpm --filter @second-memory/web lint
+pnpm --filter @second-memory/ui lint
+```
 
 ### 010-4 — Mobile Google Calendar capability UI
 

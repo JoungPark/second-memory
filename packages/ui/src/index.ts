@@ -10,6 +10,7 @@ export { useOAuthGrants } from './api/useOAuthGrants';
 export { useConnections } from './api/useConnections';
 export { useCalendarConnection } from './api/useCalendarConnection';
 export { formatGmailSyncNotice, type GmailSyncNotice, type GmailSyncNoticeTone } from './api/gmailSyncNotice';
+export { disconnectIntegrationConfirmation } from './api/integrationDisconnectConfirmation';
 export {
   formatCalendarSyncNotice,
   type CalendarSyncNotice,

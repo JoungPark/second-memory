@@ -15,11 +15,11 @@ type CalendarSectionProps = {
   loading: boolean;
   loadError: string | null;
   starting: boolean;
-  disconnectingId: string | null;
+  isDisconnecting: (connectionId: string) => boolean;
   globalBusy: boolean;
   onConnect: () => void;
   onReconnect: (connectionId: string) => void;
-  onDisconnect: (connectionId: string) => void;
+  onDisconnect: (connection: ConnectionSummary) => void;
   onRetry: () => void;
   onNeedsReauth: (connectionId: string) => void;
 };
@@ -227,7 +227,7 @@ function CalendarConnectionCard({
           type="button"
           onClick={onDisconnect}
           disabled={disabled}
-          aria-label={`Disconnect Google account ${connection.email}. This stops Gmail and Calendar for this account.`}
+          aria-label={`Disconnect Google Calendar for ${connection.email}`}
           className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {disconnecting ? 'Disconnecting…' : 'Disconnect'}
@@ -275,7 +275,7 @@ export function CalendarSection({
   loading,
   loadError,
   starting,
-  disconnectingId,
+  isDisconnecting,
   globalBusy,
   onConnect,
   onReconnect,
@@ -330,9 +330,9 @@ export function CalendarSection({
                 connection={connection}
                 starting={starting}
                 globalBusy={globalBusy}
-                disconnecting={disconnectingId === connection.id}
+                disconnecting={isDisconnecting(connection.id)}
                 onReconnect={() => onReconnect(connection.id)}
-                onDisconnect={() => onDisconnect(connection.id)}
+                onDisconnect={() => onDisconnect(connection)}
                 onNeedsReauth={onNeedsReauth}
               />
             ))}

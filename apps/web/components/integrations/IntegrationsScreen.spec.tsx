@@ -104,11 +104,13 @@ function connectionsState(overrides: Record<string, unknown> = {}) {
     error: null,
     starting: false,
     disconnectingId: null,
+    disconnecting: [],
+    isDisconnecting: vi.fn(() => false),
     syncingId: null,
     syncError: null,
     refresh: vi.fn(),
     startConnection: vi.fn(),
-    disconnectConnection: vi.fn(),
+    disconnectIntegration: vi.fn().mockResolvedValue(true),
     markNeedsReauth: vi.fn(),
     syncConnection: vi.fn(),
     ...overrides,
@@ -166,23 +168,92 @@ describe('IntegrationsScreen', () => {
     expect(within(calendarSection).getByText('calendar@example.com')).toBeTruthy();
     expect(within(calendarSection).getByText('both@example.com')).toBeTruthy();
     expect(within(calendarSection).queryByText('gmail@example.com')).toBeNull();
-    expect(screen.getByText(/stops Gmail and Calendar for that account/)).toBeTruthy();
+    expect(screen.getByText(/Each service can be disconnected on its own/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Connect Gmail' }));
     expect(state.startConnection).toHaveBeenNthCalledWith(1, undefined, 'gmail');
     fireEvent.click(screen.getByRole('button', { name: 'Connect Google Calendar' }));
     expect(state.startConnection).toHaveBeenNthCalledWith(2, undefined, 'calendar');
-
-    fireEvent.click(
-      within(calendarSection).getByRole('button', {
-        name: /Disconnect Google account calendar@example.com.*stops Gmail and Calendar/,
-      }),
-    );
-    expect(state.disconnectConnection).toHaveBeenCalledWith(calendarOnly.id);
     expect(mocks.useCalendarConnection).toHaveBeenCalledWith(calendarOnly.id, state.markNeedsReauth);
 
     fireEvent.click(within(calendarSection).getAllByRole('button', { name: 'Choose calendars' })[0]!);
     expect(calendar.openPicker).toHaveBeenCalledTimes(1);
+  });
+
+  it('confirms per-service disconnect, names the remaining service, and calls disconnectIntegration', async () => {
+    const state = connectionsState();
+    mocks.useConnections.mockReturnValue(state);
+    render(<IntegrationsScreen result={null} />);
+
+    const gmail = section('Gmail');
+    fireEvent.click(within(gmail).getByRole('button', { name: 'Disconnect Gmail for both@example.com' }));
+    let dialog = screen.getByRole('dialog', { name: 'Disconnect Gmail?' });
+    expect(
+      within(dialog).getByText(
+        'Gmail sync stops for both@example.com and its settings are removed. Google Calendar stays connected. Captured memories are kept.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(state.disconnectIntegration).not.toHaveBeenCalled();
+
+    const calendarSection = section('Google Calendar');
+    fireEvent.click(
+      within(calendarSection).getByRole('button', { name: 'Disconnect Google Calendar for both@example.com' }),
+    );
+    dialog = screen.getByRole('dialog', { name: 'Disconnect Google Calendar?' });
+    expect(
+      within(dialog).getByText(
+        'Google Calendar sync stops for both@example.com and its settings are removed. Gmail stays connected. Captured memories are kept.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
+    await waitFor(() => expect(state.disconnectIntegration).toHaveBeenCalledWith(both.id, 'calendar'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('states that Google access is revoked when disconnecting the last service', async () => {
+    const state = connectionsState({ connections: [calendarOnly] });
+    mocks.useConnections.mockReturnValue(state);
+    render(<IntegrationsScreen result={null} />);
+
+    const calendarSection = section('Google Calendar');
+    fireEvent.click(
+      within(calendarSection).getByRole('button', { name: 'Disconnect Google Calendar for calendar@example.com' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Disconnect Google Calendar?' });
+    expect(
+      within(dialog).getByText(
+        "This is the last connected service on calendar@example.com, so Second Memory's access to this Google account will be revoked. Google Calendar sync stops and captured memories are kept.",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
+    await waitFor(() => expect(state.disconnectIntegration).toHaveBeenCalledWith(calendarOnly.id, 'calendar'));
+  });
+
+  it('shows the disconnecting state in the confirmation while a per-service disconnect is pending', () => {
+    mocks.useConnections.mockReturnValue(connectionsState());
+    const { rerender } = render(<IntegrationsScreen result={null} />);
+
+    const calendarSection = section('Google Calendar');
+    fireEvent.click(
+      within(calendarSection).getByRole('button', { name: 'Disconnect Google Calendar for both@example.com' }),
+    );
+    expect(screen.getByRole('dialog', { name: 'Disconnect Google Calendar?' })).toBeTruthy();
+
+    mocks.useConnections.mockReturnValue(
+      connectionsState({
+        disconnecting: [{ connectionId: both.id, integration: 'calendar' }],
+        isDisconnecting: vi.fn(
+          (connectionId: string, integration: string) => connectionId === both.id && integration === 'calendar',
+        ),
+      }),
+    );
+    rerender(<IntegrationsScreen result={null} />);
+
+    const dialog = screen.getByRole('dialog', { name: 'Disconnect Google Calendar?' });
+    expect((within(dialog).getByRole('button', { name: 'Disconnecting…' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(dialog).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('shows integration-aware OAuth callback notices', () => {
@@ -258,8 +329,11 @@ describe('IntegrationsScreen', () => {
     expect((within(calendarSection).getByRole('button', { name: 'Saving…' }) as HTMLButtonElement).disabled).toBe(true);
     expect((within(calendarSection).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true);
     expect(
-      (within(calendarSection).getByRole('button', { name: /Disconnect Google account/ }) as HTMLButtonElement)
-        .disabled,
+      (
+        within(calendarSection).getByRole('button', {
+          name: 'Disconnect Google Calendar for calendar@example.com',
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(true);
 
     mocks.useCalendarConnection.mockReturnValue(calendarHookState({ syncing: true }));
