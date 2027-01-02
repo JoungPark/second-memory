@@ -1,6 +1,6 @@
 # AWS deployment and operations
 
-One CDK app deploys six stacks. `SecondMemoryMemoryService` runs the external Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` exposes a Firebase-authenticated balance read and IAM-protected identity, charge, and refund routes. `SecondMemoryAskService` runs external Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. `SecondMemoryIntegrations` runs Google connection linking and owns encrypted OAuth connections and integration state in its own DynamoDB table. `SecondMemoryOAuthService` runs the external and IAM-protected internal OAuth Service functions and owns its own authorization table. `SecondMemoryMcpService` runs the external MCP endpoint and calls internal OAuth and Memory. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
+One CDK app deploys six stacks. `SecondMemoryMemoryService` runs the external Memory API and the IAM-protected internal API as separate Lambda Web Functions. `SecondMemoryUserService` exposes a Firebase-authenticated balance read and IAM-protected identity, charge, and refund routes. `SecondMemoryAskService` runs external Ask, stores sessions in an on-demand DynamoDB table, and calls internal Memory for search and summary writes. `SecondMemoryIntegrationsService` runs Google connection linking and owns encrypted OAuth connections and integration state in its own DynamoDB table. `SecondMemoryOAuthService` runs the external and IAM-protected internal OAuth Service functions and owns its own authorization table. `SecondMemoryMcpService` runs the external MCP endpoint and calls internal OAuth and Memory. Each endpoint has CloudWatch alarms for HTTP 5xx responses and throttling. [AWS architecture](../../docs/architecture/aws-architecture.md)
 
 The User Service stack outputs `UserServiceUrl` for `GET /v1/credits` and `InternalUserServiceUrl` with `InternalUserServiceEndpointArn` for signed backend calls. Set `NOTE_DAILY_CREDIT_LIMIT` and `ASK_DAILY_CREDIT_LIMIT` to configure the User Service functions. The default settings are 100 and 10. [User Service setup](../../services/user-service/README.md)
 
@@ -147,10 +147,19 @@ Build the ZIP and review the stack diff before deploying. CDK includes User Serv
 pnpm --filter @second-memory/aws build:zip:integrations
 pnpm --filter @second-memory/aws build
 pnpm --filter @second-memory/aws cdk diff --method=template
-pnpm --filter @second-memory/aws cdk deploy SecondMemoryIntegrations
+pnpm --filter @second-memory/aws cdk deploy SecondMemoryIntegrationsService
 ```
 
 Record `IntegrationsServiceUrl`, `IntegrationsServiceRevision`, and `IntegrationDataTableName` from the stack outputs.
+
+The stack ID changed from `SecondMemoryIntegrations` to `SecondMemoryIntegrationsService`. If the old stack exists, the new stack creates a new `IntegrationData` table and cannot reuse the old physical Lambda function name while the old stack exists. Cut over in a migration window:
+
+1. Back up the old `IntegrationData` table.
+2. Delete the old `SecondMemoryIntegrations` stack while retaining its table.
+3. Deploy `SecondMemoryIntegrationsService`.
+4. Restore or migrate the backed-up data into the new table.
+5. Update the Google OAuth redirect URI and web configuration to the new `IntegrationsServiceUrl`.
+6. Remove the old retained table after the backup retention period.
 
 ### Verify Integrations
 

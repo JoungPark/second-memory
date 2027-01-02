@@ -209,7 +209,7 @@ const ask = new AskServiceStack(app, 'SecondMemoryAskService', {
 ask.addStackDependency(memory);
 ask.addStackDependency(user);
 
-const integrations = new IntegrationsServiceStack(app, 'SecondMemoryIntegrations', {
+const integrations = new IntegrationsServiceStack(app, 'SecondMemoryIntegrationsService', {
   env,
   artifactPath: resolve(process.env.INTEGRATION_ARTIFACT_PATH?.trim() || 'dist/assets/integrations-service.zip'),
   corsOrigins,
