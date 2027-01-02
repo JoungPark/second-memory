@@ -86,6 +86,7 @@ export class IntegrationsServiceStack extends Stack {
         'dynamodb:GetItem',
         'dynamodb:Query',
         'dynamodb:PutItem',
+        'dynamodb:UpdateItem',
         'dynamodb:DeleteItem',
         'dynamodb:TransactWriteItems',
       ],
