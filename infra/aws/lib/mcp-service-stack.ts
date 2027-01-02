@@ -22,7 +22,7 @@ export class McpServiceStack extends Stack {
     super(scope, id, props);
 
     const functionName = 'second-memory-mcp-service';
-    const endpointName = 'public';
+    const endpointName = 'external';
     const mcp = new WebFunction(this, 'McpService', {
       webFunctionName: functionName,
       runtime: WebFunctionRuntime.NODEJS_24_X,

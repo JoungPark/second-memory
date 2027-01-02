@@ -53,7 +53,7 @@ export class OAuthServiceStack extends Stack {
       webFunctionName: publicFunctionName,
       code: WebFunctionCode.fromAssetToManagedBucket(props.artifactPath),
       defaultEndpointAuth: WebFunctionAuthType.APPLICATION_MANAGED,
-      defaultEndpoint: { endpointName: 'public', maxEnvironments: 5 },
+      defaultEndpoint: { endpointName: 'external', maxEnvironments: 5 },
       environment: {
         ...sharedEnvironment,
         OAUTH_SERVICE_PROFILE: 'external',
@@ -97,7 +97,7 @@ export class OAuthServiceStack extends Stack {
       resourceArns: [props.internalUserServiceEndpointArn],
     }).applyBefore(publicService.resourceRevision);
 
-    addEndpointAlarms(this, publicFunctionName, 'public', props.alarmTopicArn);
+    addEndpointAlarms(this, publicFunctionName, 'external', props.alarmTopicArn);
     addEndpointAlarms(this, internalFunctionName, 'internal', props.alarmTopicArn, 'Internal');
 
     this.publicUrl = `https://${publicService.endpoint.domainName}`;

@@ -40,7 +40,7 @@ export class UserServiceStack extends Stack {
       maxConcurrencyPerEnvironment: 1,
     };
     const functionName = 'second-memory-user-service';
-    const endpointName = 'public';
+    const endpointName = 'external';
     const userService = new WebFunction(this, 'UserService', {
       ...functionDefaults,
       webFunctionName: functionName,

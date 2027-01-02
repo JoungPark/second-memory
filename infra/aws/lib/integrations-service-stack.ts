@@ -49,7 +49,7 @@ export class IntegrationsServiceStack extends Stack {
     });
 
     const functionName = 'second-memory-integrations-service';
-    const endpointName = 'public';
+    const endpointName = 'external';
     const integrations = new WebFunction(this, 'IntegrationsService', {
       webFunctionName: functionName,
       runtime: WebFunctionRuntime.NODEJS_24_X,

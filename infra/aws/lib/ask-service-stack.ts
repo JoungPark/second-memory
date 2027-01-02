@@ -31,7 +31,7 @@ export class AskServiceStack extends Stack {
       removalPolicy: RemovalPolicy.RETAIN,
     });
     const functionName = 'second-memory-ask-service';
-    const endpointName = 'public';
+    const endpointName = 'external';
     const ask = new WebFunction(this, 'AskService', {
       webFunctionName: functionName,
       runtime: WebFunctionRuntime.NODEJS_24_X,

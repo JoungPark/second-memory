@@ -37,7 +37,7 @@ export class MemoryServiceStack extends Stack {
 
     const publicMemory = this.createMemoryWebFunction('MemoryService', props, parameterArns, {
       functionName: 'second-memory-memory-service',
-      endpointName: 'public',
+      endpointName: 'external',
       authType: WebFunctionAuthType.APPLICATION_MANAGED,
       artifactPath: props.artifactPath,
       environment: {
