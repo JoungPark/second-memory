@@ -83,12 +83,16 @@ The mobile client mirrors the web flows using shared hooks from `@second-memory/
 
 ## Integrations screen
 
-The **Integrations** screen mirrors the web screen: it lists linked Google accounts, connects or reconnects Gmail, disconnects accounts, and runs **Sync now**. Sync uses the same rules as web (up to `GMAIL_SYNC_BATCH_LIMIT` labelled emails, one Ask credit each); results and errors use `formatGmailSyncNotice`.
+The **Integrations** screen mirrors the web screen: it lists linked Google accounts for Gmail and Google Calendar, connects or reconnects each service, disconnects one service at a time, and syncs each service with **Sync now**. The screen does not show Connected apps.
 
-- **Connect Gmail** / **Reconnect** call `POST /v1/connections/google/start` and open the returned Google URL in the external browser via React Native `Linking`. Approve in the browser, then return to the app. The OAuth callback still lands on the web `/integrations` page; the app refreshes its connection list when it returns to the foreground, and shows "Gmail connected." or "Gmail reconnected." when an active connection appears.
-- **Sync now** shows captured email memories with an **Open in Gmail** link and refreshes credit balances.
-- **Disconnect** asks for confirmation and revokes Google access through the existing connection API.
-- Applying the `second-memory` label in Gmail is still required before syncing; otherwise the app shows the missing-label notice.
+- Gmail and Google Calendar sections use the same capability scope rules as web. A single Google account can appear in both sections, and separate Google accounts can hold Gmail and Calendar independently.
+- **Connect Gmail**, **Connect Google Calendar**, and **Reconnect** call `POST /v1/connections/google/start` with the matching `integration` and open the returned Google URL in the external browser via React Native `Linking`. Approve in the browser, then return to the app. The OAuth callback still lands on the web `/integrations` page; the app refreshes its connection list when it returns to the foreground.
+- After returning from browser approval, the app shows a service-specific notice such as "Gmail connected.", "Google Calendar connected.", or the matching reconnected message. Canceling or denying in the browser shows no notice.
+- Gmail **Sync now** uses the shared web rules (up to `GMAIL_SYNC_BATCH_LIMIT` labelled emails, one Ask credit each). Results and errors use `formatGmailSyncNotice` and show captured email memories with an **Open in Gmail** link. Applying the `second-memory` label in Gmail is still required; otherwise the app shows the missing-label notice.
+- Calendar cards support **Choose calendars** and **Sync now**. The picker uses the same owned-calendar rules as web, preselects the primary calendar, and supports saving an empty selection. Calendar sync uses no credits and shows per-calendar results, notices, and captured calendar memories with an **Open in Google Calendar** link.
+- **Disconnect** asks for confirmation and removes only that service from the Google account. Removing Calendar clears its calendar selection while Gmail stays connected; removing Gmail stops Gmail sync while Calendar stays connected. Removing the last service on a Google account revokes Second Memory's access and removes the connection. Captured memories are kept in every case.
+- The confirmation names the service and account email. When another service remains, it says so and does not claim Google access was revoked. When the last service is removed, it states that access to the Google account will be revoked.
+- On native platforms the confirmation uses `Alert`; on Expo web it uses `confirm`. While a disconnect, sync, or connect is pending, conflicting account actions are disabled.
 
 ## Release build: install on Android device (USB)
 
@@ -288,7 +292,7 @@ All public config uses the `EXPO_PUBLIC_` prefix (see `.env.example`):
 | `EXPO_PUBLIC_MEMORY_API_URL`         | Memory service base URL                                  |
 | `EXPO_PUBLIC_ASK_API_URL`            | Ask service base URL                                     |
 | `EXPO_PUBLIC_USER_API_URL`           | External User Service base URL for daily credit balances |
-| `EXPO_PUBLIC_INTEGRATIONS_API_URL`   | Integrations Service base URL for Gmail connections      |
+| `EXPO_PUBLIC_INTEGRATIONS_API_URL`   | Integrations Service base URL for Gmail and Calendar     |
 
 For EAS cloud builds, set these via `eas env:create` (see [EAS Build](#eas-build-cloud)). For local dev, use `apps/mobile/.env`.
 
@@ -305,7 +309,8 @@ apps/mobile/
   App.tsx                 # Root screen
   app.config.ts           # Expo config (bundle IDs, plugins)
   components/             # Mobile-specific UI (auth wrapper, screens)
-  components/integrations/ # Gmail connections, connect/sync, sync results
+  components/integrations/ # Gmail and Calendar connections, connect, sync, results
+  components/settings/    # Settings screen sections
   lib/firebase/           # Firebase init and Google Sign-In
   assets/                 # App icons and splash images
 ```

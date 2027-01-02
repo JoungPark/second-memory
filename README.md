@@ -11,7 +11,7 @@ This repository is a pnpm + Turborepo monorepo aligned with the V1 architecture 
 | Workspace                       | Status   | Description                                                                                                                                                 |
 | ------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`                      | Done     | Next.js web client - auth, Self-Talk capture with post-save Related Memories, Ask handoff/chat, Search, Recent, Integrations, OAuth consent, Connected apps |
-| `apps/mobile`                   | Done     | Expo mobile client — same flows as web                                                                                                                      |
+| `apps/mobile`                   | Done     | Expo mobile client — same flows as web, including Gmail and Google Calendar sync and per-service disconnect                                                 |
 | `services/memory-service`       | Done     | NestJS memory API — capture, list, external/internal search (keyword fallback), related context, outbox → BullMQ                                            |
 | `services/worker-embeddings`    | Optional | Python BullMQ worker — async embedding via local sentence-transformers (384 dims; not started by `pnpm dev`)                                                |
 | `services/ask-service`          | Done     | NestJS RAG/chat orchestration, sessions, injected memory context, and conversation summaries                                                                |

@@ -210,9 +210,13 @@ pnpm --filter @second-memory/mobile lint
 
 Manual device check remains for shared-account disconnect, last-service disconnect, and reconnect.
 
-### 010-6 — Documentation and final verification
+### 010-6 — Documentation and final verification (done)
 
-- Update `apps/mobile/README.md`: Integrations section, Calendar support, per-service disconnect semantics, project structure.
-- Check root `README.md` and `apps/web/README.md` for stale disconnect or mobile status text.
-- Run `pnpm build:packages`, `pnpm --filter @second-memory/ui test`, `pnpm --filter @second-memory/mobile lint`, and `pnpm check`.
-- Run the full manual matrix from the design section on web and mobile.
+Implemented:
+
+- Updated `apps/mobile/README.md` with Gmail and Google Calendar support, per-service disconnect semantics, browser-return notices, and the current project structure.
+- Updated the mobile client and Integrations environment descriptions in root `README.md`.
+- Verified `apps/web/README.md` already describes per-service disconnect and last-service revocation.
+- Automated verification passed: `pnpm build:packages`, `pnpm --filter @second-memory/ui test`, `pnpm --filter @second-memory/mobile lint`, and `pnpm check`. Modified README files pass Prettier.
+
+Manual device check remains for the full matrix from the design section on web and mobile: Gmail-only account, Calendar-only account, both services on one account, Gmail on A plus Calendar on B, reconnect, per-service disconnect, last-service disconnect, and Calendar re-add.
