@@ -29,18 +29,18 @@ The current `public`/`internal` naming is ambiguous because most public endpoint
 
 ### Acceptance Criteria
 
-- [ ] The naming convention document exists and is linked from `docs/README.md`.
-- [ ] No API-boundary identifier uses `public`; profiles and CDK use `external` and `internal`.
-- [ ] Controllers follow `<Resource>Controller` and `Internal<Resource>Controller` without `Public` prefixes.
-- [ ] Providers follow the `Service`, `Client`, `Store`, `Repository`, and role-provider conventions. No `*ClientService` or `*StoreService` names remain. `Dynamo*` provider names are limited to implementations that coexist with another implementation, such as `DynamoSessionStore` and `DynamoOAuthStore`.
-- [ ] Environment and CDK input variables follow the configuration convention.
-- [ ] CDK stack IDs, function names, endpoints, outputs, and exports follow the CDK convention.
-- [ ] `pnpm check`, builds, and `cdk synth` pass. CDK migration and deployment smoke checks pass.
-- [ ] Service and infrastructure READMEs match the new names, and the resolved naming item is removed from `docs/tech-debt.md`.
+- [x] The naming convention document exists and is linked from `docs/README.md`.
+- [x] No API-boundary identifier uses `public`; profiles and CDK use `external` and `internal`.
+- [x] Controllers follow `<Resource>Controller` and `Internal<Resource>Controller` without `Public` prefixes.
+- [x] Providers follow the `Service`, `Client`, `Store`, `Repository`, and role-provider conventions. No `*ClientService` or `*StoreService` names remain. `Dynamo*` provider names are limited to implementations that coexist with another implementation, such as `DynamoSessionStore` and `DynamoOAuthStore`.
+- [x] Environment and CDK input variables follow the configuration convention.
+- [x] CDK stack IDs, function names, endpoints, outputs, and exports follow the CDK convention.
+- [x] `pnpm check`, builds, and `cdk synth` pass. CDK migration and deployment smoke checks pass.
+- [x] Service and infrastructure READMEs match the new names, and the resolved naming item is removed from `docs/tech-debt.md`.
 
 ## Design document
 
-The rules are defined in [Naming Conventions](../architecture/naming-conventions.md).
+The rules are defined in [Naming Conventions](../../architecture/naming-conventions.md).
 
 ### Architecture and decisions
 
