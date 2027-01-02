@@ -1,5 +1,5 @@
-import type { ConnectionSummary, GmailSyncResponse } from '@second-memory/client-sdk';
-import { formatGmailSyncNotice, useConnections, useCredits } from '@second-memory/ui';
+import type { ConnectionSummary, GmailSyncResponse, GoogleIntegration } from '@second-memory/client-sdk';
+import { connectionsForIntegration, formatGmailSyncNotice, useConnections, useCredits } from '@second-memory/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,41 +14,36 @@ import {
   View,
 } from 'react-native';
 
+import { CalendarSection } from './CalendarSection';
 import { ConnectionCard } from './ConnectionCard';
+import { noticeToneStyle, type IntegrationNotice } from './presentation';
 import { SyncMemories } from './SyncMemories';
 
 type IntegrationsScreenProps = {
   onBack: () => void;
 };
 
-type Tone = 'success' | 'warning' | 'error';
-
-type Notice = {
-  message: string;
-  tone: Tone;
+type PendingReturn = {
+  integration: GoogleIntegration;
+  connectionId?: string;
+  baseline: ConnectionSummary[];
 };
 
-function hasActiveConnection(connections: ConnectionSummary[], id: string): boolean {
-  return connections.some((connection) => connection.id === id && connection.status === 'active');
-}
+const INTEGRATION_LABELS: Record<GoogleIntegration, string> = {
+  gmail: 'Gmail',
+  calendar: 'Google Calendar',
+};
 
-function noticeStyle(tone: Tone) {
-  switch (tone) {
-    case 'success':
-      return { backgroundColor: '#ecfdf5', borderColor: '#a7f3d0', color: '#065f46' };
-    case 'warning':
-      return { backgroundColor: '#fffbeb', borderColor: '#fde68a', color: '#92400e' };
-    case 'error':
-      return { backgroundColor: '#fef2f2', borderColor: '#fecaca', color: '#b91c1c' };
-  }
+function isActiveWithIntegration(connection: ConnectionSummary, integration: GoogleIntegration): boolean {
+  return connection.status === 'active' && connectionsForIntegration([connection], integration).length > 0;
 }
 
 export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
   const { refresh: refreshCredits } = useCredits();
   const [awaitingReturn, setAwaitingReturn] = useState(false);
   const [lastSync, setLastSync] = useState<GmailSyncResponse | null>(null);
-  const [returnNotice, setReturnNotice] = useState<Notice | null>(null);
-  const previousConnections = useRef<ConnectionSummary[] | null>(null);
+  const [returnNotice, setReturnNotice] = useState<IntegrationNotice | null>(null);
+  const pendingReturn = useRef<PendingReturn | null>(null);
   const previousAppState = useRef(AppState.currentState);
 
   const openInBrowser = useCallback((url: string) => {
@@ -56,6 +51,7 @@ export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
     setReturnNotice(null);
     setAwaitingReturn(true);
     void Linking.openURL(url).catch(() => {
+      pendingReturn.current = null;
       setAwaitingReturn(false);
       setReturnNotice({ message: 'Could not open the browser. Try again.', tone: 'error' });
     });
@@ -72,6 +68,7 @@ export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
     refresh,
     startConnection,
     disconnectConnection,
+    markNeedsReauth,
     syncConnection,
   } = useConnections(openInBrowser);
 
@@ -87,37 +84,61 @@ export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
   }, [refresh]);
 
   useEffect(() => {
-    if (loading) return;
-    const previous = previousConnections.current;
-    previousConnections.current = connections;
-    if (!awaitingReturn || !previous) return;
-    const connection = connections.find(
-      (candidate) => candidate.status === 'active' && !hasActiveConnection(previous, candidate.id),
+    if (loading || !awaitingReturn) return;
+    const pending = pendingReturn.current;
+    if (!pending) return;
+    const label = INTEGRATION_LABELS[pending.integration];
+    if (pending.connectionId) {
+      const target = connections.find((connection) => connection.id === pending.connectionId);
+      if (!target || !isActiveWithIntegration(target, pending.integration)) return;
+      pendingReturn.current = null;
+      setAwaitingReturn(false);
+      setReturnNotice({ message: `${label} reconnected.`, tone: 'success' });
+      return;
+    }
+    const target = connections.find(
+      (connection) =>
+        isActiveWithIntegration(connection, pending.integration) &&
+        !pending.baseline.some(
+          (previous) => previous.id === connection.id && isActiveWithIntegration(previous, pending.integration),
+        ),
     );
-    if (!connection) return;
+    if (!target) return;
+    pendingReturn.current = null;
     setAwaitingReturn(false);
-    const existed = previous.some((candidate) => candidate.id === connection.id);
-    setReturnNotice({ message: existed ? 'Gmail reconnected.' : 'Gmail connected.', tone: 'success' });
+    setReturnNotice({ message: `${label} connected.`, tone: 'success' });
   }, [awaitingReturn, connections, loading]);
 
+  const gmailConnections = connectionsForIntegration(connections, 'gmail');
+  const calendarConnections = connectionsForIntegration(connections, 'calendar');
   const busy = starting || syncingId !== null || disconnectingId !== null;
-  const notice: Notice | null = syncError
+  const notice: IntegrationNotice | null = syncError
     ? { message: syncError, tone: 'error' }
     : lastSync
       ? formatGmailSyncNotice(lastSync)
       : returnNotice;
-  const colors = notice ? noticeStyle(notice.tone) : null;
+  const colors = notice ? noticeToneStyle(notice.tone) : null;
 
-  async function handleConnect() {
+  async function handleConnect(integration: GoogleIntegration) {
     setLastSync(null);
     setReturnNotice(null);
-    await startConnection();
+    pendingReturn.current = { integration, baseline: connections };
+    const started = await startConnection(undefined, integration);
+    if (!started) {
+      pendingReturn.current = null;
+      setAwaitingReturn(false);
+    }
   }
 
-  async function handleReconnect(connectionId: string) {
+  async function handleReconnect(connectionId: string, integration: GoogleIntegration) {
     setLastSync(null);
     setReturnNotice(null);
-    await startConnection(connectionId);
+    pendingReturn.current = { integration, connectionId, baseline: connections };
+    const started = await startConnection(connectionId, integration);
+    if (!started) {
+      pendingReturn.current = null;
+      setAwaitingReturn(false);
+    }
   }
 
   async function handleSync(connectionId: string) {
@@ -147,8 +168,8 @@ export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
     ]);
   }
 
-  const showEmpty = !loading && !error && connections.length === 0;
-  const showInitialLoading = loading && connections.length === 0;
+  const showGmailEmpty = !loading && !error && gmailConnections.length === 0;
+  const showGmailInitialLoading = loading && gmailConnections.length === 0;
 
   return (
     <View style={styles.container}>
@@ -189,7 +210,7 @@ export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
               style={[styles.primaryButton, busy && styles.buttonDisabled]}
               disabled={busy}
               accessibilityRole="button"
-              onPress={() => void handleConnect()}
+              onPress={() => void handleConnect('gmail')}
             >
               {starting ? (
                 <ActivityIndicator size="small" color="#ffffff" />
@@ -208,13 +229,13 @@ export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
                 </Pressable>
               </View>
             ) : null}
-            {showInitialLoading ? (
+            {showGmailInitialLoading ? (
               <Text style={styles.mutedText}>Loading connections…</Text>
-            ) : showEmpty ? (
+            ) : showGmailEmpty ? (
               <Text style={styles.mutedText}>No Gmail account connected yet.</Text>
-            ) : connections.length > 0 ? (
+            ) : gmailConnections.length > 0 ? (
               <View style={styles.list}>
-                {connections.map((connection) => (
+                {gmailConnections.map((connection) => (
                   <ConnectionCard
                     key={connection.id}
                     connection={connection}
@@ -223,7 +244,7 @@ export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
                     busy={busy}
                     disconnecting={disconnectingId === connection.id}
                     onSync={() => void handleSync(connection.id)}
-                    onReconnect={() => void handleReconnect(connection.id)}
+                    onReconnect={() => void handleReconnect(connection.id, 'gmail')}
                     onDisconnect={() => handleDisconnect(connection)}
                   />
                 ))}
@@ -237,6 +258,22 @@ export function IntegrationsScreen({ onBack }: IntegrationsScreenProps) {
         </View>
 
         {lastSync ? <SyncMemories sync={lastSync} /> : null}
+
+        <CalendarSection
+          connections={calendarConnections}
+          loading={loading}
+          loadError={error}
+          starting={starting}
+          globalBusy={busy}
+          onConnect={() => void handleConnect('calendar')}
+          onReconnect={(connectionId) => void handleReconnect(connectionId, 'calendar')}
+          onRetry={() => void refresh()}
+          onNeedsReauth={markNeedsReauth}
+        />
+        <Text style={styles.browserHint}>
+          Approve Google Calendar access in the browser, then return to the app. The connection list refreshes when you
+          come back.
+        </Text>
       </ScrollView>
     </View>
   );

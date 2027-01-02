@@ -168,26 +168,35 @@ pnpm --filter @second-memory/web lint
 pnpm --filter @second-memory/ui lint
 ```
 
-### 010-4 — Mobile Google Calendar capability UI
+### 010-4 — Mobile Google Calendar capability UI and browser-return notices (done)
 
-- Update `IntegrationsScreen.tsx` to use one `useConnections` instance and `connectionsForIntegration` for Gmail and Calendar.
-- Pass `'gmail'` or `'calendar'` to `startConnection` for connect and reconnect.
-- Add `components/integrations/CalendarSection.tsx`: heading, hint, **Connect Google Calendar**, loading, error, empty, and retry states.
-- Add `components/integrations/CalendarConnectionCard.tsx`: per-card `useCalendarConnection`, status badge, **Choose calendars**, **Sync now**, **Reconnect**, saved and error notices via `formatCalendarSyncNotice`.
-- Add `components/integrations/CalendarPicker.tsx`: owner calendars with checkbox accessibility, Primary badge, saving and cancel states.
-- Add `components/integrations/CalendarSyncResults.tsx`: per-calendar status and counts, captured events, and **Open in Google Calendar**.
-- Share status and notice color helpers with the Gmail card.
-- Verify with mobile lint and a manual device run for connect, choose, and sync.
+Implemented:
 
-### 010-5 — Mobile per-service disconnect and browser-return notices
+- `IntegrationsScreen.tsx` uses one `useConnections` instance and filters Gmail and Calendar connections with `connectionsForIntegration`.
+- Connect and reconnect pass `'gmail'` or `'calendar'` to `startConnection`.
+- Added `CalendarSection`, `CalendarConnectionCard`, `CalendarPicker`, and `CalendarSyncResults` with loading, error, empty, retry, picker, sync, saved, notice, and results states.
+- Shared status badges and notice tone styles live in `presentation.ts` and are used by Gmail and Calendar cards.
+- Browser-return notices now track the pending integration and reconnect connection id. They show service-specific notices and detect adding Calendar to an existing Gmail account.
+- Cancel or denial in the browser still produces no notice.
 
-- Remove account-wide disconnect from Gmail and Calendar cards.
-- Use `disconnectIntegration` with service-specific confirmation copy. Match the web copy rules.
+Verify:
+
+```bash
+pnpm build:packages
+pnpm --filter @second-memory/ui test
+pnpm --filter @second-memory/mobile lint
+```
+
+Manual device check remains for connect, choose, sync, and browser-return notices.
+
+### 010-5 — Mobile per-service disconnect
+
+- Remove account-wide disconnect from Gmail cards.
+- Add **Disconnect** to Gmail and Calendar cards using `disconnectIntegration`.
+- Use the shared `disconnectIntegrationConfirmation` helper for confirmation copy. Match the web rules.
 - Use `Alert` on native platforms and `confirm` on web.
-- Replace the foreground-return logic. Track the pending action: capability connect or reconnect, integration, and optional connection id.
-- Refresh connections on return and show a service-specific notice.
-- Handle adding Calendar to an existing Gmail account.
-- Keep the current limitation: cancel or denial in the browser produces no notice.
+- Show busy state per connection and integration.
+- Update the Integrations subtitle to describe per-service disconnect.
 - Verify on a device:
   - Calendar disconnect on a shared account leaves Gmail working.
   - Last-service disconnect removes the account.

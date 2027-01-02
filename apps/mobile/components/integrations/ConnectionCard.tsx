@@ -1,5 +1,7 @@
-import type { ConnectionStatus, ConnectionSummary } from '@second-memory/client-sdk';
+import type { ConnectionSummary } from '@second-memory/client-sdk';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { CONNECTION_STATUS_COLORS, CONNECTION_STATUS_LABEL } from './presentation';
 
 type ConnectionCardProps = {
   connection: ConnectionSummary;
@@ -10,18 +12,6 @@ type ConnectionCardProps = {
   onSync: () => void;
   onReconnect: () => void;
   onDisconnect: () => void;
-};
-
-const STATUS_LABEL: Record<ConnectionStatus, string> = {
-  active: 'Connected',
-  needs_reauth: 'Reconnect needed',
-  revoked: 'Revoked',
-};
-
-const STATUS_COLORS: Record<ConnectionStatus, { backgroundColor: string; color: string }> = {
-  active: { backgroundColor: '#d1fae5', color: '#065f46' },
-  needs_reauth: { backgroundColor: '#fef3c7', color: '#92400e' },
-  revoked: { backgroundColor: '#fee2e2', color: '#991b1b' },
 };
 
 export function ConnectionCard({
@@ -36,13 +26,13 @@ export function ConnectionCard({
 }: ConnectionCardProps) {
   const active = connection.status === 'active';
   const needsReconnect = connection.status === 'needs_reauth' || connection.status === 'revoked';
-  const statusColors = STATUS_COLORS[connection.status];
+  const statusColors = CONNECTION_STATUS_COLORS[connection.status];
 
   return (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
         <Text style={styles.email}>{connection.email}</Text>
-        <Text style={[styles.status, statusColors]}>{STATUS_LABEL[connection.status]}</Text>
+        <Text style={[styles.status, statusColors]}>{CONNECTION_STATUS_LABEL[connection.status]}</Text>
       </View>
       <View style={styles.actions}>
         {active ? (
